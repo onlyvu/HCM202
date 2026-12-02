@@ -419,7 +419,7 @@ export class GameEngine {
 
     const host = hostRes.rows[0]
     if (!host || !verifyPassword(String(password ?? ''), host.password_hash)) {
-      throw new EngineError('UNAUTHORIZED', 'Tài khoản hoặc mật khẩu giảng viên không đúng.', 401)
+      throw new EngineError('UNAUTHORIZED', 'Tài khoản hoặc mật khẩu quản trị viên không đúng.', 401)
     }
 
     const nowMs = this.now()
@@ -764,7 +764,7 @@ export class GameEngine {
           if (existing.kicked) {
             throw new EngineError(
               'KICKED',
-              'MSSV này đã bị giảng viên loại khỏi phòng trước giờ thi.',
+              'MSSV này đã bị quản trị viên loại khỏi phòng trước giờ thi.',
               403,
             )
           }
@@ -820,7 +820,7 @@ export class GameEngine {
 
           throw new EngineError(
             'DUPLICATE_MSSV',
-            'MSSV này đã tham gia phòng. Hãy mở lại tab cũ trên thiết bị ban đầu hoặc xin mã khôi phục 1 lần từ giảng viên.',
+            'MSSV này đã tham gia phòng. Hãy mở lại tab cũ trên thiết bị ban đầu hoặc xin mã khôi phục 1 lần từ quản trị viên.',
             409,
           )
         }
@@ -834,7 +834,7 @@ export class GameEngine {
           )
         }
         if (room.lobby_locked) {
-          throw new EngineError('ROOM_LOCKED', 'Sảnh phòng hiện đang khóa bởi giảng viên.', 409)
+          throw new EngineError('ROOM_LOCKED', 'Sảnh phòng hiện đang khóa bởi quản trị viên.', 409)
         }
 
         const allRes = await tx.query<{ display_name: string; kicked: boolean; join_order: number }>(
@@ -2854,7 +2854,7 @@ export class GameEngine {
     const room = roomRes.rows[0]
     if (!room) throw new EngineError('NOT_FOUND', 'Không tìm thấy phòng học.', 404)
     if (room.host_id !== hostId) {
-      throw new EngineError('FORBIDDEN', 'Chỉ giảng viên sở hữu phòng mới được xuất CSV.', 403)
+      throw new EngineError('FORBIDDEN', 'Chỉ quản trị viên sở hữu phòng mới được xuất CSV.', 403)
     }
 
     const [pRes, rdRes] = await Promise.all([

@@ -24,7 +24,7 @@ Yêu cầu **Node.js 24+** và **npm**.
    ```
 4. Điểm vào sử dụng:
    - **Diễn tập nhanh:** `http://127.0.0.1:5173/`
-   - **Giảng viên tạo & điều khiển phòng:** `http://127.0.0.1:5173/admin` (mặc định môi trường dev: tài khoản `giangvien`, mật khẩu `hcm202-host-dev` — đổi qua `HOST_USERNAME` / `HOST_PASSWORD` khi triển khai)
+   - **Quản trị viên tạo & điều khiển phòng:** `http://127.0.0.1:5173/admin` (mặc định môi trường dev: tài khoản `giangvien`, mật khẩu `hcm202-host-dev` — đổi qua `HOST_USERNAME` / `HOST_PASSWORD` khi triển khai)
    - **Màn chiếu lớp học (chỉ xem):** mở từ nút **Mở Màn Chiếu** trong `/host/:roomId`
    - **Sinh viên tham gia:** quét QR trên màn chiếu hoặc vào `http://127.0.0.1:5173/join`
 

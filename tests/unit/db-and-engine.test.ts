@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { io as ioClient } from 'socket.io-client'
 import { createDatabaseAdapter } from '../../apps/server/src/storage/db.ts'
-import { runMigrations } from '../../apps/server/src/storage/migrations.ts'
+import { MIGRATIONS, runMigrations } from '../../apps/server/src/storage/migrations.ts'
 import { seedDatabase } from '../../apps/server/src/storage/seed.ts'
 import { EngineError, GameEngine } from '../../apps/server/src/engine.ts'
 import { createAppServer } from '../../apps/server/src/http.ts'
@@ -49,7 +49,7 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
     const db = await createDatabaseAdapter('pglite://memory')
     try {
       const firstMig = await runMigrations(db, 1000)
-      assert.deepEqual(firstMig, ['001_initial_schema', '002_bamboo_rank_policy'])
+      assert.deepEqual(firstMig, ['001_initial_schema', '002_bamboo_rank_policy', '003_admin_display_name'])
       const secondMig = await runMigrations(db, 2000)
       assert.equal(secondMig.length, 0)
 
@@ -60,6 +60,15 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
       const seed2 = await seedDatabase(db, { nowMs: 2000 })
       assert.equal(seed2.seededVersion, false)
       assert.equal(seed2.seededHost, false)
+
+      const account = await db.query<{ display_name: string }>('SELECT display_name FROM hosts')
+      assert.equal(account.rows[0]?.display_name, 'Quản trị viên HCM202')
+
+      await db.query("UPDATE hosts SET display_name = 'Giảng viên HCM202'")
+      await db.query("INSERT INTO hosts (id, username, display_name, password_hash, created_at) VALUES ('custom', 'custom', 'Nhóm 5', 'fixture', 1000)")
+      await db.exec(MIGRATIONS[2]!.sql)
+      const labels = await db.query<{ display_name: string }>('SELECT display_name FROM hosts ORDER BY id')
+      assert.deepEqual(labels.rows.map(({ display_name }) => display_name), ['Nhóm 5', 'Quản trị viên HCM202'])
 
       const counts = await Promise.all([
         db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM stages'),

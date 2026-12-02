@@ -174,7 +174,7 @@ export async function seedDatabase(
       .toLowerCase()
     const hostPass = options.defaultHostPassword ?? process.env.HOST_PASSWORD ?? 'hcm202-host-dev'
     const hostDisplay =
-      options.defaultHostDisplayName ?? process.env.HOST_DISPLAY_NAME ?? 'Giảng viên HCM202'
+      options.defaultHostDisplayName ?? process.env.HOST_DISPLAY_NAME ?? 'Quản trị viên HCM202'
 
     const existingHost = await tx.query<{ id: string }>(
       'SELECT id FROM hosts WHERE username = $1',

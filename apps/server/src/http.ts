@@ -273,7 +273,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
       if (method === 'GET' && pathname === '/api/auth/me') {
         const host = await engine.authenticateHost(extractHostToken(req))
         if (!host) {
-          throw new EngineError('UNAUTHORIZED', 'Chưa đăng nhập giảng viên.', 401)
+          throw new EngineError('UNAUTHORIZED', 'Chưa đăng nhập quản trị viên.', 401)
         }
         sendJson(res, 200, { ok: true, host, serverTime: nowMs })
         return
@@ -282,7 +282,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
       // Host Room List & Create
       if (method === 'GET' && pathname === '/api/rooms') {
         const host = await engine.authenticateHost(extractHostToken(req))
-        if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập giảng viên.', 401)
+        if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập quản trị viên.', 401)
         const rooms = await engine.listHostRooms(host.hostId)
         sendJson(res, 200, { ok: true, rooms, serverTime: nowMs })
         return
@@ -290,7 +290,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
 
       if (method === 'POST' && pathname === '/api/rooms') {
         const host = await engine.authenticateHost(extractHostToken(req))
-        if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập giảng viên.', 401)
+        if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập quản trị viên.', 401)
         const body = await readJsonBody<{
           title?: string
           capacity?: number
@@ -379,7 +379,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
 
         if (method === 'GET' && subRoute === 'host') {
           const host = await engine.authenticateHost(extractHostToken(req))
-          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập giảng viên.', 401)
+          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập quản trị viên.', 401)
           const snapshot = await engine.getHostSnapshot(host.hostId, roomId, pubOrigin)
           sendJson(res, 200, { ok: true, snapshot, serverTime: nowMs })
           return
@@ -387,7 +387,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
 
         if (method === 'POST' && subRoute === 'command') {
           const host = await engine.authenticateHost(extractHostToken(req))
-          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập giảng viên.', 401)
+          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập quản trị viên.', 401)
           checkCommandRate(host.hostId, nowMs)
           const body = await readJsonBody<Omit<HostCommand, 'roomId'>>(req)
           const result = await engine.handleHostCommand(
@@ -401,7 +401,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
 
         if (method === 'POST' && subRoute === 'recovery-code') {
           const host = await engine.authenticateHost(extractHostToken(req))
-          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập giảng viên.', 401)
+          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập quản trị viên.', 401)
           checkCommandRate(host.hostId, nowMs)
           const body = await readJsonBody<{ participantId?: string }>(req)
           if (!body.participantId) {
@@ -414,7 +414,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
 
         if (method === 'GET' && subRoute === 'export.csv') {
           const host = await engine.authenticateHost(extractHostToken(req))
-          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập giảng viên.', 401)
+          if (!host) throw new EngineError('UNAUTHORIZED', 'Cần đăng nhập quản trị viên.', 401)
           const { filename, csv } = await engine.exportRoomCsv(host.hostId, roomId)
           res.writeHead(200, {
             'Content-Type': 'text/csv; charset=utf-8',
@@ -586,7 +586,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
         for (const s of kickedSet) {
           s.emit('player.kicked', {
             roomId,
-            message: 'Bạn đã bị giảng viên loại khỏi sảnh chờ.',
+            message: 'Bạn đã bị quản trị viên loại khỏi sảnh chờ.',
           })
           s.leave(`room:${roomId}:players`)
         }
@@ -663,7 +663,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
           const rawHostToken = cookies.hcm_host_session ?? auth.hostToken ?? null
           const host = await engine.authenticateHost(rawHostToken)
           if (!host) {
-            socket.emit('room.error', { code: 'UNAUTHORIZED', message: 'Phiên giảng viên hết hạn.' })
+            socket.emit('room.error', { code: 'UNAUTHORIZED', message: 'Phiên quản trị viên hết hạn.' })
             return
           }
           const snap = await engine.getHostSnapshot(host.hostId, roomId)
@@ -738,7 +738,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
           ok: false,
           commandId: cmd?.commandId ?? '',
           code: 'FORBIDDEN',
-          message: 'Chỉ giảng viên sở hữu phòng mới có quyền điều khiển.',
+          message: 'Chỉ quản trị viên sở hữu phòng mới có quyền điều khiển.',
           roomVersion: 0,
           serverTime: nowMs,
         })
@@ -748,7 +748,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
         checkCommandRate(meta.hostId, nowMs)
         const host = await engine.authenticateHost(meta.hostToken)
         if (!host) {
-          throw new EngineError('UNAUTHORIZED', 'Phiên giảng viên hết hạn.', 401)
+          throw new EngineError('UNAUTHORIZED', 'Phiên quản trị viên hết hạn.', 401)
         }
         const res = await engine.handleHostCommand(meta.hostId, cmd)
         cb?.(res.ack)

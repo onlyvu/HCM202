@@ -232,6 +232,10 @@ export const MIGRATIONS: ReadonlyArray<MigrationDef> = [
     id: '002_bamboo_rank_policy',
     sql: 'ALTER TABLE rooms ADD COLUMN IF NOT EXISTS bamboo_ranked BOOLEAN NOT NULL DEFAULT TRUE',
   },
+  {
+    id: '003_admin_display_name',
+    sql: "UPDATE hosts SET display_name = 'Quản trị viên HCM202' WHERE display_name = 'Giảng viên HCM202'",
+  },
 ]
 
 export async function runMigrations(

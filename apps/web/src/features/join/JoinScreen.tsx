@@ -164,7 +164,7 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
                   {roomInfo.phase !== 'lobby'
                     ? 'Trận đã bắt đầu (chỉ sinh viên đã vào mới khôi phục được phiên)'
                     : roomInfo.lobbyLocked
-                      ? 'Sảnh hiện đang tạm khóa bởi giảng viên'
+                      ? 'Sảnh hiện đang tạm khóa bởi quản trị viên'
                       : roomInfo.joined >= roomInfo.capacity
                         ? 'Phòng đã đủ sức chứa'
                         : `Sảnh đang mở · ${roomInfo.joined}/${roomInfo.capacity} đã tham gia`}
@@ -242,7 +242,7 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
 
                 {needsRecovery && (
                   <label htmlFor="recoveryCode">
-                    MÃ KHÔI PHỤC ĐỔI THIẾT BỊ (DO GIẢNG VIÊN CẤP)
+                    MÃ KHÔI PHỤC ĐỔI THIẾT BỊ (DO QUẢN TRỊ VIÊN CẤP)
                     <input
                       id="recoveryCode"
                       maxLength={12}

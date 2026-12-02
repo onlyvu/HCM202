@@ -220,7 +220,7 @@ export function PlayerScreen({
                   {snapshot.title} · {self.displayName} (MSSV: {self.mssv})
                 </div>
                 <small style={{ color: 'var(--muted)' }}>
-                  ⏳ Đang chờ giảng viên bắt đầu trận ({snapshot.progress.joined} bạn trong sảnh).
+                  ⏳ Đang chờ quản trị viên bắt đầu trận ({snapshot.progress.joined} bạn trong sảnh).
                   Tới giờ màn hình sẽ tự chuyển ngay!
                 </small>
               </div>
@@ -390,7 +390,7 @@ export function PlayerScreen({
                   </div>
                 </div>
                 <p className="cert-msg" style={{ marginTop: 16 }}>
-                  ⏳ Đang chờ giảng viên mở thử thách tiếp theo...
+                  ⏳ Đang chờ quản trị viên mở thử thách tiếp theo...
                 </p>
               </div>
             ) : (
@@ -410,7 +410,7 @@ export function PlayerScreen({
                   earnedBadges={self.earnedBadges}
                   footerActions={
                     <span style={{ fontWeight: 800, color: 'var(--deep)', fontSize: 13 }}>
-                      ⏳ Chờ giảng viên mở câu hỏi...
+                      ⏳ Chờ quản trị viên mở câu hỏi...
                     </span>
                   }
                 />
@@ -492,7 +492,7 @@ export function PlayerScreen({
                           ✓ Chính xác! Tạm tính +{snapshot.myRoundState.awardedPoints ?? 0} điểm
                           {snapshot.myRoundState.retryUsed ? ' (trả lời lại)' : ''}
                         </strong>
-                        ⏳ Chờ cả lớp hoàn tất để giảng viên công bố lời giải và bảng hạng...
+                        ⏳ Chờ cả lớp hoàn tất để quản trị viên công bố lời giải và bảng hạng...
                       </div>
                     )}
                 </div>
@@ -649,7 +649,7 @@ export function PlayerScreen({
                         {snapshot.bambooRanked ? `Quy đổi thi đấu: +${self.bambooScore}/100 điểm` : 'Vòng luyện tập'}
                       </strong>
                       Cả lớp đã trồng xong {snapshot.revealedRound.completedTreesCount} cây tre.
-                      Giảng viên sắp mở bục trao giải chung cuộc!
+                      Quản trị viên sắp mở bục trao giải chung cuộc!
                     </div>
                   </>
                 )}
@@ -693,7 +693,7 @@ export function PlayerScreen({
                   </p>
                 )}
                 <p className="cert-msg" style={{ marginTop: 14 }}>
-                  ⏳ Đang chờ giảng viên chuyển sang bước kế tiếp...
+                  ⏳ Đang chờ quản trị viên chuyển sang bước kế tiếp...
                 </p>
               </div>
             </div>
@@ -805,7 +805,7 @@ export function PlayerScreen({
                 <h3>Đã ghi nhận điểm danh tham gia</h3>
                 <p>
                   Phiên học kết thúc trước khi mở câu hỏi đầu tiên. Thông tin tham gia của{' '}
-                  <b>{self.displayName}</b> ({self.mssv}) đã được lưu cho giảng viên.
+                  <b>{self.displayName}</b> ({self.mssv}) đã được lưu cho quản trị viên.
                 </p>
               </div>
             )}

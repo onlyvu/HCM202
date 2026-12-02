@@ -56,7 +56,7 @@ export interface HostAdminScreenProps {
 export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
   const [host, setHost] = useState<HostProfile | null>(null)
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true)
-  const [username, setUsername] = useState<string>('giangvien')
+  const [username, setUsername] = useState<string>('')
   const [password, setPassword] = useState<string>('')
   const [loginError, setLoginError] = useState<string>('')
   const [adminTab, setAdminTab] = useState<'rooms' | 'rehearsal'>('rooms')
@@ -134,7 +134,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
       <main className="studio">
         <header>
           <strong>HCM202</strong>
-          <span>Đang kiểm tra phiên giảng viên...</span>
+          <span>Đang kiểm tra phiên quản trị viên...</span>
         </header>
       </main>
     )
@@ -148,7 +148,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
             <span className="brand-star">★</span>
             <div>
               <b>HÀNH TRÌNH KẾT NỐI NĂM CHÂU</b>
-              <small>ĐĂNG NHẬP BÀN ĐIỀU KHIỂN GIẢNG VIÊN</small>
+              <small>ĐĂNG NHẬP BÀN ĐIỀU KHIỂN QUẢN TRỊ VIÊN</small>
             </div>
           </div>
         </header>
@@ -157,12 +157,12 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
             <div className="prep-card" style={{ padding: 28 }}>
               <span className="eyebrow">QUẢN TRỊ LỚP HỌC</span>
               <h2 style={{ margin: '8px 0 16px', color: 'var(--deep)', fontSize: 26 }}>
-                Đăng nhập Giảng viên
+                Đăng nhập quản trị viên
               </h2>
               <form onSubmit={handleLogin}>
                 <div className="player-form" style={{ gridTemplateColumns: '1fr', maxWidth: '100%' }}>
                   <label htmlFor="hostUsername">
-                    TÀI KHOẢN GIẢNG VIÊN
+                    TÀI KHOẢN QUẢN TRỊ VIÊN
                     <input
                       id="hostUsername"
                       value={username}
@@ -177,7 +177,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu giảng viên"
+                      placeholder="Nhập mật khẩu"
                       autoComplete="current-password"
                     />
                   </label>

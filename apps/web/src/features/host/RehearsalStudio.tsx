@@ -27,7 +27,7 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
       <header style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
           <strong>HCM202</strong>
-          <span>Bàn điều khiển giảng viên</span>
+          <span>Bàn điều khiển quản trị viên</span>
         </div>
         {(onOpenAdmin || onOpenJoin) && (
           <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>

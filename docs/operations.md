@@ -1,6 +1,6 @@
 # Vận hành HCM202 trên Windows VPS
 
-Node.js chạy trực tiếp bằng Task Scheduler. PostgreSQL 17 lưu dữ liệu trên VPS. Cloudflared làm đầu vào HTTPS/WSS cho trình duyệt. Mỗi môi trường có cổng loopback, tài khoản giảng viên và cơ sở dữ liệu riêng.
+Node.js chạy trực tiếp bằng Task Scheduler. PostgreSQL 17 lưu dữ liệu trên VPS. Cloudflared làm đầu vào HTTPS/WSS cho trình duyệt. Mỗi môi trường có cổng loopback, tài khoản quản trị viên và cơ sở dữ liệu riêng.
 
 | Môi trường | Tên tác vụ | Service URL trong Cloudflare Tunnel | Cơ sở dữ liệu |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Set-Location $release
 Invoke-RestMethod 'http://127.0.0.1:3102/ready'
 ```
 
-Task Scheduler chạy bằng Local Service, tự mở sau khi Windows khởi động và thử lại khi tiến trình lỗi. Node chạy migration và seed khi khởi động. Kiểm tra `/ready` trả `status=ready` và `dbEngine=postgres` trước khi cấu hình route công khai. Tài khoản giảng viên được tạo khi seed lần đầu. Đổi biến mật khẩu về sau không đổi mật khẩu của tài khoản đã tồn tại. [Task Scheduler](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal)
+Task Scheduler chạy bằng Local Service, tự mở sau khi Windows khởi động và thử lại khi tiến trình lỗi. Node chạy migration và seed khi khởi động. Kiểm tra `/ready` trả `status=ready` và `dbEngine=postgres` trước khi cấu hình route công khai. Tài khoản quản trị viên được tạo khi seed lần đầu. Đổi biến mật khẩu về sau không đổi mật khẩu của tài khoản đã tồn tại. [Task Scheduler](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal)
 
 ## 2. Nối tunnel hiện có
 

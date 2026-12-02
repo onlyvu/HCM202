@@ -37,7 +37,7 @@ export function ConnectionBanner({
   } else if (waitingForHost) {
     bg = '#fff8e9'
     border = '#d6a83f'
-    text = '⏳ Đang chờ giảng viên điều khiển bước tiếp theo...'
+    text = '⏳ Đang chờ quản trị viên điều khiển bước tiếp theo...'
   }
 
   return (

@@ -11,6 +11,9 @@ const bambooPractice = process.env.BAMBOO_RANKED === '0'
 const delayPracticeDrop = bambooPractice && !deployedOrigin
 
 async function loginHost(page) {
+  await page.goto(`${BASE_URL}/admin`)
+  await expect(page.getByRole('heading', { name: 'Đăng nhập quản trị viên' })).toBeVisible()
+  await expect(page.locator('#hostUsername')).toHaveValue('')
   if (deployedOrigin) {
     const password = process.env.HCM202_E2E_HOST_PASSWORD
     if (!password) throw new Error('Missing staging host credential in HCM202_E2E_HOST_PASSWORD.')
@@ -21,7 +24,6 @@ async function loginHost(page) {
     await page.goto(`${BASE_URL}/admin`)
     return
   }
-  await page.goto(`${BASE_URL}/admin`)
   await page.locator('#hostUsername').fill('giangvien')
   await page.locator('#hostPassword').fill('hcm202-host-dev')
   await page.locator('#hostLoginBtn').click()

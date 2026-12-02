@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: hcm202
+      POSTGRES_USER: hcm202
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD locally}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - hcm202_data:/var/lib/postgresql/data
+volumes:
+  hcm202_data:

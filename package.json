@@ -1,0 +1,19 @@
+{
+  "name": "hcm202",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @hcm/web",
+    "api": "npm start -w @hcm/server",
+    "build": "npm run build -w @hcm/web",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,50 @@
+# Bàn giao triển khai Hành trình kết nối năm châu
+
+Đọc AGENTS.md trước. PLAN.md quy định luật và trải nghiệm. Đây là backlog để đưa bộ khung trong repo thành sản phẩm live. Đánh dấu mỗi ô khi có bằng chứng kiểm thử và commit. Dùng dữ liệu sinh viên giả trong mọi ảnh minh họa.
+
+## Điểm xuất phát
+
+- apps/web có dashboard diễn tập React/Vite, hai tab tương tác và asset đã nối. Các chỉ số hiện là ví dụ khi chưa mở phiên. Chuyển sang dữ liệu server khi xây phòng.
+- apps/server có HTTP health và sự kiện clock.sync qua Socket.IO. apps/server/content chứa toàn bộ 15 câu và đáp án; chỉ server được import. packages/contracts có kiểu lệnh và thống kê ban đầu. infra/compose.yaml cung cấp PostgreSQL cục bộ.
+- scripts/check.mjs kiểm nội dung và manifest. tests/prototype.spec.mjs chơi hết prototype và chụp ảnh vào test-results. Các bước dưới đây bổ sung schema, auth, logic, giao diện live, production và test mới.
+
+## A · Chốt mẫu và cấu trúc
+
+- [ ] A1. Chạy lệnh trong README. Mở từng ảnh baseline cùng HTML thật; lập ma trận intro, vai, ôn tập, map, quiz, feedback, huy hiệu, tre, chứng nhận. Ghi selector, nguồn asset, thao tác vào/ra và khác biệt bắt buộc do host điều khiển. Chụp thêm trạng thái sai, timeout, combo và màn ngang. Không đổi nội dung học thuật khi tách component.
+- [ ] A2. Tạo apps/web/src/features/{host,join,player,projector,results}, src/ui và src/realtime khi thêm chức năng đầu tiên. Tách HeaderStats, StageMap, AnswerGrid, TimerBar, BadgeDialog, RankList, ConnectionBanner. Giữ bố cục, tỷ lệ, màu và font của từng màn trong prototype. Host kế thừa cùng hệ thẻ và nút. Bổ sung TypeScript strict cho code mới và kiểm tra kiểu trong CI.
+- [ ] A3. Chia server thành rooms, identity, rounds, scoring, reports, storage. Chốt payload được phép cho từng vai, mã lỗi, thời gian UTC milliseconds, enum phase, roundId, eventId, roomVersion. Viết fixture snapshot host/player/screen. Nghiệm thu bằng test schema loại bỏ đáp án và MSSV khỏi luồng công khai.
+
+## B · Dữ liệu và phiên
+
+- [ ] B1. Thêm migration và lệnh migrate/seed. Tạo bảng theo PLAN §5, FK, unique cho PIN đang hoạt động, MSSV chuẩn hóa trong phòng, commandId trong phiên, kết quả người–vòng, đốt tre. Seed idempotent từ hcm202-v1.json, khóa version khi phát hành. Test migrate DB trống và seed hai lần.
+- [ ] B2. Đăng nhập giảng viên, session cookie HttpOnly/SameSite/Secure khi production, kiểm quyền host sở hữu phòng ở cả HTTP và socket. Tạo token màn chiếu chỉ xem và token resume riêng. Băm token lưu trữ. Test gọi lệnh host từ điện thoại, token hết hạn, truy cập hai phòng khác nhau.
+- [ ] B3. POST /rooms tạo PIN, lưu createdAt, trả joinUrl từ public origin cấu hình. Join bắt buộc tên + MSSV; cho phép tên trùng, khóa MSSV trùng. Reconnect bằng phiên; không cho chiếm danh tính chỉ bằng MSSV. Host có thể hỗ trợ đổi thiết bị bằng mã khôi phục dùng một lần. Test hai tab, tên có dấu, đầy phòng, phòng khóa, loại trước start.
+- [ ] B4. Sảnh có QR thực, phóng lớn, PIN, link copy có phản hồi, danh sách và âm join gộp. Player thấy xác nhận danh tính riêng, vai sứ giả, ôn tập và chờ. Start chốt roster một lần. Dùng hai điện thoại và máy chiếu kiểm tra quét QR trên cùng URL HTTPS.
+
+## C · Điều khiển và realtime
+
+- [ ] C1. Viết bảng chuyển pha lobby → countdown → stage → question → reveal → minigame/stage → finished. Chỉ host mở vòng tiếp; deadline hoặc tất cả hoàn tất sẽ đóng vòng. Store deadline và trạng thái trước broadcast. Lệnh cũ trả snapshot, commandId trùng trả ack cũ. Test hai tab host cùng bấm.
+- [ ] C2. Dashboard khi chạy có đồng hồ phiên, thời gian chơi, tham gia duy nhất, online, sĩ số đã chốt, tiến độ câu, số hoàn tất và mất kết nối. Tách ba vùng: chỉ số luôn thấy, nội dung vòng hiện tại, thao tác điều khiển. Nút chính đổi theo pha; nút kết thúc cố định, phân biệt rõ và có xác nhận. Chi tiết riêng tư chỉ có ở host.
+- [ ] C3. Đồng bộ clock offset, render đếm ngược locally, coalesce progress 200 ms, heartbeat và TTL theo PLAN §9. Khôi phục socket lấy snapshot. Test refresh cả ba vai, mất Wi-Fi 10 giây, server restart sát deadline, phòng chờ khi host offline.
+- [ ] C4. Cài finish từ mọi pha. Transaction phân xử với closeRound, bỏ vòng đang mở cho cả lớp, ghi endedAt và snapshot cuối. Host sang báo cáo, screen sang podium, điện thoại sang kết quả. Chưa có vòng hợp lệ chỉ hiển thị điểm danh. Test finish khi mọi người đã nộp nhưng vòng chưa commit, gọi lại hai lần và reconnect sau kết thúc.
+
+## D · Quiz, điểm và nhịp cuộc thi
+
+- [ ] D1. Port 15 câu, giữ nguyên thứ tự bốn lựa chọn. Server chấm theo PLAN §4, khóa lựa chọn đã sai, đúng sau retry +30, hết giờ −30 sàn 0. Bonus combo tối đa 20. Kiểm thử biên deadline, câu trả lời trùng, hết giờ sau khi đã đúng. Tổng quiz tối đa 1.770.
+- [ ] D2. Hiển thị câu đủ trên điện thoại, nút A–D dễ chạm, trạng thái gửi/xác nhận/thử lại. Màn chiếu không tiết lộ đáp án trước khi đóng. Sau công bố, biểu đồ mỗi người một phiếu ở lần chọn đầu, giải thích đúng nguyên văn; host điều khiển nhịp thảo luận.
+- [ ] D3. Lưu snapshot hạng kiểu 1,2,2,4; giữ thứ tự vào giữa người đồng điểm. Hiện delta và khoảng cách đến mức điểm cao hơn, xử lý người dẫn đầu/đồng hạng đầu. Cuối chặng mở top 5 và người bứt phá, trao badge, chuyển bản đồ. Kiểm tra đủ người bằng điểm ở ranh giới bục giải.
+
+## E · Ba minigame và tài sản
+
+- [ ] E1. Ngay sau chặng 1, ghép bốn cặp trong 30 giây bằng hai lần chạm hoặc bàn phím. Biên soạn 4 cặp có lời giải, duyệt chuyên môn. Cho tháo/sửa, lưu nháp có số phiên bản; chấm 25/cặp. Test nháp đến sai thứ tự, tự nộp, reconnect.
+- [ ] E2. Sau chặng 3, mở Bàn tròn sứ giả trong 35 giây. Viết tình huống, các phương án và lý do, giảng viên duyệt rubric. Chấm 60 cho hành động đúng, thêm 40 nếu lý do cũng đúng. Máy chiếu công bố phân bố sau khi hết hạn. Test điểm 0/60/100 và nộp thiếu.
+- [ ] E3. Sau chặng 5, chạy tre 60 giây, sáu đốt, điều khiển chạm/Space. Dùng lịch chuyển động server và tọa độ logic gốc; server tính điểm. Client render bằng thời gian, chặn double tap khi đốt đang rơi. Tính round(tổng điểm kỹ thuật/6) một lần. Test 60/120 Hz, mạng chậm, rớt sau đốt 3. Xác nhận Wi-Fi lớp cho trải nghiệm hợp lý trước khi bật xếp hạng.
+- [ ] E4. Dùng docs/assets.md và manifest. Cài AudioController theo vai, mute lưu local, chống phát lại khi reconnect. Thêm chuyển cảnh 3–2–1, pulse đáp án, confetti huy hiệu, animate thứ hạng, rừng tre lớp và công bố bục 3→2→1. Đồng hồ và nhận lệnh luôn độc lập animation. Reduced motion chuyển sang trạng thái tĩnh; tránh flash và dùng chữ kèm màu. Test điện thoại tắt âm vẫn hiểu đúng kết quả.
+
+## F · Kết quả, QA và bàn giao
+
+- [ ] F1. Chứng nhận canvas giữ mẫu gốc, thay window.claude.use bằng canvas.toBlob và download trình duyệt. Tên dài tự xuống dòng, có dấu. CSV UTF-8 chỉ cho host, chống công thức trong ô, gồm MSSV/tên, điểm quiz, từng minigame, tổng, hạng. Đối chiếu DB với CSV, podium và chứng nhận.
+- [ ] F2. Viết test Playwright cho host + projector + nhiều player trong contexts riêng; test từ tạo phòng tới finish bình thường/sớm. Kiểm tra focus, nhãn form, tương phản, hai viewport chuẩn, projector 16:9 và Safari thật. So trực quan với baseline, kiểm nhập họ tên, crop hình, chữ câu dài, 50 tên cuộn độc lập, tránh nút bị che bởi thanh trình duyệt.
+- [ ] F3. Viết bộ tạo tải có ack và reconnect. Chạy từng mức 1×50, 1×250, 10×50. Ghi cấu hình, p95 ack <500 ms, progress <1 s, finish tới thiết bị online <2 s, không mất/nhân điểm. Nếu chưa đạt, profile lock DB, event loop, broadcast; áp dụng hướng scale ở PLAN §11 rồi chạy lại.
+- [ ] F4. CI chạy npm ci, typecheck, fixtures, test DB, build, e2e và kiểm asset. Cấu hình staging HTTPS/WSS, health/readiness, migration có backup, session secret, origin, private DB, retention MSSV và quyền đọc báo cáo. Test 50 người giả rồi diễn tập với thiết bị thật. Chỉ ghi đã triển khai khi có môi trường được giao và có bằng chứng kiểm tra.
+- [ ] F5. Sau mỗi nhóm A–F chạy nghiệm thu liên quan, commit và push theo AGENTS.md. Trước bàn giao đối chiếu tất cả checkbox, minh chứng nào chưa chạy phải ghi rõ. Báo SHA/nhánh, lệnh test và kết quả, giới hạn còn lại, trạng thái deploy, cùng link báo cáo thực tế.

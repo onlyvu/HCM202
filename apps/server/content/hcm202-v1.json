@@ -1,0 +1,232 @@
+[
+  {
+    "name": "Việt Nam",
+    "title": "Khởi nguồn đoàn kết",
+    "emoji": "🇻🇳",
+    "desc": "Tìm hiểu vì sao cách mạng Việt Nam cần gắn bó với phong trào cách mạng và nhân dân tiến bộ thế giới.",
+    "token": "🔥",
+    "pos": [
+      16,
+      42
+    ],
+    "questions": [
+      {
+        "q": "Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế có vai trò chủ yếu nào đối với cách mạng Việt Nam?",
+        "a": [
+          "Thay thế hoàn toàn sức mạnh dân tộc",
+          "Tranh thủ sự đồng tình, ủng hộ và kết hợp sức mạnh dân tộc với sức mạnh thời đại",
+          "Chỉ phục vụ hoạt động ngoại giao",
+          "Làm giảm tính độc lập, tự chủ"
+        ],
+        "c": 1,
+        "e": "Đoàn kết quốc tế nhằm kết hợp sức mạnh dân tộc với sức mạnh thời đại, tạo thêm nguồn lực cho sự nghiệp cách mạng Việt Nam."
+      },
+      {
+        "q": "Hồ Chí Minh nhìn nhận cách mạng Việt Nam có mối quan hệ như thế nào với cách mạng thế giới?",
+        "a": [
+          "Tách biệt với cách mạng thế giới",
+          "Chỉ phụ thuộc vào một quốc gia",
+          "Là một bộ phận của cách mạng thế giới",
+          "Không có liên hệ với phong trào quốc tế"
+        ],
+        "c": 2,
+        "e": "Hồ Chí Minh khẳng định cách mạng Việt Nam là một bộ phận của cách mạng thế giới; vì vậy cần đoàn kết với các lực lượng cách mạng và tiến bộ."
+      },
+      {
+        "q": "Đoàn kết quốc tế theo tư tưởng Hồ Chí Minh cần được thực hiện trên cơ sở nào?",
+        "a": [
+          "Bình đẳng, tôn trọng độc lập, chủ quyền và lợi ích chính đáng của nhau",
+          "Áp đặt quan điểm của một nước",
+          "Chỉ hợp tác khi có lợi ích trước mắt",
+          "Phân biệt dân tộc, màu da"
+        ],
+        "c": 0,
+        "e": "Đoàn kết phải dựa trên sự tôn trọng lẫn nhau, bình đẳng, độc lập, tự chủ và lợi ích chính đáng."
+      }
+    ]
+  },
+  {
+    "name": "Châu Á – Châu Phi",
+    "title": "Chung một khát vọng",
+    "emoji": "🌏",
+    "desc": "Kết nối các dân tộc bị áp bức trong cuộc đấu tranh vì độc lập, tự do và quyền tự quyết.",
+    "token": "🤝",
+    "pos": [
+      42,
+      27
+    ],
+    "questions": [
+      {
+        "q": "Lực lượng nào là đối tượng quan trọng trong tư tưởng đoàn kết quốc tế của Hồ Chí Minh?",
+        "a": [
+          "Chỉ các chính phủ lớn",
+          "Các dân tộc bị áp bức và nhân dân lao động trên thế giới",
+          "Chỉ giới doanh nhân",
+          "Chỉ các nước có cùng thể chế"
+        ],
+        "c": 1,
+        "e": "Hồ Chí Minh coi trọng đoàn kết với các dân tộc bị áp bức, giai cấp công nhân và nhân dân lao động trên toàn thế giới."
+      },
+      {
+        "q": "Điểm tương đồng quan trọng để các dân tộc thuộc địa đoàn kết với nhau là gì?",
+        "a": [
+          "Cùng ngôn ngữ",
+          "Cùng phong tục",
+          "Khát vọng độc lập, tự do và quyền tự quyết",
+          "Cùng một vị trí địa lý"
+        ],
+        "c": 2,
+        "e": "Khát vọng giải phóng dân tộc, giành độc lập và quyền tự quyết là cơ sở quan trọng để các dân tộc bị áp bức đoàn kết."
+      },
+      {
+        "q": "Khi đoàn kết với các dân tộc khác, Việt Nam cần có thái độ nào?",
+        "a": [
+          "Tôn trọng quyền tự quyết và con đường phát triển của mỗi dân tộc",
+          "Can thiệp vào công việc nội bộ",
+          "Yêu cầu các dân tộc làm theo mình",
+          "Chỉ hợp tác với dân tộc có văn hóa giống Việt Nam"
+        ],
+        "c": 0,
+        "e": "Đoàn kết quốc tế phải gắn với tôn trọng độc lập, chủ quyền, quyền tự quyết và sự lựa chọn con đường phát triển của mỗi dân tộc."
+      }
+    ]
+  },
+  {
+    "name": "Châu Âu",
+    "title": "Kết nối những người bạn",
+    "emoji": "🕊️",
+    "desc": "Khám phá vai trò của phong trào hòa bình, lực lượng dân chủ và những người tiến bộ trên thế giới.",
+    "token": "🕊️",
+    "pos": [
+      62,
+      32
+    ],
+    "questions": [
+      {
+        "q": "Ngoài phong trào giải phóng dân tộc, Hồ Chí Minh chủ trương đoàn kết với lực lượng nào?",
+        "a": [
+          "Chỉ các lực lượng quân sự",
+          "Các lực lượng hòa bình, dân chủ và tiến bộ trên thế giới",
+          "Chỉ các tổ chức kinh tế",
+          "Chỉ những người cùng quốc tịch"
+        ],
+        "c": 1,
+        "e": "Hồ Chí Minh mở rộng đoàn kết tới các lực lượng yêu chuộng hòa bình, dân chủ, công lý và tiến bộ xã hội."
+      },
+      {
+        "q": "Đoàn kết quốc tế có phải là sự tập hợp lực lượng một cách vô nguyên tắc không?",
+        "a": [
+          "Có, miễn đạt mục tiêu",
+          "Có, không cần phân biệt đúng sai",
+          "Không, cần có nguyên tắc và mục tiêu chung phù hợp",
+          "Chỉ cần dựa vào cảm tính"
+        ],
+        "c": 2,
+        "e": "Đoàn kết cần có nguyên tắc, lập trường và mục tiêu chung; không phải thỏa hiệp vô nguyên tắc."
+      },
+      {
+        "q": "Trong ứng xử quốc tế, cách làm nào phù hợp với tinh thần đoàn kết?",
+        "a": [
+          "Đối thoại, tôn trọng khác biệt và tìm điểm tương đồng",
+          "Cô lập những người có ý kiến khác",
+          "Áp đặt lợi ích của mình",
+          "Từ chối hợp tác"
+        ],
+        "c": 0,
+        "e": "Tôn trọng, chân thành, đối thoại và tìm điểm tương đồng giúp mở rộng mặt trận đoàn kết quốc tế."
+      }
+    ]
+  },
+  {
+    "name": "Châu Mỹ",
+    "title": "Chung tay vì chính nghĩa",
+    "emoji": "🌎",
+    "desc": "Nhận diện mối liên hệ giữa cuộc đấu tranh của Việt Nam với phong trào tiến bộ và phản chiến trên thế giới.",
+    "token": "⭐",
+    "pos": [
+      78,
+      55
+    ],
+    "questions": [
+      {
+        "q": "Sự ủng hộ quốc tế đối với Việt Nam trong các cuộc kháng chiến thể hiện điều gì?",
+        "a": [
+          "Việt Nam không cần tự lực",
+          "Sức mạnh của tình đoàn kết và sự đồng tình của nhân dân yêu chuộng hòa bình",
+          "Chỉ là hoạt động mang tính hình thức",
+          "Sự thay thế vai trò của nhân dân Việt Nam"
+        ],
+        "c": 1,
+        "e": "Sự ủng hộ quốc tế là biểu hiện sinh động của tình đoàn kết, đồng thời góp phần tạo nên sức mạnh tổng hợp cho cách mạng Việt Nam."
+      },
+      {
+        "q": "Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế cần kết hợp như thế nào với đoàn kết dân tộc?",
+        "a": [
+          "Đặt hai yếu tố đối lập nhau",
+          "Chỉ coi trọng đoàn kết quốc tế",
+          "Kết hợp chặt chẽ sức mạnh dân tộc với sức mạnh thời đại",
+          "Tách rời hai nguồn sức mạnh"
+        ],
+        "c": 2,
+        "e": "Đây là tư tưởng có ý nghĩa chiến lược: phát huy nội lực dân tộc đồng thời tranh thủ sức mạnh và sự ủng hộ quốc tế."
+      },
+      {
+        "q": "Một biểu hiện thiết thực của đoàn kết quốc tế ngày nay là gì?",
+        "a": [
+          "Hợp tác giải quyết vấn đề chung như hòa bình, y tế, khí hậu và phát triển",
+          "Đóng cửa, không giao lưu",
+          "Chỉ cạnh tranh, không hợp tác",
+          "Phớt lờ các vấn đề toàn cầu"
+        ],
+        "c": 0,
+        "e": "Tinh thần đoàn kết quốc tế có thể được vận dụng qua hợp tác đa phương, hỗ trợ nhau và cùng giải quyết các thách thức toàn cầu."
+      }
+    ]
+  },
+  {
+    "name": "Toàn thế giới",
+    "title": "Sức mạnh hợp tác",
+    "emoji": "🌐",
+    "desc": "Tổng hợp kiến thức về nguyên tắc, mục tiêu và ý nghĩa của đoàn kết quốc tế.",
+    "token": "🌐",
+    "pos": [
+      88,
+      72
+    ],
+    "questions": [
+      {
+        "q": "Nguyên tắc quan trọng trong đoàn kết quốc tế theo tư tưởng Hồ Chí Minh là gì?",
+        "a": [
+          "Có lý, có tình; tôn trọng độc lập, chủ quyền và lợi ích chính đáng",
+          "Chỉ quan tâm lợi ích một phía",
+          "Không cần giữ vững lập trường",
+          "Đoàn kết bằng mọi giá"
+        ],
+        "c": 0,
+        "e": "Đoàn kết trên cơ sở mục tiêu, lợi ích chung, có lý có tình, đồng thời giữ vững độc lập, tự chủ và tôn trọng lẫn nhau."
+      },
+      {
+        "q": "Đoàn kết quốc tế nhằm hướng tới mục tiêu rộng lớn nào?",
+        "a": [
+          "Bá quyền và áp đặt",
+          "Hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội",
+          "Lợi ích riêng của một nhóm",
+          "Cạnh tranh bằng mọi phương thức"
+        ],
+        "c": 1,
+        "e": "Mục tiêu của đoàn kết quốc tế là góp phần vào hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội."
+      },
+      {
+        "q": "Thông điệp nào khái quát đúng nhất ý nghĩa của hành trình hôm nay?",
+        "a": [
+          "Mỗi quốc gia chỉ có thể phát triển một mình",
+          "Khác biệt khiến các dân tộc không thể hợp tác",
+          "Đoàn kết quốc tế góp phần tạo sức mạnh chung để cùng phát triển",
+          "Hợp tác quốc tế không liên quan đến hòa bình"
+        ],
+        "c": 2,
+        "e": "Đoàn kết quốc tế phát huy sức mạnh chung, tăng cường sự hiểu biết và hợp tác vì những mục tiêu tiến bộ của nhân loại."
+      }
+    ]
+  }
+]

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hành trình kết nối năm châu</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
+:root{--red:#a91f2b;--deep:#671923;--gold:#f3c65e;--cream:#fff8e9;--ink:#28232a;--muted:#766d6a;--green:#267653}
+*{box-sizing:border-box}body{margin:0;background:#f3eee5;color:var(--ink);font-family:'Be Vietnam Pro',Arial,sans-serif;min-height:100vh}.app-shell{max-width:1440px;margin:auto;min-height:100vh;background:linear-gradient(135deg,#fffaf0,#f4e9d8);display:flex;flex-direction:column;overflow:hidden}.topbar{height:82px;padding:0 5.5%;display:flex;align-items:center;justify-content:space-between;background:#fffdf8;border-bottom:1px solid #eadfce}.brand{display:flex;align-items:center;gap:12px;color:var(--deep)}.brand-star{font-size:30px;color:#d6a83f}.brand b{display:block;font-size:13px;letter-spacing:1.2px}.brand small{display:block;font-size:9px;letter-spacing:2px;color:#8e7770;margin-top:4px}.stats{display:flex;gap:30px}.stats div{display:grid;gap:3px;text-align:right}.stats small{font-size:9px;letter-spacing:1.5px;color:#8e7770}.stats b{font-size:18px;color:var(--red);font-variant-numeric:tabular-nums}main{flex:1}.screen{min-height:calc(100vh - 132px);padding:48px 7%;animation:fade .45s ease}@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.hidden{display:none!important}.intro-screen{display:flex;align-items:center;justify-content:space-between;gap:30px;background:radial-gradient(circle at 78% 46%,#f8e5b8 0,transparent 34%)}.intro-copy{max-width:590px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#ad7a31}.intro-copy h1,.complete-screen h1{font-size:clamp(48px,7vw,88px);line-height:.98;letter-spacing:-3px;color:var(--deep);margin:20px 0}.intro-copy h1 em,.complete-screen h1 em{font-style:normal;color:#c18b2e}.intro-copy p{max-width:510px;color:#6e6260;line-height:1.9;font-size:15px}.primary-btn{border:0;border-radius:7px;background:var(--red);color:white;padding:16px 22px;font:800 11px 'Be Vietnam Pro';letter-spacing:1px;cursor:pointer;box-shadow:0 8px 18px #8f26332b;transition:.2s}.primary-btn:hover{background:#7f1722;transform:translateY(-2px)}.primary-btn span{font-size:18px;margin-left:15px}.intro-note{margin-top:18px;font-size:10px;letter-spacing:1px;color:#998b7e}.globe-art{width:min(42vw,450px);aspect-ratio:1;position:relative;display:grid;place-items:center}.globe{font-size:clamp(150px,23vw,270px);filter:drop-shadow(0 18px 20px #5d3a2520);z-index:1}.orbit{position:absolute;border:1px solid #d6b46a;border-radius:50%;width:95%;height:42%;transform:rotate(-28deg)}.orbit-two{transform:rotate(53deg);width:82%;height:54%;border-style:dashed}.float-flag{position:absolute;z-index:2;font-size:35px;background:#fffaf0;border-radius:50%;padding:10px;box-shadow:0 5px 18px #634b2b20}.f1{top:12%;left:18%}.f2{right:8%;top:35%}.f3{bottom:12%;left:32%}.section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:22px}.section-heading h2{font-size:32px;color:var(--deep);margin:7px 0 0}.section-heading p{color:var(--muted);font-size:12px}.map-card{display:grid;grid-template-columns:1.55fr .8fr;background:#fffdf8;border:1px solid #eadfce;border-radius:16px;overflow:hidden;box-shadow:0 12px 35px #533a1710}.map-visual{min-height:420px;position:relative;background:radial-gradient(ellipse at center,#fff8e9,#f2e6d2)}.world-map{position:absolute;width:100%;height:100%;inset:0}.continent{fill:#d9c9aa;stroke:#c5b28f;stroke-width:2}.route{fill:none;stroke:#b98236;stroke-width:3;stroke-dasharray:7 8;opacity:.8}.map-dot{fill:#a91f2b;stroke:#fff;stroke-width:4}.stage-nodes{position:absolute;inset:0}.node{position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;background:#a91f2b;color:white;width:48px;height:48px;border-radius:50%;font-size:19px;box-shadow:0 4px 15px #4b211b38;cursor:pointer}.node.locked{background:#b8aa95;cursor:not-allowed;filter:grayscale(.4)}.node.done{background:#287653}.node-label{position:absolute;transform:translate(-50%,0);font-size:10px;font-weight:800;color:#6a4b35;white-space:nowrap}.map-caption{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:2px;color:#947b5b}.stage-list{padding:22px;display:flex;flex-direction:column;gap:10px;border-left:1px solid #eee3d2}.stage-card{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #eee4d5;border-radius:9px;background:#fff;cursor:pointer;text-align:left}.stage-card:disabled{opacity:.52;cursor:not-allowed}.stage-card:not(:disabled):hover{border-color:#c18b2e;background:#fffaf0}.stage-icon{font-size:23px}.stage-card b{display:block;font-size:11px;color:#4b3030}.stage-card small{display:block;font-size:9px;color:#92857b;margin-top:3px}.stage-status{margin-left:auto;color:#a67b36;font-size:16px}.bottom-row{display:flex;justify-content:space-between;align-items:center;margin-top:20px}.collection>span{font-size:9px;font-weight:800;letter-spacing:1.5px;color:#927d69}.tokens{display:flex;gap:9px;margin-top:8px}.tokens i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e9dfcf;color:#9d8a70;font-size:14px}.tokens i.earned{background:#fff0c7;color:#9b6421;box-shadow:inset 0 0 0 1px #e3c47f}.ghost-btn,.back-btn{background:transparent;border:1px solid #d9c9b4;border-radius:6px;padding:10px 14px;color:#775f4e;font:700 10px 'Be Vietnam Pro';cursor:pointer}.quiz-screen{padding-top:28px}.quiz-top{display:flex;align-items:center;justify-content:space-between}.stage-label{font-weight:900;font-size:11px;letter-spacing:1.5px;color:var(--red)}.question-count{font-size:10px;color:#8b7c6d;font-weight:800}.quiz-progress{height:5px;background:#e7ddce;border-radius:8px;margin:18px 0 32px;overflow:hidden}.quiz-progress div{height:100%;width:0;background:linear-gradient(90deg,#a91f2b,#d7a847);transition:width .4s}.quiz-layout{display:grid;grid-template-columns:.72fr 1.5fr;gap:35px;max-width:1050px;margin:0 auto}.quiz-aside{background:linear-gradient(145deg,#7f1b28,#a92b34);border-radius:14px;padding:28px;color:#fff;min-height:390px;display:flex;flex-direction:column;align-items:flex-start}.stage-emoji{font-size:53px;margin-bottom:25px}.quiz-aside .eyebrow{color:#f4d58d}.quiz-aside h2{font-size:25px;line-height:1.2;margin:10px 0}.quiz-aside p{font-size:12px;line-height:1.8;color:#f2dfe0}.aside-tip{margin-top:auto;padding-top:18px;border-top:1px solid #ffffff35;font-size:11px;line-height:1.6;color:#f7d991}.question-panel{background:#fffdf8;border:1px solid #eadfce;border-radius:14px;padding:34px;box-shadow:0 12px 30px #5d3a2510}.question-panel h2{font-size:22px;line-height:1.5;color:#3c292b;margin:12px 0 24px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px}.answer{padding:16px;border:1px solid #e6dccd;border-radius:8px;background:#fff;text-align:left;font:600 12px/1.5 'Be Vietnam Pro';color:#514543;cursor:pointer;min-height:65px;transition:.18s}.answer:hover:not(:disabled){border-color:#bd8c3d;background:#fff9e9}.answer .letter{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#f2eadc;color:#8a6330;font-size:10px;margin-right:8px}.answer.correct{background:#eaf5ed;border-color:#3c9867;color:#205e3d}.answer.wrong{background:#fff0ed;border-color:#c85a4c;color:#9d3029}.answer:disabled{cursor:default}.feedback{margin-top:18px;padding:13px 15px;border-radius:8px;background:#f5f0e6;color:#665341;font-size:11px;line-height:1.7}.feedback strong{display:block;color:#267653;margin-bottom:3px}.next-btn{margin-top:18px}.complete-screen{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at center,#fff4d7,transparent 55%)}.complete-icon{font-size:80px;margin-bottom:12px}.complete-screen h1{font-size:clamp(42px,6vw,70px)}.final-quote{font-weight:800;color:#8e2630;font-size:19px;line-height:1.7}.final-note{max-width:650px;color:#6d6057;font-size:13px;line-height:1.8}.final-score{margin:18px 0 25px;font-size:10px;letter-spacing:2px;color:#927b61}.final-score b{display:block;font-size:32px;color:var(--red);margin-top:5px}footer{height:50px;padding:0 5.5%;display:flex;align-items:center;justify-content:space-between;background:#671923;color:#f4d99b;font-size:9px;letter-spacing:1.5px}
+@media(max-width:800px){.screen{padding:30px 5%;}.intro-screen{flex-direction:column;text-align:center;justify-content:center}.intro-copy p{margin-left:auto;margin-right:auto}.globe-art{width:70vw;max-width:320px}.map-card{grid-template-columns:1fr}.map-visual{min-height:320px}.stage-list{border-left:0;border-top:1px solid #eee3d2;display:grid;grid-template-columns:1fr 1fr}.section-heading{display:block}.section-heading p{line-height:1.6}.quiz-layout{grid-template-columns:1fr}.quiz-aside{min-height:0}.aside-tip{margin-top:20px}.answers{grid-template-columns:1fr}.question-panel{padding:23px}.stats{gap:13px}.brand b{font-size:10px}.brand small{font-size:7px}.topbar{padding:0 4%;height:72px}footer{font-size:7px;padding:0 4%}}
+@media(max-width:440px){.stage-list{grid-template-columns:1fr}.section-heading h2{font-size:25px}.brand-star{font-size:22px}.stats small{font-size:7px}.stats b{font-size:14px}.bottom-row{align-items:flex-end}.collection>span{font-size:8px}.tokens{gap:5px}.tokens i{width:29px;height:29px}}
+
+.timer{display:flex;align-items:center;gap:12px;margin:0 0 16px}.timer-track{flex:1;height:8px;border-radius:99px;background:#eadfce;overflow:hidden}#timerBar{height:100%;width:100%;background:var(--green);border-radius:99px;transition:width .1s linear}#timerBar.low{background:var(--red)}#timerText{font:800 14px 'Be Vietnam Pro',Arial,sans-serif;color:var(--deep);min-width:36px;text-align:right}
+.bamboo-wrap{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin-top:18px}#bambooCanvas{width:360px;max-width:100%;height:auto;border-radius:14px;border:1px solid #eadfce;box-shadow:0 10px 26px #67192322;cursor:pointer;touch-action:manipulation}.bamboo-side{display:grid;gap:14px;min-width:220px}.b-stat{background:#fffdf8;border:1px solid #eadfce;border-radius:10px;padding:12px 16px}.b-stat small{display:block;font-size:9px;letter-spacing:1.5px;color:#8e7770}.b-stat b{font-size:24px;color:var(--red)}.b-msg{font-weight:700;color:var(--deep);min-height:44px}
+.player-form{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:18px 0 6px;max-width:460px}.player-form label{display:grid;gap:5px;font:800 9px 'Be Vietnam Pro',Arial,sans-serif;letter-spacing:1.5px;color:#8e7770}.player-form input{border:1px solid #eadfce;border-radius:7px;padding:12px;font:600 14px 'Be Vietnam Pro',Arial,sans-serif;background:#fffdf8;color:var(--ink);min-width:0}.player-form input:focus{outline:2px solid var(--gold)}.form-error{color:var(--red);font-weight:700;font-size:12px;min-height:20px;margin-bottom:6px}
+.prep-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0 24px}.prep-card{background:#fffdf8;border:1px solid #eadfce;border-radius:12px;padding:20px 22px}.prep-card h3{margin:0 0 12px;color:var(--deep);font-size:16px}.prep-card ol,.prep-card ul{margin:0;padding-left:20px;display:grid;gap:9px;font-size:13.5px;line-height:1.55}
+.cert-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}.cert-msg{font-size:12px;color:var(--muted);min-height:16px;text-align:center}#certCanvas{width:min(100%,720px);height:auto;display:block;margin:20px auto 0;border-radius:10px;box-shadow:0 10px 26px #67192322}
+@media(max-width:760px){.prep-grid{grid-template-columns:1fr}.player-form{grid-template-columns:1fr}}
+.mission-card{margin-top:18px;background:linear-gradient(135deg,#7f1b28,#a92b34);color:#fff;border-radius:12px;padding:18px 22px}.mission-card .eyebrow{color:#f4d58d}.mission-card p{margin:8px 0 0;font-size:14px;line-height:1.7}.mission-card b{color:#f7d991}.final-tokens{justify-content:center;margin:0 0 18px}.final-tokens i{font-size:18px}
+.ambassador-art{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:380px}.amb-text{background:#fffdf8;border:1px solid #eadfce;border-radius:14px;padding:16px 20px;font-size:14px;line-height:1.7;color:#5a4a46;text-align:center;box-shadow:0 8px 22px #533a1710;margin:0}.amb-text b{color:var(--red)}.amb-svg{width:min(70vw,300px);height:auto;filter:drop-shadow(0 12px 14px #5d3a2522)}.amb-name{font-size:10px;font-weight:800;letter-spacing:2px;color:#8e2630}
+.modal{position:fixed;inset:0;background:#28232acc;display:grid;place-items:center;z-index:50;padding:20px}.modal-card{background:#fffdf8;border-radius:16px;padding:32px 30px;max-width:420px;text-align:center;box-shadow:0 20px 50px #0004;animation:fade .3s}.badge-ring{width:110px;height:110px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:54px;background:radial-gradient(circle,#fff0c7,#f3c65e);box-shadow:0 0 0 6px #fff,0 0 0 9px #d6a83f;animation:pop .5s}@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}.modal-card h2{margin:6px 0;color:var(--deep);font-size:22px}.modal-card p{color:#5a4a46;line-height:1.7;font-size:14px;margin:6px 0}.badge-count{font-size:11px;font-weight:800;letter-spacing:1px;color:#8e2630;margin:6px 0 18px}
+.bamboo-intro{display:flex;justify-content:center;margin-top:18px}.bamboo-intro-card{max-width:680px;background:#fffdf8;border:1px solid #eadfce;border-radius:16px;padding:30px 34px;box-shadow:0 12px 30px #5d3a2514;text-align:center}.bi-icon{font-size:54px}.bamboo-intro-card p{line-height:1.8;font-size:14.5px;color:#4b3c38;margin:12px 0}.bamboo-intro-card .bi-ask{font-weight:800;color:var(--deep);margin-bottom:20px}
+.role-screen{display:flex;justify-content:center;padding-top:10px}.ambassador-art.big{max-width:480px}.ambassador-art h2{margin:0;color:var(--deep);font-size:28px}.ambassador-art .primary-btn{margin-top:4px}.amb-svg{width:min(72vw,290px)}
+.amb-svg .bob{animation:bob 3s ease-in-out infinite}.amb-svg .float{animation:bob 2.2s ease-in-out infinite reverse}@keyframes bob{50%{transform:translateY(-7px)}}
+.amb-svg .wave{transform-origin:176px 270px;animation:wave 1.8s ease-in-out infinite}@keyframes wave{50%{transform:rotate(-9deg)}}
+.amb-svg .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite}@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+.amb-svg .tw{transform-box:fill-box;transform-origin:center;animation:tw 2s ease-in-out infinite}.amb-svg .tw.d2{animation-delay:.6s}.amb-svg .tw.d3{animation-delay:1.1s}@keyframes tw{50%{opacity:.25;transform:scale(.5)}}
+.pop{position:fixed;left:50%;top:38%;z-index:60;background:#fffdf8;border-radius:18px;padding:18px 30px;text-align:center;box-shadow:0 18px 50px #0003;border:2px solid #f3c65e;pointer-events:none;animation:popIn 1.5s ease forwards}.pop.bad{border-color:#a91f2b}.pop .pi{font-size:38px;line-height:1.2}.pop b{display:block;font-size:20px;color:var(--deep)}.pop span{font-size:13px;color:#5a4a46}
+@keyframes popIn{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(.95)}}
+.float-pts{position:fixed;z-index:61;font-weight:900;font-size:34px;color:#267653;text-shadow:0 2px 0 #fff;pointer-events:none;animation:floatUp 1.1s ease-out forwards}.float-pts.neg{color:#a91f2b}
+@keyframes floatUp{from{opacity:1;transform:translateY(0) scale(.7)}30%{transform:translateY(-20px) scale(1.2)}to{opacity:0;transform:translateY(-90px) scale(1)}}
+.answer.wrong{animation:shake .45s}.answer.correct{animation:pulseOk .6s}@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}@keyframes pulseOk{40%{transform:scale(1.03)}}
+.confetti{position:fixed;top:-30px;z-index:70;font-size:22px;pointer-events:none;animation:fall linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.screen:not(.hidden){animation:screenIn .5s ease}@keyframes screenIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}.primary-btn:active{transform:scale(.96)}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><span class="brand-star">★</span><div><b>HÀNH TRÌNH KẾT NỐI NĂM CHÂU</b><small>LAN TỎA SỨC MẠNH ĐOÀN KẾT QUỐC TẾ</small></div></div>
+    <div class="stats"><div><small>ĐIỂM SỐ</small><b id="score">0000</b></div><div><small>COMBO</small><b id="combo">x0</b></div><div><small>TIẾN ĐỘ</small><b id="progressText">0/15</b></div></div>
+  </header>
+
+  <main>
+    <section id="introScreen" class="screen intro-screen">
+      <div class="intro-copy">
+        <span class="eyebrow">TRÒ CHƠI TƯƠNG TÁC · TƯ TƯỞNG HỒ CHÍ MINH</span>
+        <h1>KẾT NỐI<br><em>NĂM CHÂU</em></h1>
+        <p>Vượt qua 5 chặng thử thách tri thức, thu thập 5 huy hiệu bảo vệ hòa bình và mở khóa thông điệp cuối cùng.</p>
+        <div class="player-form"><label>HỌ VÀ TÊN<input id="playerName" maxlength="40" placeholder="Nguyễn Văn A" autocomplete="name"></label><label>MSSV<input id="playerId" maxlength="12" placeholder="SE123456" autocomplete="off"></label></div><div id="formError" class="form-error"></div><button class="primary-btn" id="startBtn">BẮT ĐẦU HÀNH TRÌNH <span>→</span></button>
+        <div class="intro-note">15 câu hỏi · 15 giây mỗi câu · thử thách trồng tre</div>
+      </div>
+      <div class="globe-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="globe">🌍</div><span class="float-flag f1">🇻🇳</span><span class="float-flag f2">🕊️</span><span class="float-flag f3">🤝</span></div>
+    </section>
+
+    <section id="roleScreen" class="screen role-screen hidden"><div class="ambassador-art big"><span class="eyebrow">NHÂN VẬT CỦA BẠN</span><h2 id="roleHello">Xin chào!</h2><p class="amb-text">Bạn trong vai <b>sứ giả hòa bình</b>, một đại sứ hòa bình, bắt đầu từ Việt Nam và thực hiện chuyến hành trình qua 5 châu lục để xây dựng mạng lưới đoàn kết quốc tế.</p><svg class="amb-svg" viewBox="0 0 260 310" role="img" aria-label="Nhân vật sứ giả hòa bình"><circle cx="130" cy="160" r="122" fill="#f8e5b8"/><circle cx="130" cy="160" r="122" fill="none" stroke="#d6b46a" stroke-width="2" stroke-dasharray="5 7"/><g transform="translate(40,50)"><path class="tw" d="M0-9L2.5-2.5 9 0 2.5 2.5 0 9-2.5 2.5-9 0-2.5-2.5z" fill="#f3c65e"/></g><g transform="translate(226,76)"><path class="tw d2" d="M0-9L2.5-2.5 9 0 2.5 2.5 0 9-2.5 2.5-9 0-2.5-2.5z" fill="#f3c65e"/></g><g transform="translate(30,200)"><path class="tw d3" d="M0-7L2-2 7 0 2 2 0 7-2 2-7 0-2-2z" fill="#ff9aa2"/></g><g class="bob"><path d="M86 268q-18 10-16 32" stroke="#2b3a55" stroke-width="17" stroke-linecap="round" fill="none"/><circle cx="70" cy="302" r="9" fill="#ffd9b8"/><path d="M80 312c0-46 20-70 50-70s50 24 50 70z" fill="#2b3a55"/><path d="M114 244l16 28 16-28z" fill="#fff"/><path d="M114 244l-14 18 26 12z" fill="#1f2b42"/><path d="M146 244l14 18-26 12z" fill="#1f2b42"/><path d="M125 254h10l3 10-8 34-8-34z" fill="#e0303d"/><circle cx="155" cy="270" r="8" fill="#e0303d"/><text x="155" y="274" font-size="10" text-anchor="middle" fill="#f3c65e">★</text><g class="wave"><path d="M176 270q24-6 26-40" stroke="#2b3a55" stroke-width="17" stroke-linecap="round" fill="none"/><circle cx="202" cy="224" r="10" fill="#ffd9b8"/><path d="M202 216q8-34 6-66" stroke="#4f8a3c" stroke-width="3" fill="none"/><g fill="#4aa96a"><ellipse cx="198" cy="192" rx="10" ry="4.5" transform="rotate(-35 198 192)"/><ellipse cx="214" cy="178" rx="10" ry="4.5" transform="rotate(35 214 178)"/><ellipse cx="200" cy="164" rx="10" ry="4.5" transform="rotate(-35 200 164)"/><ellipse cx="215" cy="152" rx="10" ry="4.5" transform="rotate(35 215 152)"/><ellipse cx="209" cy="142" rx="9" ry="4" transform="rotate(-70 209 142)"/></g></g><circle cx="66" cy="166" r="10" fill="#ffd9b8"/><circle cx="194" cy="166" r="10" fill="#ffd9b8"/><circle cx="130" cy="160" r="64" fill="#ffd9b8"/><path d="M66 156c-8-56 30-78 64-76 36 2 68 22 64 76-10-28-34-42-64-42s-54 14-64 42z" fill="#3a2a2c"/><path d="M120 86q8-26 32-14-16 2-14 18z" fill="#3a2a2c"/><path d="M98 152q10-7 20 0M142 152q10-7 20 0" stroke="#3a2a2c" stroke-width="3" fill="none" stroke-linecap="round"/><g class="eyes"><ellipse cx="108" cy="171" rx="10" ry="12" fill="#2b2024"/><ellipse cx="152" cy="171" rx="10" ry="12" fill="#2b2024"/><circle cx="111" cy="166" r="4" fill="#fff"/><circle cx="155" cy="166" r="4" fill="#fff"/><circle cx="105" cy="176" r="2" fill="#fff"/><circle cx="149" cy="176" r="2" fill="#fff"/></g><ellipse cx="90" cy="189" rx="10" ry="6" fill="#ff9aa2" opacity=".65"/><ellipse cx="170" cy="189" rx="10" ry="6" fill="#ff9aa2" opacity=".65"/><path d="M120 191q10 14 20 0z" fill="#c4534f"/><g transform="translate(-4,22)"><g class="float"><path d="M34 84l-16 6 18 3z" fill="#eee6d6"/><ellipse cx="52" cy="78" rx="19" ry="10" fill="#fff" stroke="#cbbfa8"/><path d="M46 74q-16-28-36-16 16 2 24 22z" fill="#f4efe4" stroke="#cbbfa8"/><circle cx="68" cy="70" r="7" fill="#fff" stroke="#cbbfa8"/><path d="M74 69l8 2-8 3z" fill="#e0a030"/><circle cx="70" cy="68" r="1.5" fill="#2b2024"/></g></g></g></svg><div class="amb-name">SỨ GIẢ HÒA BÌNH</div><button class="primary-btn" id="roleNext">NHẬN NHIỆM VỤ →</button></div></section>
+    <section id="prepScreen" class="screen hidden"><div class="section-heading"><div><span class="eyebrow">TRƯỚC KHI CHƠI</span><h2>Hướng dẫn &amp; ôn tập nhanh</h2></div><p>Đọc lướt để nắm kiến thức nền, rồi vào hành trình.</p></div><div class="mission-card"><span class="eyebrow">🎯 NHIỆM VỤ CỦA SỨ GIẢ HÒA BÌNH</span><p>Vượt qua các thử thách, thu thập <b>5 biểu tượng đoàn kết</b> và mở khóa thông điệp cuối cùng: <b>SỨC MẠNH ĐOÀN KẾT QUỐC TẾ</b>.</p></div><div class="prep-grid"><div class="prep-card"><h3>🎮 Hướng dẫn chơi</h3><ol><li>Vào bản đồ, chọn chặng đã mở khóa. Hoàn thành chặng này để mở chặng tiếp theo (5 chặng, 15 câu).</li><li>Mỗi câu có <b>15 giây</b>. Trả lời càng nhanh điểm càng cao (từ 100 xuống 50).</li><li><b>Combo:</b> đúng liên tiếp thì mỗi câu được cộng thêm 10 × số câu đúng liền trước. Sai hoặc hết giờ sẽ mất combo; hết giờ còn bị trừ 30 điểm.</li><li>Sau chặng 5 là <b>thử thách trồng tre</b>: thả 6 đốt tre (bấm vào khung hoặc nhấn Space) sao cho thẳng với gốc, tối đa 100 điểm mỗi đốt.</li><li>Trả lời sai thì phải <b>chọn lại</b> cho đến khi đúng (mất combo, câu đúng sau khi sai chỉ được 30 điểm).</li><li>Chơi lại chặng đã xong không tính điểm.</li><li>Hoàn thành hành trình để nhận <b>chứng nhận</b> có tên, MSSV và điểm số, tải về dạng ảnh.</li></ol></div><div class="prep-card"><h3>📚 Ôn tập nhanh: đoàn kết quốc tế</h3><ul><li><b>Vai trò:</b> kết hợp sức mạnh dân tộc với sức mạnh thời đại. Cách mạng Việt Nam là một bộ phận của cách mạng thế giới.</li><li><b>Lực lượng:</b> các dân tộc bị áp bức, giai cấp công nhân, nhân dân lao động và các lực lượng hòa bình, dân chủ, tiến bộ trên thế giới.</li><li><b>Điểm chung:</b> khát vọng độc lập, tự do và quyền tự quyết của các dân tộc.</li><li><b>Nguyên tắc:</b> bình đẳng, tôn trọng độc lập, chủ quyền và lợi ích chính đáng của nhau; có lý, có tình; không thỏa hiệp vô nguyên tắc.</li><li><b>Mục tiêu:</b> hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội.</li><li><b>Vận dụng ngày nay:</b> đối thoại, tôn trọng khác biệt, hợp tác giải quyết vấn đề chung (hòa bình, y tế, khí hậu, phát triển).</li></ul><p class="cert-msg">Tóm tắt theo nội dung các câu hỏi trong game.</p></div></div><div class="cert-actions"><button class="primary-btn" id="readyBtn">TÔI ĐÃ SẴN SÀNG →</button></div></section>
+    <section id="mapScreen" class="screen map-screen hidden">
+      <div class="section-heading"><div><span class="eyebrow">BẢN ĐỒ HÀNH TRÌNH</span><h2>Năm chặng – Một tinh thần</h2></div><p>Chọn chặng đã mở khóa để tiếp tục hành trình.</p></div>
+      <div class="map-card">
+        <div class="map-visual">
+          <svg class="world-map" viewBox="0 0 900 430" role="img" aria-label="Bản đồ minh họa thế giới">
+            <path class="continent" d="M85 94l48-38 72 9 29 36-17 31-38 8-19 44-37 7-21-43-35-16z M210 220l43 18 27 61-13 81-30 30-24-62-26-69z M390 90l49-29 83 5 39 31-18 38-55 4-28 38-39-16-37-38z M445 183l57-13 47 39-12 84-39 91-33-28-23-82z M550 100l83-32 125 29 54 54-41 43-79-9-35 43-67-24-26-54-38-14z M724 280l57-16 43 28-22 52-63 10-36-39z"/>
+            <path class="route" d="M150 155 Q280 40 440 125 T650 140 T770 300"/>
+            <circle class="map-dot" cx="150" cy="155" r="8"/><circle class="map-dot" cx="440" cy="125" r="8"/><circle class="map-dot" cx="650" cy="140" r="8"/><circle class="map-dot" cx="770" cy="300" r="8"/>
+          </svg>
+          <div id="stageNodes" class="stage-nodes"></div>
+          <div class="map-caption">TỪ VIỆT NAM KẾT NỐI VỚI BẠN BÈ THẾ GIỚI</div>
+        </div>
+        <div class="stage-list" id="stageList"></div>
+      </div>
+      <div class="bottom-row"><div class="collection"><span>BIỂU TƯỢNG ĐÃ THU THẬP</span><div id="tokens" class="tokens"><i>?</i><i>?</i><i>?</i><i>?</i><i>?</i></div></div><button class="ghost-btn" id="guideBtn">📖 Hướng dẫn &amp; ôn tập</button><button class="ghost-btn" id="resetBtn">↻ Chơi lại</button></div>
+    </section>
+
+    <section id="quizScreen" class="screen quiz-screen hidden">
+      <div class="quiz-top"><button class="back-btn" id="backBtn">← Bản đồ</button><div class="stage-label" id="stageLabel">CHẶNG 1</div><div class="question-count" id="questionCount">CÂU 1/3</div></div>
+      <div class="quiz-progress"><div id="quizProgressBar"></div></div>
+      <div class="quiz-layout">
+        <aside class="quiz-aside"><div class="stage-emoji" id="stageEmoji">🇻🇳</div><span class="eyebrow">THỬ THÁCH ĐANG DIỄN RA</span><h2 id="stageTitle">Khởi nguồn đoàn kết</h2><p id="stageDescription"></p><div class="aside-tip">✦ <span>Mỗi câu trả lời đúng giúp bạn tiến gần hơn đến biểu tượng đoàn kết.</span></div></aside>
+        <div class="question-panel">
+          <span class="eyebrow">THỬ THÁCH TRI THỨC</span>
+          <div class="timer"><div class="timer-track"><div id="timerBar"></div></div><span id="timerText">15s</span></div><h2 id="questionText"></h2>
+          <div id="answers" class="answers"></div>
+          <div id="feedback" class="feedback hidden" aria-live="polite"></div>
+          <button id="nextBtn" class="primary-btn next-btn hidden">CÂU TIẾP THEO <span>→</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="bambooScreen" class="screen bamboo-screen hidden"><div class="section-heading"><div><span class="eyebrow">THỬ THÁCH CUỐI · TRỒNG TRE</span><h2>Cây tre Việt Nam</h2></div><p>Bấm vào khung, nhấn Space hoặc nút để thả từng đốt tre. Đốt càng thẳng hàng với gốc (vạch đứt), điểm càng cao.</p></div><div id="bambooIntro" class="bamboo-intro"><div class="bamboo-intro-card"><div class="bi-icon">🎋</div><span class="eyebrow">GIỚI THIỆU THỬ THÁCH CUỐI</span><p>Các bạn thân mến, để giữ vững hòa bình và bảo vệ lợi ích dân tộc, chúng ta không chỉ cần sức mạnh đoàn kết trong nước, mà còn cần sự ủng hộ, hợp tác và gắn kết với bạn bè quốc tế.</p><p><b>Nhiệm vụ của bạn là gì?</b> Hãy vận dụng sự khéo léo, tư duy và tinh thần đoàn kết để hoàn thành thử thách, góp phần vun trồng những mầm tre tượng trưng cho hòa bình, hữu nghị và hợp tác quốc tế.</p><p class="bi-ask">Bạn đã sẵn sàng trở thành người vun trồng sức mạnh đoàn kết chưa? Hãy bắt đầu nào!</p><button class="primary-btn" id="bambooGo">SẴN SÀNG, BẮT ĐẦU! →</button></div></div><div class="bamboo-wrap hidden" id="bambooGame"><canvas id="bambooCanvas" width="360" height="480"></canvas><div class="bamboo-side"><div class="b-stat"><small>ĐỐT TRE</small><b id="bambooCount">0/6</b></div><div class="b-stat"><small>ĐIỂM THỬ THÁCH</small><b id="bambooScore">0</b></div><div id="bambooMsg" class="b-msg"></div><button class="primary-btn" id="bambooDrop">THẢ ĐỐT TRE ↓</button><button class="primary-btn hidden" id="bambooFinish">XEM KẾT QUẢ →</button></div></div></section>
+    <section id="completeScreen" class="screen complete-screen hidden">
+      <div class="complete-icon">🌏</div><span class="eyebrow">THÔNG ĐIỆP CUỐI CÙNG ĐÃ MỞ KHÓA · ĐOÀN KẾT – HỢP TÁC – PHÁT TRIỂN</span>
+      <h1>SỨC MẠNH<br><em>ĐOÀN KẾT QUỐC TẾ</em></h1><div id="finalTokens" class="tokens final-tokens"></div>
+      <p class="final-quote">“Cách mạng Việt Nam là một bộ phận của cách mạng thế giới.”</p>
+      <p class="final-note"><b>Thông điệp:</b> Đoàn kết quốc tế là sự kết hợp sức mạnh dân tộc với sức mạnh thời đại, góp phần vào sự nghiệp đấu tranh vì hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội.</p>
+      <div class="final-score">TỔNG ĐIỂM <b id="finalScore">0000</b></div>
+      <canvas id="certCanvas" width="1200" height="850"></canvas><p id="certMsg" class="cert-msg"></p><div class="cert-actions"><button class="primary-btn" id="certBtn">⬇ TẢI CHỨNG NHẬN</button><button class="ghost-btn" id="playAgainBtn">CHƠI LẠI HÀNH TRÌNH ↻</button></div>
+    </section>
+  </main>
+  <div id="badgeModal" class="modal hidden" role="dialog" aria-live="polite"><div class="modal-card"><div class="badge-ring" id="badgeIcon"></div><span class="eyebrow">🎉 CHÚC MỪNG!</span><h2 id="badgeTitle"></h2><p id="badgeText"></p><div class="badge-count" id="badgeCount"></div><button class="primary-btn" id="badgeNext">TIẾP TỤC →</button></div></div>
+  <footer><span>★ ĐOÀN KẾT · HỢP TÁC · HỮU NGHỊ ★</span><span>HỌC TẬP TƯ TƯỞNG HỒ CHÍ MINH</span></footer>
+</div>
+<script>
+const stages = [
+ {name:"Việt Nam",title:"Khởi nguồn đoàn kết",emoji:"🇻🇳",desc:"Tìm hiểu vì sao cách mạng Việt Nam cần gắn bó với phong trào cách mạng và nhân dân tiến bộ thế giới.",token:"🔥",pos:[16,42],
+ questions:[
+  {q:"Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế có vai trò chủ yếu nào đối với cách mạng Việt Nam?",a:["Thay thế hoàn toàn sức mạnh dân tộc","Tranh thủ sự đồng tình, ủng hộ và kết hợp sức mạnh dân tộc với sức mạnh thời đại","Chỉ phục vụ hoạt động ngoại giao","Làm giảm tính độc lập, tự chủ"],c:1,e:"Đoàn kết quốc tế nhằm kết hợp sức mạnh dân tộc với sức mạnh thời đại, tạo thêm nguồn lực cho sự nghiệp cách mạng Việt Nam."},
+  {q:"Hồ Chí Minh nhìn nhận cách mạng Việt Nam có mối quan hệ như thế nào với cách mạng thế giới?",a:["Tách biệt với cách mạng thế giới","Chỉ phụ thuộc vào một quốc gia","Là một bộ phận của cách mạng thế giới","Không có liên hệ với phong trào quốc tế"],c:2,e:"Hồ Chí Minh khẳng định cách mạng Việt Nam là một bộ phận của cách mạng thế giới; vì vậy cần đoàn kết với các lực lượng cách mạng và tiến bộ."},
+  {q:"Đoàn kết quốc tế theo tư tưởng Hồ Chí Minh cần được thực hiện trên cơ sở nào?",a:["Bình đẳng, tôn trọng độc lập, chủ quyền và lợi ích chính đáng của nhau","Áp đặt quan điểm của một nước","Chỉ hợp tác khi có lợi ích trước mắt","Phân biệt dân tộc, màu da"],c:0,e:"Đoàn kết phải dựa trên sự tôn trọng lẫn nhau, bình đẳng, độc lập, tự chủ và lợi ích chính đáng."}
+ ]},
+ {name:"Châu Á – Châu Phi",title:"Chung một khát vọng",emoji:"🌏",desc:"Kết nối các dân tộc bị áp bức trong cuộc đấu tranh vì độc lập, tự do và quyền tự quyết.",token:"🤝",pos:[42,27],
+ questions:[
+  {q:"Lực lượng nào là đối tượng quan trọng trong tư tưởng đoàn kết quốc tế của Hồ Chí Minh?",a:["Chỉ các chính phủ lớn","Các dân tộc bị áp bức và nhân dân lao động trên thế giới","Chỉ giới doanh nhân","Chỉ các nước có cùng thể chế"],c:1,e:"Hồ Chí Minh coi trọng đoàn kết với các dân tộc bị áp bức, giai cấp công nhân và nhân dân lao động trên toàn thế giới."},
+  {q:"Điểm tương đồng quan trọng để các dân tộc thuộc địa đoàn kết với nhau là gì?",a:["Cùng ngôn ngữ","Cùng phong tục","Khát vọng độc lập, tự do và quyền tự quyết","Cùng một vị trí địa lý"],c:2,e:"Khát vọng giải phóng dân tộc, giành độc lập và quyền tự quyết là cơ sở quan trọng để các dân tộc bị áp bức đoàn kết."},
+  {q:"Khi đoàn kết với các dân tộc khác, Việt Nam cần có thái độ nào?",a:["Tôn trọng quyền tự quyết và con đường phát triển của mỗi dân tộc","Can thiệp vào công việc nội bộ","Yêu cầu các dân tộc làm theo mình","Chỉ hợp tác với dân tộc có văn hóa giống Việt Nam"],c:0,e:"Đoàn kết quốc tế phải gắn với tôn trọng độc lập, chủ quyền, quyền tự quyết và sự lựa chọn con đường phát triển của mỗi dân tộc."}
+ ]},
+ {name:"Châu Âu",title:"Kết nối những người bạn",emoji:"🕊️",desc:"Khám phá vai trò của phong trào hòa bình, lực lượng dân chủ và những người tiến bộ trên thế giới.",token:"🕊️",pos:[62,32],
+ questions:[
+  {q:"Ngoài phong trào giải phóng dân tộc, Hồ Chí Minh chủ trương đoàn kết với lực lượng nào?",a:["Chỉ các lực lượng quân sự","Các lực lượng hòa bình, dân chủ và tiến bộ trên thế giới","Chỉ các tổ chức kinh tế","Chỉ những người cùng quốc tịch"],c:1,e:"Hồ Chí Minh mở rộng đoàn kết tới các lực lượng yêu chuộng hòa bình, dân chủ, công lý và tiến bộ xã hội."},
+  {q:"Đoàn kết quốc tế có phải là sự tập hợp lực lượng một cách vô nguyên tắc không?",a:["Có, miễn đạt mục tiêu","Có, không cần phân biệt đúng sai","Không, cần có nguyên tắc và mục tiêu chung phù hợp","Chỉ cần dựa vào cảm tính"],c:2,e:"Đoàn kết cần có nguyên tắc, lập trường và mục tiêu chung; không phải thỏa hiệp vô nguyên tắc."},
+  {q:"Trong ứng xử quốc tế, cách làm nào phù hợp với tinh thần đoàn kết?",a:["Đối thoại, tôn trọng khác biệt và tìm điểm tương đồng","Cô lập những người có ý kiến khác","Áp đặt lợi ích của mình","Từ chối hợp tác"],c:0,e:"Tôn trọng, chân thành, đối thoại và tìm điểm tương đồng giúp mở rộng mặt trận đoàn kết quốc tế."}
+ ]},
+ {name:"Châu Mỹ",title:"Chung tay vì chính nghĩa",emoji:"🌎",desc:"Nhận diện mối liên hệ giữa cuộc đấu tranh của Việt Nam với phong trào tiến bộ và phản chiến trên thế giới.",token:"⭐",pos:[78,55],
+ questions:[
+  {q:"Sự ủng hộ quốc tế đối với Việt Nam trong các cuộc kháng chiến thể hiện điều gì?",a:["Việt Nam không cần tự lực","Sức mạnh của tình đoàn kết và sự đồng tình của nhân dân yêu chuộng hòa bình","Chỉ là hoạt động mang tính hình thức","Sự thay thế vai trò của nhân dân Việt Nam"],c:1,e:"Sự ủng hộ quốc tế là biểu hiện sinh động của tình đoàn kết, đồng thời góp phần tạo nên sức mạnh tổng hợp cho cách mạng Việt Nam."},
+  {q:"Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế cần kết hợp như thế nào với đoàn kết dân tộc?",a:["Đặt hai yếu tố đối lập nhau","Chỉ coi trọng đoàn kết quốc tế","Kết hợp chặt chẽ sức mạnh dân tộc với sức mạnh thời đại","Tách rời hai nguồn sức mạnh"],c:2,e:"Đây là tư tưởng có ý nghĩa chiến lược: phát huy nội lực dân tộc đồng thời tranh thủ sức mạnh và sự ủng hộ quốc tế."},
+  {q:"Một biểu hiện thiết thực của đoàn kết quốc tế ngày nay là gì?",a:["Hợp tác giải quyết vấn đề chung như hòa bình, y tế, khí hậu và phát triển","Đóng cửa, không giao lưu","Chỉ cạnh tranh, không hợp tác","Phớt lờ các vấn đề toàn cầu"],c:0,e:"Tinh thần đoàn kết quốc tế có thể được vận dụng qua hợp tác đa phương, hỗ trợ nhau và cùng giải quyết các thách thức toàn cầu."}
+ ]},
+ {name:"Toàn thế giới",title:"Sức mạnh hợp tác",emoji:"🌐",desc:"Tổng hợp kiến thức về nguyên tắc, mục tiêu và ý nghĩa của đoàn kết quốc tế.",token:"🌐",pos:[88,72],
+ questions:[
+  {q:"Nguyên tắc quan trọng trong đoàn kết quốc tế theo tư tưởng Hồ Chí Minh là gì?",a:["Có lý, có tình; tôn trọng độc lập, chủ quyền và lợi ích chính đáng","Chỉ quan tâm lợi ích một phía","Không cần giữ vững lập trường","Đoàn kết bằng mọi giá"],c:0,e:"Đoàn kết trên cơ sở mục tiêu, lợi ích chung, có lý có tình, đồng thời giữ vững độc lập, tự chủ và tôn trọng lẫn nhau."},
+  {q:"Đoàn kết quốc tế nhằm hướng tới mục tiêu rộng lớn nào?",a:["Bá quyền và áp đặt","Hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội","Lợi ích riêng của một nhóm","Cạnh tranh bằng mọi phương thức"],c:1,e:"Mục tiêu của đoàn kết quốc tế là góp phần vào hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội."},
+  {q:"Thông điệp nào khái quát đúng nhất ý nghĩa của hành trình hôm nay?",a:["Mỗi quốc gia chỉ có thể phát triển một mình","Khác biệt khiến các dân tộc không thể hợp tác","Đoàn kết quốc tế góp phần tạo sức mạnh chung để cùng phát triển","Hợp tác quốc tế không liên quan đến hòa bình"],c:2,e:"Đoàn kết quốc tế phát huy sức mạnh chung, tăng cường sự hiểu biết và hợp tác vì những mục tiêu tiến bộ của nhân loại."}
+ ]}
+];
+
+let score=0, combo=0, stageIndex=0, questionIndex=0, completed=new Set(), answered=false, timeLeft=15, timerId=null, bambooDone=false;
+const $=id=>document.getElementById(id);
+function show(id){stopTimer();if(id!=="bambooScreen")stopBamboo();["introScreen","roleScreen","prepScreen","mapScreen","quizScreen","bambooScreen","completeScreen"].forEach(x=>$(x).classList.toggle("hidden",x!==id));window.scrollTo({top:0,behavior:"smooth"});}
+function updateStats(){ $("combo").textContent="x"+combo; $("score").textContent=String(score).padStart(4,"0"); $("progressText").textContent=`${completed.size*3}/${stages.length*3}`;}
+function renderMap(){
+ const nodes=$("stageNodes"), list=$("stageList");nodes.innerHTML="";list.innerHTML="";
+ stages.forEach((s,i)=>{
+  const unlocked=i===0||completed.has(i-1),done=completed.has(i);
+  const b=document.createElement("button");b.className="node "+(done?"done":unlocked?"":"locked");b.style.left=s.pos[0]+"%";b.style.top=s.pos[1]+"%";b.textContent=done?"✓":unlocked?s.emoji:"🔒";b.disabled=!unlocked;b.title=s.name;b.addEventListener("click",()=>startStage(i));nodes.appendChild(b);
+  const label=document.createElement("span");label.className="node-label";label.style.left=s.pos[0]+"%";label.style.top=`calc(${s.pos[1]}% + 30px)`;label.textContent=s.name;nodes.appendChild(label);
+  const card=document.createElement("button");card.className="stage-card";card.disabled=!unlocked;card.innerHTML=`<span class="stage-icon">${done?"✅":s.emoji}</span><span><b>CHẶNG ${i+1}: ${s.name}</b><small>${done?"Đã hoàn thành":unlocked?s.title:"Chưa mở khóa"}</small></span><span class="stage-status">${done?"✓":unlocked?"→":"🔒"}</span>`;if(unlocked)card.addEventListener("click",()=>startStage(i));list.appendChild(card);
+ });
+ $("tokens").innerHTML=stages.map((s,i)=>`<i class="${completed.has(i)?"earned":""}">${completed.has(i)?s.token:"?"}</i>`).join("");
+ updateStats();
+}
+function startStage(i){stageIndex=i;questionIndex=0;show("quizScreen");renderQuestion();}
+function renderQuestion(){
+ const s=stages[stageIndex],q=s.questions[questionIndex];answered=false;tries=0;
+ $("stageLabel").textContent=`CHẶNG ${stageIndex+1} · ${s.name.toUpperCase()}`;$("questionCount").textContent=`CÂU ${questionIndex+1}/3`;
+ $("quizProgressBar").style.width=`${((stageIndex*3+questionIndex)/15)*100}%`;
+ $("stageEmoji").textContent=s.emoji;$("stageTitle").textContent=s.title;$("stageDescription").textContent=s.desc;
+ $("questionText").textContent=q.q;startTimer();$("feedback").classList.add("hidden");$("nextBtn").classList.add("hidden");
+ const answers=$("answers");answers.innerHTML="";
+ q.a.forEach((answer,i)=>{const btn=document.createElement("button");btn.className="answer";btn.innerHTML=`<span class="letter">${"ABCD"[i]}</span>${answer}`;btn.addEventListener("click",()=>chooseAnswer(i));answers.appendChild(btn);});
+}
+function chooseAnswer(choice){
+ if(answered)return;const q=stages[stageIndex].questions[questionIndex];const buttons=[...$("answers").children];
+ if(choice!==-1&&choice!==q.c){combo=0;tries++;updateStats();const b=buttons[choice];b.disabled=true;b.classList.add("wrong");popup("✕","Chưa chính xác!","Hãy suy nghĩ và chọn lại nhé · mất combo",true);return;}
+ answered=true;buttons.forEach((b,i)=>{b.disabled=true;if(i===q.c)b.classList.add("correct");});
+ const correct=choice===q.c,replay=completed.has(stageIndex),left=timeLeft;stopTimer();let msg;
+ if(correct){combo++;const retry=tries>0,base=retry?30:50+Math.round(50*left/15),bonus=retry?0:(combo-1)*10;
+  if(replay)msg="✓ Chính xác! (chơi lại – không cộng điểm)";
+  else{score+=base+bonus;msg=`✓ Chính xác! +${base} điểm`+(retry?" (trả lời lại)":"")+(bonus?` · Combo x${combo}: +${bonus}`:"");floatText("+"+(base+bonus));if(combo>=2&&!retry)popup("🔥","COMBO x"+combo,`+${bonus} điểm thưởng`);}}
+ else{combo=0;if(replay)msg="⏰ Hết giờ!";else{score=Math.max(0,score-30);msg="⏰ Hết giờ! −30 điểm";floatText("−30",true);}popup("⏰","Hết giờ!","Cùng xem đáp án đúng nhé",true);}
+ updateStats();
+ $("feedback").innerHTML=`<strong>${msg}</strong>${q.e}`;$("feedback").classList.remove("hidden");$("nextBtn").classList.remove("hidden");$("nextBtn").textContent=questionIndex===2?(stageIndex===4?"HOÀN THÀNH HÀNH TRÌNH":"HOÀN THÀNH CHẶNG →"):"CÂU TIẾP THEO →";
+}
+let tries=0;
+function confetti(n){const em=["🎊","✨","🕊️","🎋","⭐","🌟"];for(let k=0;k<n;k++){const e=document.createElement("span");e.className="confetti";e.textContent=em[k%em.length];e.style.left=Math.random()*100+"vw";e.style.animationDuration=(1.8+Math.random()*1.8)+"s";e.style.animationDelay=Math.random()*.5+"s";document.body.appendChild(e);setTimeout(()=>e.remove(),4600);}}
+function popup(icon,title,sub,bad){const p=document.createElement("div");p.className="pop"+(bad?" bad":"");p.innerHTML=`<div class="pi">${icon}</div><b>${title}</b><span>${sub||""}</span>`;document.body.appendChild(p);setTimeout(()=>p.remove(),1500);}
+function floatText(t,neg){const f=document.createElement("div");f.className="float-pts"+(neg?" neg":"");f.textContent=t;f.style.left="50%";f.style.top="55%";f.style.marginLeft="-40px";document.body.appendChild(f);setTimeout(()=>f.remove(),1100);}
+let player={name:"",id:""};
+function stopTimer(){clearInterval(timerId);timerId=null;}
+async function drawCert(){try{await document.fonts.load('800 40px "Be Vietnam Pro"');}catch(e){}
+ const g=$("certCanvas").getContext("2d"),W=1200,H=850,F="'Be Vietnam Pro',Arial,sans-serif";
+ g.fillStyle="#fffaf0";g.fillRect(0,0,W,H);g.strokeStyle="#a91f2b";g.lineWidth=10;g.strokeRect(30,30,W-60,H-60);g.strokeStyle="#f3c65e";g.lineWidth=4;g.strokeRect(52,52,W-104,H-104);
+ g.textAlign="center";const t=(s,y,f,c)=>{g.font=f;g.fillStyle=c;g.fillText(s,W/2,y);};
+ t("★",140,"800 54px "+F,"#d6a83f");t("CHỨNG NHẬN HOÀN THÀNH",215,"800 46px "+F,"#671923");t("HÀNH TRÌNH KẾT NỐI NĂM CHÂU",262,"700 22px "+F,"#8e7770");
+ t("Chứng nhận Sứ giả Hòa bình",340,"500 24px "+F,"#28232a");
+ let fs=68;g.font="800 "+fs+"px "+F;while(fs>30&&g.measureText(player.name).width>W-240){fs-=2;g.font="800 "+fs+"px "+F;}
+ t(player.name,430,"800 "+fs+"px "+F,"#a91f2b");g.fillStyle="#f3c65e";g.fillRect(W/2-260,452,520,3);
+ t("MSSV: "+player.id,500,"700 28px "+F,"#28232a");
+ t("đã hoàn thành 5 chặng và thử thách trồng tre với tổng điểm",570,"500 24px "+F,"#28232a");
+ t(String(score)+" điểm",655,"800 72px "+F,"#a91f2b");
+ t("Chúc bạn đã giữ được hòa bình!",735,"800 32px "+F,"#267653");
+ t("Hòa bình bắt đầu từ đoàn kết.",775,"500 20px "+F,"#766d6a");
+ t(new Date().toLocaleDateString("vi-VN"),812,"500 16px "+F,"#8e7770");}
+$("certBtn").addEventListener("click",async()=>{const m=$("certMsg");m.textContent="";
+ try{const d=window.claude?await window.claude.use("downloads"):null;if(!d){m.textContent="Không thể tải tại đây, hãy chụp màn hình chứng nhận.";return;}
+  const blob=await new Promise(r=>$("certCanvas").toBlob(r,"image/png"));await d.save({filename:"chung-nhan-"+player.id+".png",data:blob});m.textContent="Đã lưu chứng nhận!";}
+ catch(e){if(!e||e.code!=="declined")m.textContent="Chưa lưu được, hãy chụp màn hình chứng nhận.";}});
+function drawTimer(){const b=$("timerBar");b.style.width=(timeLeft/15*100)+"%";b.className=timeLeft<5?"low":"";$("timerText").textContent=Math.ceil(timeLeft)+"s";}
+function startTimer(){stopTimer();timeLeft=15;drawTimer();const t0=Date.now();timerId=setInterval(()=>{timeLeft=Math.max(0,15-(Date.now()-t0)/1000);drawTimer();if(timeLeft<=0){stopTimer();chooseAnswer(-1);}},100);}
+
+const B={n:6,w:70,h:44,cx:180,ground:440,top:50,tol:4,max:55};
+let bam=null,bambooRaf=null;
+function startBamboo(){bam={segs:[],x:180,dir:1,speed:2.4,y:B.top,vy:0,falling:false,pts:0,over:false};
+ $("bambooScore").textContent="0";$("bambooCount").textContent="0/"+B.n;$("bambooMsg").textContent="Canh cho thẳng gốc rồi thả!";
+ $("bambooFinish").classList.add("hidden");$("bambooDrop").classList.remove("hidden");
+ show("bambooScreen");$("bambooIntro").classList.remove("hidden");$("bambooGame").classList.add("hidden");}
+function stopBamboo(){cancelAnimationFrame(bambooRaf);bambooRaf=null;}
+function dropBamboo(){if(!bam||bam.falling||bam.over||$("bambooGame").classList.contains("hidden"))return;bam.falling=true;bam.vy=0;}
+function landBamboo(){const s=bam,d=Math.abs(s.x-B.cx),p=d<=B.tol?100:Math.max(0,Math.round(100*(1-d/B.max)));
+ s.segs.push(s.x);s.pts+=p;$("bambooScore").textContent=s.pts;$("bambooCount").textContent=s.segs.length+"/"+B.n;
+ let m=p===100?"Hoàn hảo! +100":p>0?`Lệch ${Math.round(d)}px · +${p}`:"Lệch quá! +0";
+ if(s.segs.length>=B.n){s.over=true;m+=" · Cây tre đã mọc cao!";$("bambooDrop").classList.add("hidden");$("bambooFinish").classList.remove("hidden");}
+ else{s.y=B.top;s.speed=Math.min(s.speed+0.45,6);s.dir=Math.random()<.5?-1:1;}
+ $("bambooMsg").textContent=m;floatText(p?"+"+p:"+0",p===0);if(s.over)popup("🎋","Cây tre đã mọc cao!","Bạn đã vun trồng thành công");}
+function bambooLoop(){const s=bam;
+ if(!s.falling&&!s.over){s.x+=s.dir*s.speed;const lo=B.w/2+10,hi=360-B.w/2-10;if(s.x>hi){s.x=hi;s.dir=-1}if(s.x<lo){s.x=lo;s.dir=1}}
+ if(s.falling){s.vy+=0.9;s.y+=s.vy;const t=B.ground-(s.segs.length+1)*B.h;if(s.y>=t){s.y=t;s.falling=false;landBamboo();}}
+ drawBamboo();bambooRaf=requestAnimationFrame(bambooLoop);}
+function drawBamboo(){const g=$("bambooCanvas").getContext("2d"),s=bam;
+ const sky=g.createLinearGradient(0,0,0,480);sky.addColorStop(0,"#e9f5e1");sky.addColorStop(1,"#fff8e9");g.fillStyle=sky;g.fillRect(0,0,360,480);
+ g.strokeStyle="#a91f2b88";g.setLineDash([6,6]);g.beginPath();g.moveTo(B.cx,0);g.lineTo(B.cx,B.ground);g.stroke();g.setLineDash([]);
+ g.fillStyle="#8a5a3b";g.fillRect(0,B.ground,360,40);g.fillStyle="#6b8f3a";g.fillRect(0,B.ground,360,8);
+ const seg=(x,y)=>{g.fillStyle="#3f9a5d";g.fillRect(x-B.w/2,y,B.w,B.h-2);g.fillStyle="#6fc08a";g.fillRect(x-B.w/2+8,y,8,B.h-2);g.fillStyle="#245f3b";g.fillRect(x-B.w/2-3,y+B.h-9,B.w+6,7);};
+ s.segs.forEach((x,i)=>seg(x,B.ground-(i+1)*B.h));
+ if(!s.over)seg(s.x,s.y);
+ else{const x=s.segs[s.segs.length-1],y=B.ground-s.segs.length*B.h;g.fillStyle="#4aa96a";[[-30,-8,-.5],[30,-10,.5],[0,-26,0]].forEach(([dx,dy,r])=>{g.save();g.translate(x+dx,y+dy);g.rotate(r);g.beginPath();g.ellipse(0,0,10,28,0,0,7);g.fill();g.restore();});}}
+$("bambooCanvas").addEventListener("pointerdown",dropBamboo);
+$("bambooGo").addEventListener("click",()=>{$("bambooIntro").classList.add("hidden");$("bambooGame").classList.remove("hidden");cancelAnimationFrame(bambooRaf);bambooRaf=requestAnimationFrame(bambooLoop);});
+$("bambooDrop").addEventListener("click",dropBamboo);
+$("bambooFinish").addEventListener("click",()=>{if(!bambooDone){score+=bam.pts;bambooDone=true;}updateStats();$("finalScore").textContent=String(score).padStart(4,"0");$("finalTokens").innerHTML=stages.map(s=>`<i class="earned">${s.token}</i>`).join("");drawCert();show("completeScreen");confetti(60);});
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&!$("bambooScreen").classList.contains("hidden")){e.preventDefault();dropBamboo();}});
+
+function showBadge(i,cb){const s=stages[i],place=i===4?"toàn thế giới":s.name;
+ $("badgeIcon").textContent=s.token;$("badgeTitle").textContent="Huy hiệu Bảo vệ Hòa bình";
+ $("badgeText").textContent=`Chúc mừng bạn đã thu thập được huy hiệu bảo vệ hòa bình ở ${place}!`;
+ $("badgeCount").textContent=`ĐÃ THU THẬP ${completed.size}/5 HUY HIỆU`+(i===4?" · THỬ THÁCH TRỒNG TRE ĐANG CHỜ BẠN":"");
+ const m=$("badgeModal");m.classList.remove("hidden");confetti(30);$("badgeNext").onclick=()=>{m.classList.add("hidden");cb();};}
+function nextQuestion(){
+ if(questionIndex<2){questionIndex++;renderQuestion();return;}
+ const first=!completed.has(stageIndex);completed.add(stageIndex);renderMap();
+ const go=()=>{if(stageIndex===4)startBamboo();else show("mapScreen");};
+ if(first)showBadge(stageIndex,go);else go();
+}
+function resetGame(){score=0;combo=0;bambooDone=false;stageIndex=0;questionIndex=0;completed=new Set();updateStats();renderMap();show("introScreen");}
+$("startBtn").addEventListener("click",()=>{const n=$("playerName").value.trim().replace(/\s+/g," "),i=$("playerId").value.trim().toUpperCase(),err=$("formError");
+if(n.length<2){err.textContent="Vui lòng nhập họ và tên.";$("playerName").focus();return;}
+if(!/^[A-Z0-9]{6,12}$/.test(i)){err.textContent="MSSV gồm 6–12 ký tự chữ/số (VD: SE123456).";$("playerId").focus();return;}
+err.textContent="";player={name:n,id:i};$("roleHello").textContent="Xin chào, "+n+"!";show("roleScreen");confetti(16);});
+$("roleNext").addEventListener("click",()=>show("prepScreen"));
+["playerName","playerId"].forEach(id=>$(id).addEventListener("keydown",e=>{if(e.key==="Enter")$("startBtn").click();}));
+$("readyBtn").addEventListener("click",()=>{renderMap();show("mapScreen");});
+$("guideBtn").addEventListener("click",()=>show("prepScreen"));
+$("nextBtn").addEventListener("click",nextQuestion);
+$("backBtn").addEventListener("click",()=>{renderMap();show("mapScreen");});
+$("resetBtn").addEventListener("click",resetGame);
+$("playAgainBtn").addEventListener("click",resetGame);
+renderMap();
+</script>
+</body>
+</html>

@@ -1,0 +1,836 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { io as ioClient } from 'socket.io-client'
+import { createDatabaseAdapter } from '../../apps/server/src/storage/db.ts'
+import { runMigrations } from '../../apps/server/src/storage/migrations.ts'
+import { seedDatabase } from '../../apps/server/src/storage/seed.ts'
+import { EngineError, GameEngine } from '../../apps/server/src/engine.ts'
+import { createAppServer } from '../../apps/server/src/http.ts'
+
+async function createTestEnv(initialNow = 1_800_000_000_000) {
+  let currentNow = initialNow
+  const db = await createDatabaseAdapter('pglite://memory')
+  await runMigrations(db, currentNow)
+  await seedDatabase(db, {
+    defaultHostUsername: 'host1',
+    defaultHostPassword: 'pw1',
+    nowMs: currentNow,
+  })
+  const engine = new GameEngine({
+    db,
+    now: () => currentNow,
+    publicOrigin: 'https://hcm202.example.edu.vn',
+    enableBackgroundTimers: false,
+  })
+  return {
+    db,
+    engine,
+    now: () => currentNow,
+    advance: (ms: number) => {
+      currentNow += ms
+      return currentNow
+    },
+    setNow: (ms: number) => {
+      currentNow = ms
+    },
+    cleanup: async () => {
+      await engine.shutdown()
+      await db.close()
+    },
+  }
+}
+
+describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
+  it('migrates empty DB and seeds twice idempotently while locking hcm202-v1', async () => {
+    const db = await createDatabaseAdapter('pglite://memory')
+    try {
+      const firstMig = await runMigrations(db, 1000)
+      assert.equal(firstMig.length, 1)
+      const secondMig = await runMigrations(db, 2000)
+      assert.equal(secondMig.length, 0)
+
+      const seed1 = await seedDatabase(db, { nowMs: 1000 })
+      assert.equal(seed1.seededVersion, true)
+      assert.equal(seed1.seededHost, true)
+
+      const seed2 = await seedDatabase(db, { nowMs: 2000 })
+      assert.equal(seed2.seededVersion, false)
+      assert.equal(seed2.seededHost, false)
+
+      const counts = await Promise.all([
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM stages'),
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM questions'),
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM options'),
+        db.query<{ is_locked: boolean }>('SELECT is_locked FROM game_versions WHERE version = $1', [
+          'hcm202-v1',
+        ]),
+      ])
+      assert.equal(counts[0].rows[0]?.cnt, 5)
+      assert.equal(counts[1].rows[0]?.cnt, 15)
+      assert.equal(counts[2].rows[0]?.cnt, 60)
+      assert.equal(counts[3].rows[0]?.is_locked, true)
+    } finally {
+      await db.close()
+    }
+  })
+})
+
+describe('B2 & B3 · Auth, Room Ownership, Duplicate MSSV, One-Time Recovery, Lobby Controls', () => {
+  it('enforces host ownership, token expiry, MSSV anti-hijack, 1-time recovery, capacity, lock & kick', async () => {
+    const env = await createTestEnv()
+    try {
+      // Seed second host to test cross-room isolation
+      await seedDatabase(env.db, {
+        defaultHostUsername: 'host2',
+        defaultHostPassword: 'pw2',
+        nowMs: env.now(),
+      })
+
+      const h1 = await env.engine.loginHost('host1', 'pw1')
+      const h2 = await env.engine.loginHost('host2', 'pw2')
+
+      // Verify raw token is NOT stored in DB
+      const rawCheck = await env.db.query(
+        'SELECT token_hash FROM host_sessions WHERE token_hash = $1',
+        [h1.rawSessionToken],
+      )
+      assert.equal(rawCheck.rows.length, 0)
+
+      const roomA = await env.engine.createRoom(h1.hostId, {
+        title: 'Lớp Sáng Thứ Tư',
+        capacity: 2,
+      })
+      assert.equal(roomA.snapshot.joinUrl, `https://hcm202.example.edu.vn/join?pin=${roomA.pin}`)
+
+      // Host 2 cannot access or command Host 1's room
+      await assert.rejects(
+        () => env.engine.getHostSnapshot(h2.hostId, roomA.roomId),
+        (err: unknown) => err instanceof EngineError && err.code === 'FORBIDDEN',
+      )
+      await assert.rejects(
+        () =>
+          env.engine.handleHostCommand(h2.hostId, {
+            roomId: roomA.roomId,
+            commandId: 'evil-cmd',
+            expectedVersion: 1,
+            action: 'start',
+          }),
+        (err: unknown) => err instanceof EngineError && err.code === 'FORBIDDEN',
+      )
+
+      // Join 2 students with identical Vietnamese names -> second gets (2) suffix
+      const p1 = await env.engine.joinRoom({
+        pin: roomA.pin,
+        displayName: '  Nguyễn   Thị Minh Ánh ',
+        mssv: ' se100001 ',
+      })
+      assert.equal(p1.snapshot.self.displayName, 'Nguyễn Thị Minh Ánh')
+      assert.equal(p1.snapshot.self.mssv, 'SE100001')
+
+      const p2 = await env.engine.joinRoom({
+        pin: roomA.pin,
+        displayName: 'Nguyễn Thị Minh Ánh',
+        mssv: 'SE100002',
+      })
+      assert.equal(p2.snapshot.self.displayName, 'Nguyễn Thị Minh Ánh (2)')
+
+      // Room full (capacity = 2)
+      await assert.rejects(
+        () =>
+          env.engine.joinRoom({
+            pin: roomA.pin,
+            displayName: 'Lê Hoàng Nam',
+            mssv: 'SE100003',
+          }),
+        (err: unknown) => err instanceof EngineError && err.code === 'ROOM_FULL',
+      )
+
+      // Cannot hijack p1's MSSV without session token
+      await assert.rejects(
+        () =>
+          env.engine.joinRoom({
+            pin: roomA.pin,
+            displayName: 'Kẻ Chiếm Phiên',
+            mssv: 'SE100001',
+          }),
+        (err: unknown) => err instanceof EngineError && err.code === 'DUPLICATE_MSSV',
+      )
+
+      // Same device presenting valid playerToken resumes cleanly without increasing joined count
+      const p1Resumed = await env.engine.joinRoom({
+        pin: roomA.pin,
+        displayName: 'Nguyễn Thị Minh Ánh',
+        mssv: 'SE100001',
+        existingPlayerToken: p1.playerToken,
+      })
+      assert.equal(p1Resumed.resumed, true)
+      assert.equal(p1Resumed.snapshot.progress.joined, 2)
+
+      // Host issues 1-time device recovery code for p1
+      const rec = await env.engine.issueRecoveryCode(h1.hostId, roomA.roomId, p1.participantId)
+      const p1NewPhone = await env.engine.joinRoom({
+        pin: roomA.pin,
+        displayName: 'Nguyễn Thị Minh Ánh',
+        mssv: 'SE100001',
+        recoveryCode: rec.recoveryCode,
+      })
+      assert.equal(p1NewPhone.resumed, true)
+      assert.notEqual(p1NewPhone.playerToken, p1.playerToken)
+      // Old token invalidated & recovery code cannot be used a second time
+      assert.equal(await env.engine.authenticatePlayer(roomA.roomId, p1.playerToken), null)
+      await assert.rejects(
+        () =>
+          env.engine.joinRoom({
+            pin: roomA.pin,
+            displayName: 'Nguyễn Thị Minh Ánh',
+            mssv: 'SE100001',
+            recoveryCode: rec.recoveryCode,
+          }),
+        (err: unknown) => err instanceof EngineError && err.code === 'INVALID_RECOVERY_CODE',
+      )
+
+      // Kick p2 before start -> frees capacity, blocks p2 from rejoining
+      const hostSnap1 = await env.engine.getHostSnapshot(h1.hostId, roomA.roomId)
+      const kickRes = await env.engine.handleHostCommand(h1.hostId, {
+        roomId: roomA.roomId,
+        commandId: 'kick-p2',
+        expectedVersion: hostSnap1.roomVersion,
+        action: 'kick',
+        targetParticipantId: p2.participantId,
+      })
+      assert.equal(kickRes.ack.ok, true)
+      await assert.rejects(
+        () =>
+          env.engine.joinRoom({
+            pin: roomA.pin,
+            displayName: 'Nguyễn Thị Minh Ánh',
+            mssv: 'SE100002',
+            existingPlayerToken: p2.playerToken,
+          }),
+        (err: unknown) => err instanceof EngineError && err.code === 'KICKED',
+      )
+
+      // Lock lobby blocks new student
+      const lockRes = await env.engine.handleHostCommand(h1.hostId, {
+        roomId: roomA.roomId,
+        commandId: 'lock-1',
+        expectedVersion: kickRes.snapshot.roomVersion,
+        action: 'lock_lobby',
+      })
+      assert.equal(lockRes.ack.ok, true)
+      await assert.rejects(
+        () =>
+          env.engine.joinRoom({
+            pin: roomA.pin,
+            displayName: 'Lê Hoàng Nam',
+            mssv: 'SE100003',
+          }),
+        (err: unknown) => err instanceof EngineError && err.code === 'ROOM_LOCKED',
+      )
+
+      // Token expiry check after 13 hours
+      env.advance(13 * 3600 * 1000)
+      assert.equal(await env.engine.authenticateHost(h1.rawSessionToken), null)
+    } finally {
+      await env.cleanup()
+    }
+  })
+})
+
+describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, Early Finish & Restart Recovery', () => {
+  it('handles two host tabs clicking simultaneously, exact deadline boundary, and early finish discarding open round', async () => {
+    const env = await createTestEnv()
+    try {
+      const host = await env.engine.loginHost('host1', 'pw1')
+      const { roomId, pin } = await env.engine.createRoom(host.hostId, {
+        title: 'Phòng Kiểm Thử Biên',
+        questionDurationSec: 15,
+      })
+
+      const s1 = await env.engine.joinRoom({
+        pin,
+        displayName: 'Sinh viên Một',
+        mssv: 'SV000001',
+      })
+      const s2 = await env.engine.joinRoom({
+        pin,
+        displayName: 'Sinh viên Hai',
+        mssv: 'SV000002',
+      })
+
+      const snapLobby = await env.engine.getHostSnapshot(host.hostId, roomId)
+      const startRes = await env.engine.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'cmd-start',
+        expectedVersion: snapLobby.roomVersion,
+        action: 'start',
+      })
+      assert.equal(startRes.ack.ok, true)
+      assert.equal(startRes.snapshot.phase, 'countdown')
+
+      // Duplicate commandId returns exact same ack idempotently
+      const dupStart = await env.engine.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'cmd-start',
+        expectedVersion: snapLobby.roomVersion,
+        action: 'start',
+      })
+      assert.equal(dupStart.ack.ok, true)
+      assert.equal(dupStart.ack.roomVersion, startRes.ack.roomVersion)
+
+      // Advance 3s countdown -> lands in Stage 1 intro
+      env.advance(3000)
+      await env.engine.processDueTimers()
+      const snapStage = await env.engine.getHostSnapshot(host.hostId, roomId)
+      assert.equal(snapStage.phase, 'stage')
+      assert.equal(snapStage.stageMode, 'intro')
+
+      // Two host tabs click `next` with same expectedVersion -> first opens Q1, second gets STALE_VERSION!
+      const [tab1, tab2] = await Promise.all([
+        env.engine.handleHostCommand(host.hostId, {
+          roomId,
+          commandId: 'tab1-next',
+          expectedVersion: snapStage.roomVersion,
+          action: 'next',
+        }),
+        env.engine.handleHostCommand(host.hostId, {
+          roomId,
+          commandId: 'tab2-next',
+          expectedVersion: snapStage.roomVersion,
+          action: 'next',
+        }),
+      ])
+      const okCount = [tab1, tab2].filter((r) => r.ack.ok).length
+      const staleCount = [tab1, tab2].filter((r) => r.ack.code === 'STALE_VERSION').length
+      assert.equal(okCount, 1)
+      assert.equal(staleCount, 1)
+
+      const snapQ1 = await env.engine.getHostSnapshot(host.hostId, roomId)
+      assert.equal(snapQ1.phase, 'question')
+      const q1RoundId = snapQ1.activeRound!.roundId
+      const q1Deadline = snapQ1.activeRound!.deadline
+
+      // s1 answers right at deadline - 1ms (valid!)
+      env.setNow(q1Deadline - 1)
+      const ackS1 = await env.engine.submitQuizAnswer(s1.participantId, {
+        roomId,
+        roundId: q1RoundId,
+        optionIndex: 1, // Q1 right answer is index 1
+        commandId: 's1-q1',
+      })
+      assert.equal(ackS1.ok, true)
+      assert.equal(ackS1.data?.isCorrect, true)
+
+      // s2 submits AT exact deadline (receivedAt === deadline) -> rejected as ROUND_EXPIRED & triggers close!
+      env.setNow(q1Deadline)
+      const ackS2Late = await env.engine.submitQuizAnswer(s2.participantId, {
+        roomId,
+        roundId: q1RoundId,
+        optionIndex: 1,
+        commandId: 's2-q1-late',
+      })
+      assert.equal(ackS2Late.ok, false)
+      assert.equal(ackS2Late.code, 'ROUND_EXPIRED')
+
+      // Q1 is now committed in `reveal`: s1 got 50 pts (0ms left), s2 timed out at 0 (floored at 0)
+      const snapReveal1 = await env.engine.getHostSnapshot(host.hostId, roomId)
+      assert.equal(snapReveal1.phase, 'reveal')
+      assert.equal(snapReveal1.committedQuizCount, 1)
+
+      // Open Q2: s1 answers right immediately (provisional +110), s2 hasn't answered yet -> Host clicks EARLY FINISH!
+      const openQ2 = await env.engine.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'open-q2',
+        expectedVersion: snapReveal1.roomVersion,
+        action: 'next',
+      })
+      const q2RoundId = openQ2.snapshot.activeRound!.roundId
+      const ackS1Q2 = await env.engine.submitQuizAnswer(s1.participantId, {
+        roomId,
+        roundId: q2RoundId,
+        optionIndex: 2, // Q2 right answer is index 2
+        commandId: 's1-q2',
+      })
+      assert.equal(ackS1Q2.ok, true)
+      assert.equal(ackS1Q2.data?.provisionalPoints, 110)
+      const ackS2Q2 = await env.engine.submitQuizAnswer(s2.participantId, {
+        roomId,
+        roundId: q2RoundId,
+        optionIndex: 0,
+        commandId: 's2-q2',
+      })
+      assert.equal(ackS2Q2.ok, true)
+      assert.equal(ackS2Q2.data?.isCorrect, false)
+
+      // Host ends game early while Q2 is still OPEN -> Q2 must be discarded for EVERYONE!
+      const finish1 = await env.engine.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'finish-early-1',
+        expectedVersion: openQ2.snapshot.roomVersion,
+        action: 'finish',
+      })
+      assert.equal(finish1.ack.ok, true)
+      assert.equal(finish1.snapshot.phase, 'finished')
+      assert.equal(finish1.snapshot.finishReason, 'host_early')
+      assert.equal(finish1.snapshot.committedQuizCount, 1)
+
+      // s1's final score is strictly Q1's 50 pts (provisional Q2 +110 was discarded cleanly!)
+      const p1Final = await env.engine.getPlayerSnapshot(roomId, s1.participantId)
+      assert.equal(p1Final.self.totalScore, 50)
+      assert.equal(p1Final.self.rank, 1)
+      assert.equal(p1Final.phase, 'finished')
+      assert.equal(p1Final.finishReason, 'host_early')
+
+      // Calling finish a second time with a new commandId returns identical finished report
+      const finish2 = await env.engine.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'finish-early-2',
+        expectedVersion: 999,
+        action: 'finish',
+      })
+      assert.equal(finish2.ack.ok, true)
+      assert.equal(finish2.snapshot.committedQuizCount, 1)
+    } finally {
+      await env.cleanup()
+    }
+  })
+
+  it('recovers active open round across full server + disk DB restart without double-scoring', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'hcm202-pg-restart-'))
+    const pgUrl = `pglite://${join(tempDir, 'pgdata')}`
+    let clockMs = 1_800_000_000_000
+
+    try {
+      // Boot #1
+      const db1 = await createDatabaseAdapter(pgUrl)
+      await runMigrations(db1, clockMs)
+      await seedDatabase(db1, {
+        defaultHostUsername: 'host1',
+        defaultHostPassword: 'pw1',
+        nowMs: clockMs,
+      })
+      const eng1 = new GameEngine({
+        db: db1,
+        now: () => clockMs,
+        enableBackgroundTimers: false,
+      })
+
+      const host = await eng1.loginHost('host1', 'pw1')
+      const { roomId, pin } = await eng1.createRoom(host.hostId, { questionDurationSec: 15 })
+      const p1 = await eng1.joinRoom({ pin, displayName: 'Trần Văn Kiên', mssv: 'SV200001' })
+      const p2 = await eng1.joinRoom({ pin, displayName: 'Lê Thu Hà', mssv: 'SV200002' })
+
+      const s0 = await eng1.getHostSnapshot(host.hostId, roomId)
+      await eng1.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'c1',
+        expectedVersion: s0.roomVersion,
+        action: 'start',
+      })
+      clockMs += 3000
+      await eng1.processDueTimers()
+      const s1 = await eng1.getHostSnapshot(host.hostId, roomId)
+      const qOpen = await eng1.handleHostCommand(host.hostId, {
+        roomId,
+        commandId: 'c2',
+        expectedVersion: s1.roomVersion,
+        action: 'next',
+      })
+      const q1Id = qOpen.snapshot.activeRound!.roundId
+
+      // p1 answers right instantly (+100), p2 offline -> crash/restart server!
+      await eng1.submitQuizAnswer(p1.participantId, {
+        roomId,
+        roundId: q1Id,
+        optionIndex: 1,
+        commandId: 'p1-ans',
+      })
+      await eng1.shutdown()
+      await db1.close()
+
+      // Advance clock past deadline while server is down
+      clockMs += 20_000
+
+      // Boot #2 on same persisted DB
+      const db2 = await createDatabaseAdapter(pgUrl)
+      const eng2 = new GameEngine({
+        db: db2,
+        now: () => clockMs,
+        enableBackgroundTimers: false,
+      })
+      await eng2.recoverActiveRooms()
+      // Calling recoverActiveRooms twice must NEVER double-score!
+      await eng2.recoverActiveRooms()
+
+      const recoveredSnap = await eng2.getPlayerSnapshot(roomId, p1.participantId)
+      assert.equal(recoveredSnap.phase, 'reveal')
+      assert.equal(recoveredSnap.self.totalScore, 100)
+      assert.equal(recoveredSnap.self.rank, 1)
+
+      await eng2.shutdown()
+      await db2.close()
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/Socket Isolation', () => {
+  it('plays all 5 stages and 3 minigames to podium & verifies max 2,070 score, ties, and CSV parity', async () => {
+    const env = await createTestEnv()
+    const app = createAppServer({ engine: env.engine, rateLimitScale: 10 })
+    await new Promise<void>((res) => app.httpServer.listen(0, '127.0.0.1', () => res()))
+    const addr = app.httpServer.address()
+    const port = typeof addr === 'object' && addr ? addr.port : 0
+    const baseUrl = `http://127.0.0.1:${port}`
+
+    try {
+      // Login via HTTP and verify HttpOnly cookie
+      const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'host1', password: 'pw1' }),
+      })
+      assert.equal(loginRes.status, 200)
+      const hostCookie = loginRes.headers.getSetCookie()[0]!
+      assert.ok(hostCookie.includes('HttpOnly'))
+      assert.ok(hostCookie.includes('SameSite=Lax'))
+
+      // Create room via HTTP
+      const createRes = await fetch(`${baseUrl}/api/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: hostCookie },
+        body: JSON.stringify({ title: 'Lớp Toàn Trình HCM202', capacity: 50, questionDurationSec: 15 }),
+      })
+      assert.equal(createRes.status, 201)
+      const created = (await createRes.json()) as { roomId: string; pin: string }
+
+      // Join 3 players:
+      // - Player 1: Perfect instant answers on all 15 questions (1,770) + 100 pairs + 100 council + 100 bamboo = 2,070!
+      // - Player 2 & Player 3: Tied scores to verify 1, 2, 2 competition ranking & CSV parity!
+      const p1 = await env.engine.joinRoom({
+        pin: created.pin,
+        displayName: 'Nguyễn Minh Quân',
+        mssv: 'SV300001',
+      })
+      const p2 = await env.engine.joinRoom({
+        pin: created.pin,
+        displayName: 'Phạm Bảo Ngọc',
+        mssv: 'SV300002',
+      })
+      const p3 = await env.engine.joinRoom({
+        pin: created.pin,
+        displayName: 'Hoàng Gia Huy',
+        mssv: 'SV300003',
+      })
+
+      // Connect a student socket and verify student socket CANNOT run host.command
+      const p1Socket = ioClient(baseUrl, {
+        auth: { role: 'player', roomId: created.roomId, playerToken: p1.playerToken },
+        transports: ['websocket'],
+      })
+      await new Promise<void>((resolveConn) => p1Socket.on('connect', () => resolveConn()))
+      const forbiddenHostAck = await new Promise<{ ok: boolean; code?: string }>((resAck) => {
+        p1Socket.emit(
+          'host.command',
+          { roomId: created.roomId, commandId: 'hack', expectedVersion: 1, action: 'start' },
+          (ack: { ok: boolean; code?: string }) => resAck(ack),
+        )
+      })
+      assert.equal(forbiddenHostAck.ok, false)
+      assert.equal(forbiddenHostAck.code, 'FORBIDDEN')
+      p1Socket.disconnect()
+
+      const host = await env.engine.authenticateHost(
+        hostCookie.split(';')[0]!.split('=')[1]!,
+      )
+      assert.ok(host)
+
+      const stepHost = async (action: 'start' | 'next', cmdId: string) => {
+        const s = await env.engine.getHostSnapshot(host.hostId, created.roomId)
+        const r = await env.engine.handleHostCommand(host.hostId, {
+          roomId: created.roomId,
+          commandId: cmdId,
+          expectedVersion: s.roomVersion,
+          action,
+        })
+        assert.equal(r.ack.ok, true, `Failed host action ${action} (${cmdId}): ${r.ack.message}`)
+        return r.snapshot
+      }
+
+      await stepHost('start', 'start-game')
+      env.advance(3000)
+      await env.engine.processDueTimers()
+
+      // Read stages JSON for right answers
+      const contentCheck = await env.db.query<{
+        global_index: number
+        correct_index: number
+      }>('SELECT global_index, correct_index FROM questions WHERE game_version = $1 ORDER BY global_index ASC', [
+        'hcm202-v1',
+      ])
+      const correctByGlobal = new Map(
+        contentCheck.rows.map((r) => [Number(r.global_index), Number(r.correct_index)]),
+      )
+
+      let cmdSeq = 1
+      for (let stageIdx = 0; stageIdx < 5; stageIdx++) {
+        // Currently at stage intro -> advance to Q1 of stage
+        let snap = await stepHost('next', `s${stageIdx}-open-q0`)
+
+        for (let qInStage = 0; qInStage < 3; qInStage++) {
+          assert.equal(snap.phase, 'question')
+          const rd = snap.activeRound!
+          assert.equal(rd.kind, 'question')
+          const rightOpt = correctByGlobal.get(rd.globalQuestionIndex)!
+          const wrongOpt = (rightOpt + 1) % 4
+
+          // P1 answers right immediately (0ms elapsed -> full 100 base + combo)
+          await env.engine.submitQuizAnswer(p1.participantId, {
+            roomId: created.roomId,
+            roundId: rd.roundId,
+            optionIndex: rightOpt,
+            commandId: `c-${cmdSeq++}`,
+          })
+
+          // P2 & P3 both pick wrong first, then retry right -> both get exact +30!
+          for (const tiedPlayer of [p2, p3]) {
+            await env.engine.submitQuizAnswer(tiedPlayer.participantId, {
+              roomId: created.roomId,
+              roundId: rd.roundId,
+              optionIndex: wrongOpt,
+              commandId: `c-${cmdSeq++}`,
+            })
+            await env.engine.submitQuizAnswer(tiedPlayer.participantId, {
+              roomId: created.roomId,
+              roundId: rd.roundId,
+              optionIndex: rightOpt,
+              commandId: `c-${cmdSeq++}`,
+            })
+          }
+
+          // All 3 completed -> round auto-closed to reveal!
+          const revSnap = await env.engine.getHostSnapshot(host.hostId, created.roomId)
+          assert.equal(revSnap.phase, 'reveal')
+          assert.equal(revSnap.revealedRound?.kind, 'question')
+          if (revSnap.revealedRound?.kind === 'question') {
+            assert.equal(revSnap.revealedRound.retryCorrectCount, 2)
+            // First choice chart counts 1 vote per person: 1 on rightOpt, 2 on wrongOpt!
+            assert.equal(revSnap.revealedRound.firstChoiceCounts[rightOpt], 1)
+            assert.equal(revSnap.revealedRound.firstChoiceCounts[wrongOpt], 2)
+          }
+
+          snap = await stepHost('next', `s${stageIdx}-after-q${qInStage}`)
+        }
+
+        // After Q3 of stage -> must be at stage milestone!
+        assert.equal(snap.phase, 'stage')
+        assert.equal(snap.stageMode, 'milestone')
+
+        // Next from milestone opens minigame (for stage 0, 2, 4) or next stage intro (for stage 1, 3)
+        snap = await stepHost('next', `s${stageIdx}-after-milestone`)
+
+        if (stageIdx === 0) {
+          assert.equal(snap.phase, 'minigame')
+          assert.equal(snap.activeRound?.kind, 'pairs')
+          const rdId = snap.activeRound!.roundId
+
+          // Test out-of-order draft rejection on P1
+          await env.engine.submitMinigameDraft(p1.participantId, {
+            roomId: created.roomId,
+            roundId: rdId,
+            commandId: `c-${cmdSeq++}`,
+            draftVersion: 2,
+            submit: false,
+            pairs: { P1: 'S2' },
+          })
+          const staleDraft = await env.engine.submitMinigameDraft(p1.participantId, {
+            roomId: created.roomId,
+            roundId: rdId,
+            commandId: `c-${cmdSeq++}`,
+            draftVersion: 1,
+            submit: false,
+            pairs: {},
+          })
+          assert.equal(staleDraft.ok, false)
+          assert.equal(staleDraft.code, 'STALE_DRAFT')
+
+          // P1 submits all 4 right (+100)
+          await env.engine.submitMinigameDraft(p1.participantId, {
+            roomId: created.roomId,
+            roundId: rdId,
+            commandId: `c-${cmdSeq++}`,
+            draftVersion: 3,
+            submit: true,
+            pairs: { P1: 'S2', P2: 'S4', P3: 'S1', P4: 'S3' },
+          })
+          // P2 & P3 save a draft of 2 right (+50) and let timer auto-submit on deadline!
+          for (const tp of [p2, p3]) {
+            await env.engine.submitMinigameDraft(tp.participantId, {
+              roomId: created.roomId,
+              roundId: rdId,
+              commandId: `c-${cmdSeq++}`,
+              draftVersion: 1,
+              submit: false,
+              pairs: { P1: 'S2', P2: 'S4' },
+            })
+          }
+          env.advance(30_000)
+          await env.engine.processDueTimers()
+          snap = await stepHost('next', 'after-pairs-reveal')
+        } else if (stageIdx === 2) {
+          assert.equal(snap.phase, 'minigame')
+          assert.equal(snap.activeRound?.kind, 'council')
+          const rdId = snap.activeRound!.roundId
+
+          // P1 submits A2 + R3 (+100); P2 & P3 submit A2 only (+60)
+          await env.engine.submitMinigameDraft(p1.participantId, {
+            roomId: created.roomId,
+            roundId: rdId,
+            commandId: `c-${cmdSeq++}`,
+            draftVersion: 1,
+            submit: true,
+            actionId: 'A2',
+            reasonId: 'R3',
+          })
+          for (const tp of [p2, p3]) {
+            await env.engine.submitMinigameDraft(tp.participantId, {
+              roomId: created.roomId,
+              roundId: rdId,
+              commandId: `c-${cmdSeq++}`,
+              draftVersion: 1,
+              submit: true,
+              actionId: 'A2',
+              reasonId: null,
+            })
+          }
+          snap = await stepHost('next', 'after-council-reveal')
+        } else if (stageIdx === 4) {
+          assert.equal(snap.phase, 'minigame')
+          assert.equal(snap.activeRound?.kind, 'bamboo')
+          const bamRound = snap.activeRound!
+
+          // Find exact elapsed ms where each segment is at center 180 so P1 scores 600/600 tech -> 100!
+          for (let segNo = 1; segNo <= 6; segNo++) {
+            const spec = bamRound.schedule[segNo - 1]!
+            // At (elapsed + phaseOffsetMs) * speed / 1000 === 540 * k, u === 135 -> x === 180!
+            const periodSec = 540 / spec.speedPxPerSec
+            const minElapsed = segNo === 1 ? 10 : env.now() - bamRound.opensAt + 400
+            let k = 1
+            while (k * periodSec * 1000 - spec.phaseOffsetMs < minElapsed) {
+              k += 1
+            }
+            const targetElapsedMs = Math.round(k * periodSec * 1000 - spec.phaseOffsetMs)
+            env.setNow(bamRound.opensAt + targetElapsedMs)
+
+            const dropAck = await env.engine.submitBambooDrop(p1.participantId, {
+              roomId: created.roomId,
+              roundId: bamRound.roundId,
+              segmentNo: segNo,
+              commandId: `p1-bam-${segNo}`,
+            })
+            assert.equal(dropAck.ok, true)
+            assert.equal(dropAck.data?.techPoints, 100)
+
+            // Double-tap 10ms later must be blocked by DROP_COOLDOWN (if < 6)
+            if (segNo < 6) {
+              env.advance(10)
+              const dblTap = await env.engine.submitBambooDrop(p1.participantId, {
+                roomId: created.roomId,
+                roundId: bamRound.roundId,
+                segmentNo: segNo + 1,
+                commandId: `p1-bam-dbl-${segNo}`,
+              })
+              assert.equal(dblTap.ok, false)
+              assert.equal(dblTap.code, 'DROP_COOLDOWN')
+            }
+          }
+
+          // P2 & P3 drop 3 segments then disconnect until 60s timeout
+          for (let segNo = 1; segNo <= 3; segNo++) {
+            env.advance(500)
+            for (const tp of [p2, p3]) {
+              const ack = await env.engine.submitBambooDrop(tp.participantId, {
+                roomId: created.roomId,
+                roundId: bamRound.roundId,
+                segmentNo: segNo,
+                commandId: `${tp.participantId}-bam-${segNo}`,
+              })
+              assert.equal(ack.ok, true)
+            }
+          }
+
+          // Verify reconnect after drop 3 restores exact 3 drops!
+          const p2MidBamboo = await env.engine.getPlayerSnapshot(created.roomId, p2.participantId)
+          assert.equal(p2MidBamboo.myRoundState?.kind, 'bamboo')
+          if (p2MidBamboo.myRoundState?.kind === 'bamboo') {
+            assert.equal(p2MidBamboo.myRoundState.drops.length, 3)
+          }
+
+          // Projector hides top5 during bamboo!
+          const screenDuringBamboo = await env.engine.getProjectorSnapshot(
+            created.roomId,
+            (await env.engine.getHostSnapshot(host.hostId, created.roomId)).screenUrl.split(
+              'token=',
+            )[1],
+          )
+          assert.equal(screenDuringBamboo.top5.length, 0)
+
+          // Advance past 60s bamboo deadline -> closes bamboo into reveal (still hiding top5 on screen)
+          env.setNow(bamRound.deadline + 10)
+          await env.engine.processDueTimers()
+
+          const screenBambooReveal = await env.engine.getProjectorSnapshot(
+            created.roomId,
+            (await env.engine.getHostSnapshot(host.hostId, created.roomId)).screenUrl.split(
+              'token=',
+            )[1],
+          )
+          assert.equal(screenBambooReveal.phase, 'reveal')
+          assert.equal(screenBambooReveal.top5.length, 0)
+
+          // Host clicks next -> Finished & Podium revealed!
+          snap = await stepHost('next', 'reveal-final-podium')
+          assert.equal(snap.phase, 'finished')
+          assert.equal(snap.finishReason, 'completed')
+        }
+      }
+
+      // Verify final scores, ties (1, 2, 2), badges, and CSV parity!
+      const p1End = await env.engine.getPlayerSnapshot(created.roomId, p1.participantId)
+      const p2End = await env.engine.getPlayerSnapshot(created.roomId, p2.participantId)
+      const p3End = await env.engine.getPlayerSnapshot(created.roomId, p3.participantId)
+
+      assert.equal(p1End.self.quizScore, 1770)
+      assert.equal(p1End.self.pairsScore, 100)
+      assert.equal(p1End.self.councilScore, 100)
+      assert.equal(p1End.self.bambooTechScore, 600)
+      assert.equal(p1End.self.bambooScore, 100)
+      assert.equal(p1End.self.totalScore, 2070)
+      assert.equal(p1End.self.rank, 1)
+      assert.deepEqual(p1End.self.earnedBadges, [0, 1, 2, 3, 4])
+      assert.equal(p1End.self.straightestBambooWinner, true)
+
+      // P2 and P3 have identical scores -> both Rank #2!
+      assert.equal(p2End.self.totalScore, p3End.self.totalScore)
+      assert.equal(p2End.self.rank, 2)
+      assert.equal(p3End.self.rank, 2)
+
+      // Download CSV via HTTP and verify UTF-8 BOM + exact score parity
+      const csvRes = await fetch(`${baseUrl}/api/rooms/${created.roomId}/export.csv`, {
+        headers: { Cookie: hostCookie },
+      })
+      assert.equal(csvRes.status, 200)
+      const csvText = await csvRes.text()
+      assert.ok(csvText.includes('SV300001,Nguyễn Minh Quân,1770,100,100,600,100,2070'))
+      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,450,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,450,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
+    } finally {
+      await app.close()
+      await env.cleanup()
+    }
+  })
+})

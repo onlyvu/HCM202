@@ -1,1 +1,10 @@
-{"name":"@hcm/contracts","private":true,"types":"./index.d.ts"}
+{
+  "name": "@hcm/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "main": "./index.ts",
+  "types": "./index.ts"
+}

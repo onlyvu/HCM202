@@ -1,0 +1,122 @@
+{
+  "version": "hcm202-v1",
+  "pairs": {
+    "minigame": "pairs",
+    "stageAfterIndex": 0,
+    "durationSec": 30,
+    "title": "Ghép nhịp đoàn kết",
+    "instructions": "Chạm lần lượt một nguyên tắc ở cột trái và một tình huống vận dụng tương ứng ở cột phải để ghép đủ 4 cặp, sau đó bấm Nộp bài.",
+    "leftItems": [
+      {
+        "id": "P1",
+        "text": "Tôn trọng quyền tự quyết của các dân tộc"
+      },
+      {
+        "id": "P2",
+        "text": "Kết hợp sức mạnh dân tộc với sức mạnh thời đại"
+      },
+      {
+        "id": "P3",
+        "text": "Đoàn kết trên cơ sở có lý, có tình"
+      },
+      {
+        "id": "P4",
+        "text": "Mở rộng mặt trận nhân dân tiến bộ thế giới"
+      }
+    ],
+    "rightItems": [
+      {
+        "id": "S1",
+        "text": "Giữ vững nguyên tắc độc lập, chủ quyền nhưng ứng xử chân thành, thủy chung và tôn trọng lợi ích chính đáng của bạn bè."
+      },
+      {
+        "id": "S2",
+        "text": "Để mỗi dân tộc tự lựa chọn con đường phát triển phù hợp, không can thiệp hay áp đặt mô hình từ bên ngoài."
+      },
+      {
+        "id": "S3",
+        "text": "Gắn kết các dân tộc bị áp bức với giai cấp công nhân và các lực lượng yêu chuộng hòa bình, dân chủ trên toàn cầu."
+      },
+      {
+        "id": "S4",
+        "text": "Phát huy cao độ nội lực tự lực, tự cường đồng thời tranh thủ sự đồng tình, ủng hộ và nguồn lực hợp tác quốc tế."
+      }
+    ],
+    "correctPairs": [
+      {
+        "leftId": "P1",
+        "rightId": "S2",
+        "explanation": "Quyền tự quyết khẳng định mỗi dân tộc có quyền tự lựa chọn chế độ và con đường phát triển mà không bị can thiệp."
+      },
+      {
+        "leftId": "P2",
+        "rightId": "S4",
+        "explanation": "Nội lực dân tộc là nhân tố quyết định, kết hợp với sức mạnh thời đại để nhân lên sức mạnh tổng hợp."
+      },
+      {
+        "leftId": "P3",
+        "rightId": "S1",
+        "explanation": "Có lý là giữ vững nguyên tắc và mục tiêu chung; có tình là sự thông cảm, chân thành và tôn trọng lợi ích chính đáng của nhau."
+      },
+      {
+        "leftId": "P4",
+        "rightId": "S3",
+        "explanation": "Hồ Chí Minh chủ trương đoàn kết rộng rãi các dân tộc thuộc địa, giai cấp công nhân và mọi lực lượng hòa bình, dân chủ, tiến bộ."
+      }
+    ],
+    "highlightNote": "Lưu ý phân biệt: “Kết hợp sức mạnh dân tộc với sức mạnh thời đại” nhấn mạnh mối quan hệ giữa nội lực và ngoại lực, còn “Có lý, có tình” nhấn mạnh nguyên tắc lập trường đi đôi với thái độ nhân văn trong ứng xử quốc tế."
+  },
+  "council": {
+    "minigame": "council",
+    "stageAfterIndex": 2,
+    "durationSec": 35,
+    "title": "Bàn tròn sứ giả",
+    "scenario": "Trong một dự án hợp tác thanh niên đa quốc gia về ứng phó biến đổi khí hậu và y tế cộng đồng, hai đoàn đại biểu bất đồng về cách triển khai do khác biệt điều kiện kinh tế – văn hóa. Trong vai Sứ giả Hòa bình, bạn chọn hành động nào và lý giải dựa trên nguyên tắc nào?",
+    "actions": [
+      {
+        "id": "A1",
+        "text": "Tạm dừng hợp tác cho tới khi phía bạn chấp nhận nguyên vẹn kế hoạch của đoàn mình."
+      },
+      {
+        "id": "A2",
+        "text": "Chủ động đối thoại bình đẳng, tôn trọng khác biệt điều kiện mỗi nước và cùng điều chỉnh phương án hài hòa lợi ích chung."
+      },
+      {
+        "id": "A3",
+        "text": "Nhượng bộ mọi yêu cầu kể cả khi trái nguyên tắc và ảnh hưởng lợi ích chính đáng để giữ hòa khí hình thức."
+      },
+      {
+        "id": "A4",
+        "text": "Tách dự án thành các phần rời rạc để mỗi bên tự làm riêng, ngừng chia sẻ kinh nghiệm chung."
+      }
+    ],
+    "reasons": [
+      {
+        "id": "R1",
+        "text": "Vì trong quan hệ quốc tế, bên đưa ra sáng kiến trước có quyền áp đặt quy chuẩn chung."
+      },
+      {
+        "id": "R2",
+        "text": "Vì đoàn kết quốc tế đòi hỏi xóa bỏ mọi khác biệt văn hóa và thỏa hiệp vô nguyên tắc."
+      },
+      {
+        "id": "R3",
+        "text": "Vì tinh thần đoàn kết quốc tế Hồ Chí Minh đề cao đối thoại, tôn trọng độc lập tự chủ, có lý có tình và tìm điểm tương đồng vì mục tiêu chung."
+      },
+      {
+        "id": "R4",
+        "text": "Vì hợp tác đa phương chỉ mang tính hình thức, mỗi quốc gia chỉ nên tự giải quyết vấn đề toàn cầu."
+      }
+    ],
+    "correctActionId": "A2",
+    "correctReasonId": "R3",
+    "explanation": "Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế không phải là áp đặt (A1) hay thỏa hiệp vô nguyên tắc (A3), mà là đối thoại chân thành, tôn trọng khác biệt và điều kiện thực tiễn của nhau (A2) trên nền tảng có lý, có tình và mục tiêu tiến bộ chung (R3)."
+  },
+  "bamboo": {
+    "minigame": "bamboo",
+    "stageAfterIndex": 4,
+    "durationSec": 60,
+    "title": "Trồng tre hòa bình",
+    "instructions": "Bấm vào khung tre, nút Thả đốt tre hoặc phím Space để xếp 6 đốt tre thẳng hàng với gốc (tâm 180px). Tối đa 600 điểm kỹ thuật, quy đổi 1 lần thành tối đa 100 điểm thi đấu."
+  }
+}

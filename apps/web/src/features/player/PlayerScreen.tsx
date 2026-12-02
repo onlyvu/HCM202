@@ -1,0 +1,821 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import type {
+  CommandAck,
+  PlayerRoomSnapshot,
+} from '../../../../../packages/contracts/index.ts'
+import { createCommandId, useRoomRealtime } from '../../realtime/client.ts'
+import { globalServerClock } from '../../realtime/clock.ts'
+import { AudioController } from '../../ui/AudioController.ts'
+import { HeaderStats } from '../../ui/HeaderStats.tsx'
+import { StageMap } from '../../ui/StageMap.tsx'
+import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
+import { TimerBar } from '../../ui/TimerBar.tsx'
+import { RankList, formatRankDeltaLabel } from '../../ui/RankList.tsx'
+import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
+import { triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
+import { BambooGameView, CouncilGameView, PairsGameView } from './MinigameViews.tsx'
+import { CertificateCanvas } from '../results/CertificateCanvas.tsx'
+
+export interface PlayerScreenProps {
+  roomId: string
+  initialSnapshot?: PlayerRoomSnapshot | null
+  onExitToJoin: () => void
+}
+
+export function PlayerScreen({
+  roomId,
+  initialSnapshot = null,
+  onExitToJoin,
+}: PlayerScreenProps) {
+  const audio = useMemo(() => new AudioController('player'), [])
+  const [muted, setMuted] = useState<boolean>(() => audio.isMuted())
+  const [lobbyTab, setLobbyTab] = useState<'role' | 'prep'>('role')
+  const [pendingOption, setPendingOption] = useState<number | null>(null)
+  const [countdownSec, setCountdownSec] = useState<number>(3)
+  const [kickedMsg, setKickedMsg] = useState<string | null>(null)
+  const celebratedStageRef = useRef<number>(-1)
+  const celebratedFinishRef = useRef<boolean>(false)
+
+  const {
+    snapshot,
+    connectionState,
+    errorMessage,
+    refreshSnapshot,
+    emitSocketWithFallback,
+  } = useRoomRealtime<PlayerRoomSnapshot>({
+    role: 'player',
+    roomId,
+    audio,
+    initialSnapshot,
+    onKicked: (msg) => setKickedMsg(msg),
+  })
+
+  // Clear pending option whenever round changes
+  useEffect(() => {
+    setPendingOption(null)
+  }, [snapshot?.activeRound?.roundId, snapshot?.phase])
+
+  // Countdown ticker
+  useEffect(() => {
+    if (snapshot?.phase !== 'countdown' || !snapshot.countdownEndsAt) return
+    const update = () => {
+      const left = Math.max(1, Math.ceil((snapshot.countdownEndsAt! - globalServerClock.now()) / 1000))
+      setCountdownSec(left)
+    }
+    update()
+    const id = window.setInterval(update, 100)
+    return () => window.clearInterval(id)
+  }, [snapshot?.phase, snapshot?.countdownEndsAt])
+
+  // Confetti on stage milestone & completion
+  useEffect(() => {
+    if (!snapshot) return
+    if (
+      snapshot.phase === 'stage' &&
+      snapshot.stageMode === 'milestone' &&
+      celebratedStageRef.current !== snapshot.currentStageIndex
+    ) {
+      celebratedStageRef.current = snapshot.currentStageIndex
+      triggerConfetti(24)
+    }
+    if (snapshot.phase === 'finished' && !celebratedFinishRef.current) {
+      celebratedFinishRef.current = true
+      if (snapshot.committedRoundCount > 0) {
+        triggerConfetti(45)
+      }
+    }
+  }, [snapshot])
+
+  const handleToggleAudio = () => {
+    if (muted) {
+      void audio.unlock().then(() => setMuted(audio.isMuted()))
+    } else {
+      audio.setMuted(true)
+      setMuted(true)
+    }
+  }
+
+  const handleSelectAnswer = async (optionIndex: number) => {
+    if (!snapshot || snapshot.phase !== 'question' || !snapshot.activeRound) return
+    if (pendingOption !== null) return
+    setPendingOption(optionIndex)
+    try {
+      const ack = await emitSocketWithFallback<
+        CommandAck<{
+          isCorrect: boolean
+          lockedWrongOptions: number[]
+          retryUsed: boolean
+          provisionalPoints: number
+          newCombo: number
+        }>
+      >('player.answer', 'answer', {
+        roundId: snapshot.activeRound.roundId,
+        optionIndex,
+        commandId: createCommandId('ans'),
+      })
+
+      if (ack.ok && ack.data) {
+        if (ack.data.isCorrect) {
+          audio.play('correct')
+          triggerFloatingPoints(`+${ack.data.provisionalPoints}`)
+        } else {
+          audio.play('wrong')
+        }
+        await refreshSnapshot()
+      } else {
+        await refreshSnapshot()
+      }
+    } finally {
+      setPendingOption(null)
+    }
+  }
+
+  if (kickedMsg) {
+    return (
+      <div className="app-shell">
+        <HeaderStats stats={[{ label: 'TRẠNG THÁI', value: 'ĐÃ RỜI PHÒNG' }]} />
+        <main>
+          <section className="screen complete-screen">
+            <div className="complete-icon">🚪</div>
+            <h2 style={{ color: 'var(--deep)' }}>{kickedMsg}</h2>
+            <button type="button" className="primary-btn" onClick={onExitToJoin}>
+              Quay lại trang tham gia
+            </button>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  if (!snapshot) {
+    return (
+      <div className="app-shell">
+        <HeaderStats stats={[{ label: 'PHÒNG', value: '...' }]} />
+        <ConnectionBanner
+          state={connectionState}
+          errorMessage={errorMessage}
+          onRetry={() => void refreshSnapshot()}
+        />
+        <main>
+          <section className="screen complete-screen">
+            <p style={{ fontWeight: 700, color: 'var(--deep)' }}>
+              {errorMessage ?? 'Đang tải phiên chơi của bạn...'}
+            </p>
+            {errorMessage && (
+              <button type="button" className="primary-btn" onClick={onExitToJoin}>
+                Nhập lại mã PIN (/join)
+              </button>
+            )}
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  const { self } = snapshot
+  const currentStage = snapshot.stages[snapshot.currentStageIndex] ?? snapshot.stages[0]!
+
+  return (
+    <div className="app-shell player-live-shell">
+      <HeaderStats
+        subtitle={`PHÒNG ${snapshot.pin} · ${self.displayName}`}
+        stats={[
+          { label: 'ĐIỂM SỐ', value: String(self.totalScore).padStart(4, '0') },
+          { label: 'COMBO', value: `x${self.combo}` },
+          { label: 'TIẾN ĐỘ', value: `${snapshot.committedQuizCount}/15` },
+        ]}
+        muted={muted}
+        onToggleAudio={handleToggleAudio}
+      />
+
+      <ConnectionBanner
+        state={connectionState}
+        errorMessage={errorMessage}
+        onRetry={() => void refreshSnapshot()}
+      />
+
+      <main>
+        {/* 1. LOBBY: Role Greeting + Study Guide while waiting for Host */}
+        {snapshot.phase === 'lobby' && (
+          <section className="screen" style={{ paddingTop: 24 }}>
+            <div
+              data-testid="player-lobby-banner"
+              style={{
+                maxWidth: 820,
+                margin: '0 auto 20px',
+                background: '#fffdf8',
+                border: '2px solid #d6a83f',
+                borderRadius: 12,
+                padding: '14px 18px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div>
+                <span className="eyebrow">✓ ĐÃ VÀO ĐÚNG PHÒNG HỌC · PIN {snapshot.pin}</span>
+                <div style={{ fontWeight: 800, color: 'var(--deep)', fontSize: 16, marginTop: 2 }}>
+                  {snapshot.title} · {self.displayName} (MSSV: {self.mssv})
+                </div>
+                <small style={{ color: 'var(--muted)' }}>
+                  ⏳ Đang chờ giảng viên bắt đầu trận ({snapshot.progress.joined} bạn trong sảnh).
+                  Tới giờ màn hình sẽ tự chuyển ngay!
+                </small>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className={lobbyTab === 'role' ? 'primary-btn' : 'ghost-btn'}
+                  style={{ padding: '10px 14px' }}
+                  onClick={() => setLobbyTab('role')}
+                >
+                  🕊️ Vai sứ giả
+                </button>
+                <button
+                  type="button"
+                  className={lobbyTab === 'prep' ? 'primary-btn' : 'ghost-btn'}
+                  style={{ padding: '10px 14px' }}
+                  onClick={() => setLobbyTab('prep')}
+                >
+                  📚 Ôn tập nhanh
+                </button>
+              </div>
+            </div>
+
+            {lobbyTab === 'role' ? (
+              <div className="role-screen">
+                <div className="ambassador-art big">
+                  <span className="eyebrow">NHÂN VẬT CỦA BẠN</span>
+                  <h2 id="roleHello">Xin chào, {self.displayName}!</h2>
+                  <p className="amb-text">
+                    Bạn trong vai <b>sứ giả hòa bình</b>, bắt đầu từ Việt Nam và thực hiện chuyến
+                    hành trình qua 5 châu lục cùng cả lớp để xây dựng mạng lưới đoàn kết quốc tế.
+                  </p>
+                  <img
+                    src="/assets/ambassador.svg"
+                    alt="Nhân vật sứ giả hòa bình"
+                    className="amb-svg"
+                  />
+                  <div className="amb-name">SỨ GIẢ HÒA BÌNH · MSSV {self.mssv}</div>
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    onClick={() => setLobbyTab('prep')}
+                  >
+                    XEM HƯỚNG DẪN &amp; ÔN TẬP →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ maxWidth: 980, margin: '0 auto' }}>
+                <div className="mission-card" style={{ marginTop: 0 }}>
+                  <span className="eyebrow">🎯 NHIỆM VỤ CỦA SỨ GIẢ HÒA BÌNH</span>
+                  <p>
+                    Vượt qua 5 chặng câu hỏi và 3 minigame tranh top, thu thập{' '}
+                    <b>5 biểu tượng đoàn kết</b> và mở khóa thông điệp cuối cùng:{' '}
+                    <b>SỨC MẠNH ĐOÀN KẾT QUỐC TẾ</b>.
+                  </p>
+                </div>
+                <div className="prep-grid">
+                  <div className="prep-card">
+                    <h3>🎮 Luật thi đấu trực tiếp</h3>
+                    <ol>
+                      <li>
+                        Cả lớp cùng trả lời <b>15 câu hỏi</b> qua 5 chặng theo hiệu lệnh của giảng
+                        viên ({snapshot.questionDurationSec} giây/câu).
+                      </li>
+                      <li>
+                        Đúng ngay lần đầu nhận <b>50–100 điểm</b> theo tốc độ, cộng thưởng{' '}
+                        <b>Combo tối đa +20 điểm/câu</b>.
+                      </li>
+                      <li>
+                        Chọn sai sẽ khóa phương án đó và mất combo, nhưng được{' '}
+                        <b>chọn lại</b> trong thời hạn (đúng sau thử lại nhận <b>+30 điểm</b>).
+                      </li>
+                      <li>
+                        Hết giờ chưa đúng bị <b>−30 điểm</b> (điểm tổng thấp nhất là 0).
+                      </li>
+                      <li>
+                        <b>3 Minigame tranh top (tối đa 300 điểm):</b> Ghép nhịp đoàn kết (sau chặng
+                        1), Bàn tròn sứ giả (sau chặng 3) và Trồng tre hòa bình (sau chặng 5).
+                      </li>
+                    </ol>
+                  </div>
+                  <div className="prep-card">
+                    <h3>📚 Ôn tập nhanh: đoàn kết quốc tế</h3>
+                    <ul>
+                      <li>
+                        <b>Vai trò:</b> kết hợp sức mạnh dân tộc với sức mạnh thời đại. Cách mạng
+                        Việt Nam là một bộ phận của cách mạng thế giới.
+                      </li>
+                      <li>
+                        <b>Lực lượng:</b> các dân tộc bị áp bức, giai cấp công nhân, nhân dân lao
+                        động và các lực lượng hòa bình, dân chủ, tiến bộ trên thế giới.
+                      </li>
+                      <li>
+                        <b>Điểm chung:</b> khát vọng độc lập, tự do và quyền tự quyết của các dân
+                        tộc.
+                      </li>
+                      <li>
+                        <b>Nguyên tắc:</b> bình đẳng, tôn trọng độc lập, chủ quyền và lợi ích chính
+                        đáng của nhau; có lý, có tình; không thỏa hiệp vô nguyên tắc.
+                      </li>
+                      <li>
+                        <b>Mục tiêu:</b> hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội.
+                      </li>
+                      <li>
+                        <b>Vận dụng ngày nay:</b> đối thoại, tôn trọng khác biệt, hợp tác giải quyết
+                        vấn đề chung (hòa bình, y tế, khí hậu, phát triển).
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 2. COUNTDOWN 3-2-1 */}
+        {snapshot.phase === 'countdown' && (
+          <section className="screen complete-screen">
+            <span className="eyebrow">CHUẨN BỊ XUẤT PHÁT</span>
+            <h1 style={{ fontSize: 'clamp(80px, 18vw, 150px)', margin: '12px 0' }}>
+              {countdownSec}
+            </h1>
+            <p className="final-quote">Hành trình kết nối năm châu sắp bắt đầu!</p>
+          </section>
+        )}
+
+        {/* 3. STAGE INTRO OR STAGE MILESTONE */}
+        {snapshot.phase === 'stage' && (
+          <section className="screen map-screen">
+            {snapshot.stageMode === 'milestone' ? (
+              <div style={{ maxWidth: 980, margin: '0 auto' }}>
+                <div
+                  className="modal-card"
+                  style={{ maxWidth: '100%', marginBottom: 24, border: '2px solid #f3c65e' }}
+                >
+                  <div className="badge-ring">{currentStage.token}</div>
+                  <span className="eyebrow">🎉 HOÀN THÀNH CHẶNG {currentStage.index + 1}/5</span>
+                  <h2>Huy hiệu Bảo vệ Hòa bình · {currentStage.name}</h2>
+                  <p>
+                    Chúc mừng bạn đã hoàn thành chặng {currentStage.name}! Đã thu thập{' '}
+                    <b>{self.earnedBadges.length}/5</b> huy hiệu.
+                  </p>
+                  {snapshot.stageClimber && (
+                    <p style={{ fontWeight: 800, color: 'var(--green)' }}>
+                      🚀 Bứt phá nổi bật: {snapshot.stageClimber.displayName} (↑
+                      {snapshot.stageClimber.climbed} bậc)
+                    </p>
+                  )}
+                </div>
+
+                <div className="prep-grid">
+                  <div className="prep-card">
+                    <h3>🏆 Top 5 sau Chặng {currentStage.index + 1}</h3>
+                    <RankList
+                      entries={snapshot.top5}
+                      highlightParticipantId={self.participantId}
+                      selfFallback={self}
+                    />
+                  </div>
+                  <div>
+                    <StageMap
+                      stages={snapshot.stages}
+                      currentStageIndex={Math.min(4, currentStage.index + 1)}
+                      earnedBadges={self.earnedBadges}
+                    />
+                  </div>
+                </div>
+                <p className="cert-msg" style={{ marginTop: 16 }}>
+                  ⏳ Đang chờ giảng viên mở thử thách tiếp theo...
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="section-heading">
+                  <div>
+                    <span className="eyebrow">
+                      CHẶNG {currentStage.index + 1}/5 · {currentStage.name.toUpperCase()}
+                    </span>
+                    <h2>{currentStage.title}</h2>
+                  </div>
+                  <p>{currentStage.desc}</p>
+                </div>
+                <StageMap
+                  stages={snapshot.stages}
+                  currentStageIndex={currentStage.index}
+                  earnedBadges={self.earnedBadges}
+                  footerActions={
+                    <span style={{ fontWeight: 800, color: 'var(--deep)', fontSize: 13 }}>
+                      ⏳ Chờ giảng viên mở câu hỏi...
+                    </span>
+                  }
+                />
+              </>
+            )}
+          </section>
+        )}
+
+        {/* 4. LIVE QUIZ QUESTION */}
+        {snapshot.phase === 'question' &&
+          snapshot.activeRound?.kind === 'question' && (
+            <section id="quizScreen" className="screen quiz-screen">
+              <div className="quiz-top">
+                <div className="stage-label" id="stageLabel">
+                  CHẶNG {snapshot.activeRound.stageIndex + 1} · {currentStage.name.toUpperCase()}
+                </div>
+                <div className="question-count" id="questionCount">
+                  CÂU {snapshot.activeRound.questionInStage + 1}/3 (TỔNG{' '}
+                  {snapshot.activeRound.globalQuestionIndex + 1}/15)
+                </div>
+              </div>
+              <div className="quiz-progress">
+                <div
+                  id="quizProgressBar"
+                  style={{
+                    width: `${((snapshot.activeRound.globalQuestionIndex + 1) / 15) * 100}%`,
+                  }}
+                />
+              </div>
+
+              <div className="quiz-layout">
+                <aside className="quiz-aside">
+                  <div className="stage-emoji" id="stageEmoji">
+                    {currentStage.emoji}
+                  </div>
+                  <span className="eyebrow">THỬ THÁCH ĐANG DIỄN RA</span>
+                  <h2 id="stageTitle">{currentStage.title}</h2>
+                  <p id="stageDescription">{currentStage.desc}</p>
+                  <div className="aside-tip">
+                    ✦ Đã hoàn tất: {snapshot.progress.completedRound}/{snapshot.progress.competing}{' '}
+                    bạn trong lớp.
+                  </div>
+                </aside>
+
+                <div className="question-panel">
+                  <span className="eyebrow">THỬ THÁCH TRI THỨC</span>
+                  <TimerBar
+                    deadlineMs={snapshot.activeRound.deadline}
+                    durationMs={snapshot.activeRound.durationMs}
+                  />
+                  <h2 id="questionText">{snapshot.activeRound.prompt}</h2>
+
+                  <AnswerGrid
+                    options={snapshot.activeRound.options}
+                    lockedWrongOptions={
+                      snapshot.myRoundState?.kind === 'question'
+                        ? snapshot.myRoundState.lockedWrongOptions
+                        : []
+                    }
+                    correctIndex={
+                      snapshot.myRoundState?.kind === 'question' &&
+                      snapshot.myRoundState.answeredCorrect
+                        ? // Highlight the player's winning choice without exposing answer to others
+                          undefined
+                        : null
+                    }
+                    pendingOption={pendingOption}
+                    disabled={
+                      snapshot.myRoundState?.kind === 'question' &&
+                      snapshot.myRoundState.answeredCorrect
+                    }
+                    onSelect={(idx) => void handleSelectAnswer(idx)}
+                  />
+
+                  {snapshot.myRoundState?.kind === 'question' &&
+                    snapshot.myRoundState.answeredCorrect && (
+                      <div id="feedback" className="feedback" aria-live="polite">
+                        <strong>
+                          ✓ Chính xác! Tạm tính +{snapshot.myRoundState.awardedPoints ?? 0} điểm
+                          {snapshot.myRoundState.retryUsed ? ' (trả lời lại)' : ''}
+                        </strong>
+                        ⏳ Chờ cả lớp hoàn tất để giảng viên công bố lời giải và bảng hạng...
+                      </div>
+                    )}
+                </div>
+              </div>
+            </section>
+          )}
+
+        {/* 5. THREE MINIGAMES */}
+        {snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'pairs' && (
+          <PairsGameView
+            round={snapshot.activeRound}
+            initialState={
+              snapshot.myRoundState?.kind === 'pairs' ? snapshot.myRoundState : null
+            }
+            onSendDraft={(payload) =>
+              emitSocketWithFallback('player.minigame.draft', 'minigame-draft', payload)
+            }
+          />
+        )}
+
+        {snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'council' && (
+          <CouncilGameView
+            round={snapshot.activeRound}
+            initialState={
+              snapshot.myRoundState?.kind === 'council' ? snapshot.myRoundState : null
+            }
+            onSendDraft={(payload) =>
+              emitSocketWithFallback('player.minigame.draft', 'minigame-draft', payload)
+            }
+          />
+        )}
+
+        {snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'bamboo' && (
+          <BambooGameView
+            round={snapshot.activeRound}
+            initialState={
+              snapshot.myRoundState?.kind === 'bamboo' ? snapshot.myRoundState : null
+            }
+            competingCount={snapshot.progress.competing}
+            audio={audio}
+            onDropSegment={(payload) =>
+              emitSocketWithFallback('player.bamboo.drop', 'bamboo-drop', payload)
+            }
+          />
+        )}
+
+        {/* 6. REVEAL: Explanation, Score Breakdown & Personal Rank */}
+        {snapshot.phase === 'reveal' && snapshot.revealedRound && (
+          <section className="screen quiz-screen">
+            <div className="prep-grid" style={{ maxWidth: 1050, margin: '0 auto' }}>
+              <div className="question-panel">
+                <span className="eyebrow">KẾT QUẢ VÒNG VỪA ĐÓNG</span>
+
+                {snapshot.revealedRound.kind === 'question' && (
+                  <>
+                    <h2 style={{ fontSize: 20 }}>{snapshot.revealedRound.prompt}</h2>
+                    <AnswerGrid
+                      options={snapshot.revealedRound.options}
+                      correctIndex={snapshot.revealedRound.correctIndex}
+                      lockedWrongOptions={
+                        snapshot.myRoundState?.kind === 'question'
+                          ? snapshot.myRoundState.lockedWrongOptions
+                          : []
+                      }
+                      readOnly
+                    />
+                    <div id="feedback" className="feedback">
+                      <strong
+                        style={{
+                          color:
+                            snapshot.myRoundState?.kind === 'question' &&
+                            snapshot.myRoundState.timedOut
+                              ? 'var(--red)'
+                              : 'var(--green)',
+                        }}
+                      >
+                        {snapshot.myRoundState?.kind === 'question'
+                          ? snapshot.myRoundState.timedOut
+                            ? `⏰ Hết giờ! ${snapshot.myRoundState.awardedPoints ?? 0} điểm`
+                            : `✓ Đã chốt +${snapshot.myRoundState.awardedPoints ?? 0} điểm (Cơ bản: +${snapshot.myRoundState.basePoints ?? 0}${
+                                snapshot.myRoundState.bonusPoints
+                                  ? ` · Combo: +${snapshot.myRoundState.bonusPoints}`
+                                  : ''
+                              })`
+                          : 'Kết quả câu hỏi'}
+                      </strong>
+                      {snapshot.revealedRound.explanation}
+                    </div>
+                  </>
+                )}
+
+                {snapshot.revealedRound.kind === 'pairs' && (
+                  <>
+                    <h2>{snapshot.revealedRound.title}</h2>
+                    <div className="feedback" style={{ marginBottom: 14 }}>
+                      <strong>
+                        Bạn đạt +{snapshot.myRoundState?.kind === 'pairs' ? (snapshot.myRoundState.awardedPoints ?? 0) : 0}/100 điểm
+                      </strong>
+                      {snapshot.revealedRound.highlightNote}
+                    </div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {snapshot.revealedRound.correctPairs.map((cp, idx) => {
+                        const lTxt = snapshot.revealedRound?.kind === 'pairs'
+                          ? snapshot.revealedRound.leftItems.find((l) => l.id === cp.leftId)?.text
+                          : ''
+                        const rTxt = snapshot.revealedRound?.kind === 'pairs'
+                          ? snapshot.revealedRound.rightItems.find((r) => r.id === cp.rightId)?.text
+                          : ''
+                        return (
+                          <div
+                            key={cp.leftId}
+                            style={{
+                              padding: 10,
+                              borderRadius: 8,
+                              background: '#eaf5ed',
+                              border: '1px solid #3c9867',
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <b>
+                              Cặp {idx + 1}: {lTxt} ↔ {rTxt}
+                            </b>
+                            <div style={{ color: '#205e3d', marginTop: 3 }}>{cp.explanation}</div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+
+                {snapshot.revealedRound.kind === 'council' && (
+                  <>
+                    <h2>{snapshot.revealedRound.title}</h2>
+                    <div className="feedback">
+                      <strong>
+                        Bạn đạt +
+                        {snapshot.myRoundState?.kind === 'council'
+                          ? (snapshot.myRoundState.awardedPoints ?? 0)
+                          : 0}
+                        /100 điểm
+                      </strong>
+                      {snapshot.revealedRound.explanation}
+                    </div>
+                  </>
+                )}
+
+                {snapshot.revealedRound.kind === 'bamboo' && (
+                  <>
+                    <h2>🎋 Hoàn tất Trồng tre hòa bình!</h2>
+                    <div className="feedback">
+                      <strong>
+                        Điểm kỹ thuật: {self.bambooTechScore}/600 · Quy đổi thi đấu: +
+                        {self.bambooScore}/100 điểm
+                      </strong>
+                      Cả lớp đã trồng xong {snapshot.revealedRound.completedTreesCount} cây tre.
+                      Giảng viên sắp mở bục trao giải chung cuộc!
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="prep-card">
+                <h3>📊 Thứ hạng của bạn</h3>
+                {self.rank !== null && snapshot.revealedRound.kind !== 'bamboo' ? (
+                  <>
+                    <div
+                      style={{
+                        background: '#fff3d6',
+                        border: '1px solid #d6a83f',
+                        borderRadius: 10,
+                        padding: 14,
+                        marginBottom: 14,
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--deep)' }}>
+                        VỊ TRÍ HIỆN TẠI: HẠNG #{self.rank} · {self.totalScore} ĐIỂM
+                      </div>
+                      <div style={{ fontSize: 13, marginTop: 4 }}>
+                        <b>{formatRankDeltaLabel(self.isFirstRank, self.rankDelta).text}</b>
+                        {' · '}
+                        {self.isLeader
+                          ? self.isTiedLeader
+                            ? 'Bạn đang đồng dẫn đầu lớp!'
+                            : 'Bạn đang dẫn đầu cả lớp!'
+                          : `Cần thêm ${self.pointsToNextRank} điểm để bắt kịp bậc điểm trên`}
+                      </div>
+                    </div>
+                    <RankList
+                      entries={snapshot.top5}
+                      highlightParticipantId={self.participantId}
+                      selfFallback={self}
+                    />
+                  </>
+                ) : (
+                  <p style={{ color: 'var(--muted)' }}>
+                    🔒 Giữ kín thứ hạng chung cuộc cho tới khoảnh khắc mở bục vinh danh!
+                  </p>
+                )}
+                <p className="cert-msg" style={{ marginTop: 14 }}>
+                  ⏳ Đang chờ giảng viên chuyển sang bước kế tiếp...
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 7. FINISHED: Final Summary, Score Breakdown & Personal PNG Certificate */}
+        {snapshot.phase === 'finished' && (
+          <section id="completeScreen" className="screen complete-screen">
+            <div className="complete-icon">🌏</div>
+            <span className="eyebrow">
+              {snapshot.finishReason === 'host_early'
+                ? 'PHIÊN HỌC ĐÃ KẾT THÚC SỚM · KẾT QUẢ CHỐT TỚI VÒNG HOÀN TẤT'
+                : 'THÔNG ĐIỆP CUỐI CÙNG ĐÃ MỞ KHÓA · ĐOÀN KẾT – HỢP TÁC – PHÁT TRIỂN'}
+            </span>
+            <h1>
+              SỨC MẠNH
+              <br />
+              <em>ĐOÀN KẾT QUỐC TẾ</em>
+            </h1>
+
+            <div id="finalTokens" className="tokens final-tokens">
+              {snapshot.stages.map((s) => {
+                const earned = self.earnedBadges.includes(s.index)
+                return (
+                  <i key={s.index} className={earned ? 'earned' : ''}>
+                    {earned ? s.token : '?'}
+                  </i>
+                )
+              })}
+            </div>
+
+            {self.straightestBambooWinner && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  background: '#eaf5ed',
+                  border: '1px solid #3c9867',
+                  borderRadius: 99,
+                  padding: '6px 16px',
+                  marginBottom: 14,
+                  fontWeight: 800,
+                  color: '#205e3d',
+                  fontSize: 13,
+                }}
+              >
+                <img
+                  src="/assets/bamboo-medal.png"
+                  alt="Huy chương Tre thẳng nhất"
+                  width={28}
+                  height={28}
+                />
+                Danh hiệu: Tre thẳng nhất lớp ({self.bambooTechScore}/600 điểm kỹ thuật)
+              </div>
+            )}
+
+            <p className="final-quote">
+              “Cách mạng Việt Nam là một bộ phận của cách mạng thế giới.”
+            </p>
+
+            {snapshot.committedRoundCount > 0 ? (
+              <>
+                <div className="final-score">
+                  {self.rank !== null ? `HẠNG #${self.rank} · ` : ''}TỔNG ĐIỂM CHUNG CUỘC
+                  <b id="finalScore">{String(self.totalScore).padStart(4, '0')}</b>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                    gap: 10,
+                    width: 'min(100%, 720px)',
+                    marginBottom: 18,
+                  }}
+                >
+                  <div className="b-stat">
+                    <small>QUIZ (15 CÂU)</small>
+                    <b>{self.quizScore}</b>
+                  </div>
+                  <div className="b-stat">
+                    <small>GHÉP NHỊP</small>
+                    <b>{self.pairsScore}</b>
+                  </div>
+                  <div className="b-stat">
+                    <small>BÀN TRÒN</small>
+                    <b>{self.councilScore}</b>
+                  </div>
+                  <div className="b-stat">
+                    <small>TRỒNG TRE (KT {self.bambooTechScore})</small>
+                    <b>{self.bambooScore}</b>
+                  </div>
+                </div>
+
+                <CertificateCanvas
+                  displayName={self.displayName}
+                  mssv={self.mssv}
+                  totalScore={self.totalScore}
+                  rank={self.rank}
+                  finishReason={snapshot.finishReason}
+                  committedQuizCount={snapshot.committedQuizCount}
+                  earnedBadgesCount={self.earnedBadges.length}
+                />
+              </>
+            ) : (
+              <div className="prep-card" style={{ maxWidth: 520, marginTop: 16 }}>
+                <h3>Đã ghi nhận điểm danh tham gia</h3>
+                <p>
+                  Phiên học kết thúc trước khi mở câu hỏi đầu tiên. Thông tin tham gia của{' '}
+                  <b>{self.displayName}</b> ({self.mssv}) đã được lưu cho giảng viên.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      <footer>
+        <span>★ ĐOÀN KẾT · HỢP TÁC · HỮU NGHỊ ★</span>
+        <span>HỌC TẬP TƯ TƯỞNG HỒ CHÍ MINH</span>
+      </footer>
+    </div>
+  )
+}

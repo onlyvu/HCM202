@@ -1,0 +1,406 @@
+import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v1.json', 'utf8'))
+const BASE_URL = 'http://127.0.0.1:5173'
+
+test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chiếu + Điện thoại)', () => {
+  test('luồng trọn vẹn từ đăng nhập host, QR/PIN, đổi thiết bị, 5 chặng, 3 minigame đến bục giải, chứng nhận PNG và CSV', async ({
+    browser,
+  }, info) => {
+    // Only run this comprehensive multi-context orchestration once (in desktop project) while exercising all 3 viewports explicitly!
+    test.skip(info.project.name !== 'desktop', 'Multi-viewport E2E runs in desktop project')
+
+    const hostCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const screenCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
+    const phone1Ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const phone2Ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const phone1NewDeviceCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+
+    const hostPage = await hostCtx.newPage()
+    const screenPage = await screenCtx.newPage()
+    const p1Page = await phone1Ctx.newPage()
+    const p2Page = await phone2Ctx.newPage()
+
+    try {
+      // 1. Host logs in at /admin and creates a live room
+      await hostPage.goto(`${BASE_URL}/admin`)
+      await hostPage.locator('#hostUsername').fill('giangvien')
+      await hostPage.locator('#hostPassword').fill('hcm202-host-dev')
+      await hostPage.locator('#hostLoginBtn').click()
+
+      await expect(hostPage.locator('#createRoomTitle')).toBeVisible()
+      await hostPage.locator('#createRoomTitle').fill('Lớp Thực Nghiệm HCM202')
+      await hostPage.locator('#createRoomBtn').click()
+
+      await expect(hostPage.getByTestId('host-pin')).toBeVisible()
+      const pin = (await hostPage.getByTestId('host-pin').textContent()).trim()
+      expect(pin).toMatch(/^\d{6}$/)
+      await expect(hostPage.getByTestId('room-qr-svg').locator('svg')).toBeVisible()
+      await hostPage.screenshot({ path: info.outputPath('live-host-lobby.png'), fullPage: true })
+
+      // 2. Open Read-Only Projector at 1920x1080
+      const screenHref = await hostPage.getByTestId('open-projector-link').getAttribute('href')
+      expect(screenHref).toBeTruthy()
+      await screenPage.goto(screenHref)
+      await expect(screenPage.getByTestId('projector-pin')).toHaveText(pin)
+      await screenPage.screenshot({
+        path: info.outputPath('live-projector-1920-lobby.png'),
+        fullPage: true,
+      })
+
+      // 3. Student 1 (long Vietnamese name with diacritics) & Student 2 join via QR URL (/join?pin=...)
+      await p1Page.goto(`${BASE_URL}/join?pin=${pin}`)
+      await expect(p1Page.getByTestId('join-room-banner')).toContainText('Lớp Thực Nghiệm HCM202')
+      const playerName = p1Page.getByLabel(/họ và tên/i)
+      await playerName.focus()
+      await expect(playerName).toBeFocused()
+      await p1Page.keyboard.press('Tab')
+      await expect(p1Page.locator('#playerId')).toBeFocused()
+      await playerName.fill('Nguyễn Hoàng Phương Thảo Minh Anh')
+      await p1Page.locator('#playerId').fill('se900101')
+      await p1Page.screenshot({ path: info.outputPath('live-mobile-join.png'), fullPage: true })
+      await p1Page.locator('#startBtn').click()
+      await expect(p1Page.getByTestId('player-lobby-banner')).toContainText('SE900101')
+      await p1Page.screenshot({ path: info.outputPath('live-mobile-lobby.png'), fullPage: true })
+
+      await p2Page.goto(`${BASE_URL}/join?pin=${pin}`)
+      await p2Page.locator('#playerName').fill('Trần Quốc Bảo')
+      await p2Page.locator('#playerId').fill('SE900102')
+      await p2Page.locator('#startBtn').click()
+      await expect(p2Page.getByTestId('player-lobby-banner')).toContainText('SE900102')
+
+      // Verify Projector shows student names but NEVER leaks any MSSV!
+      await expect(screenPage.locator('body')).toContainText('Trần Quốc Bảo')
+      await expect(screenPage.locator('body')).not.toContainText('SE900101')
+      await expect(screenPage.locator('body')).not.toContainText('SE900102')
+
+      // 4. Test Device Switch Recovery: Student 1 switches to phone1NewDeviceCtx
+      const p1NewPage = await phone1NewDeviceCtx.newPage()
+      await p1NewPage.goto(`${BASE_URL}/join?pin=${pin}`)
+      await p1NewPage.locator('#playerName').fill('Nguyễn Hoàng Phương Thảo Minh Anh')
+      await p1NewPage.locator('#playerId').fill('SE900101')
+      await p1NewPage.locator('#startBtn').click()
+      // Blocked from hijacking by MSSV alone; recovery field appears!
+      await expect(p1NewPage.locator('#formError')).toContainText('MSSV này đã tham gia')
+      await expect(p1NewPage.locator('#recoveryCode')).toBeVisible()
+
+      // Host issues 1-time recovery code for Student 1
+      await hostPage.getByRole('button', { name: /Đổi máy/ }).first().click()
+      const recCode = (await hostPage.getByTestId('issued-recovery-code').textContent()).trim()
+      await hostPage.getByRole('button', { name: 'Đã xong' }).click()
+
+      await p1NewPage.locator('#recoveryCode').fill(recCode)
+      await p1NewPage.locator('#startBtn').click()
+      await expect(p1NewPage.getByTestId('player-lobby-banner')).toContainText('SE900101')
+      const roomPath = new URL(p1Page.url()).pathname.replace('/play/', '/api/rooms/')
+      const oldDeviceSnapshot = await p1Page.request.get(`${BASE_URL}${roomPath}/player`)
+      expect(oldDeviceSnapshot.status()).toBe(401)
+      await p1Page.close() // Old phone closed; continue with p1NewPage!
+
+      // Switch p1NewPage to study guide tab in lobby -> verify auto-transition when Host starts!
+      await p1NewPage.getByRole('button', { name: /Ôn tập nhanh/ }).click()
+      await expect(p1NewPage.locator('.prep-card').first()).toBeVisible()
+
+      // 5. Host starts game -> Countdown -> Stage 1 Intro
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+      // Skip countdown or wait for Stage 1 intro
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText(
+        /VÀO NGAY CHẶNG 1|MỞ CÂU HỎI ĐẦU TIÊN/,
+      )
+      if ((await hostPage.locator('#hostPrimaryActionBtn').textContent()).includes('VÀO NGAY')) {
+        await hostPage.locator('#hostPrimaryActionBtn').click()
+      }
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('MỞ CÂU HỎI ĐẦU TIÊN')
+
+      // 6. Play through all 5 stages (15 questions) & 3 minigames
+      for (let sIdx = 0; sIdx < 5; sIdx++) {
+        // Open Q1 of stage sIdx
+        await hostPage.locator('#hostPrimaryActionBtn').click()
+
+        for (let qIdx = 0; qIdx < 3; qIdx++) {
+          const rightIdx = stages[sIdx].questions[qIdx].c
+          const wrongIdx = (rightIdx + 1) % 4
+
+          await expect(p1NewPage.locator('#questionText')).toBeVisible()
+          if (sIdx === 0 && qIdx === 0) {
+            await p1NewPage.screenshot({
+              path: info.outputPath('live-mobile-quiz.png'),
+              fullPage: true,
+            })
+            await screenPage.screenshot({
+              path: info.outputPath('live-projector-1920-quiz.png'),
+              fullPage: true,
+            })
+            // Verify projector does NOT have .correct class while question is open
+            await expect(screenPage.locator('.answer.correct')).toHaveCount(0)
+          }
+
+          // P1 answers right on 1st try
+          await p1NewPage.locator('.answers button.answer').nth(rightIdx).click()
+
+          // P2 tests wrong answer + retry on S0Q0, then 1st-try right on remaining questions
+          if (sIdx === 0 && qIdx === 0) {
+            await p2Page.locator('.answers button.answer').nth(wrongIdx).click()
+            await expect(p2Page.locator('.answers button.answer').nth(wrongIdx)).toHaveClass(/wrong/)
+            await p2Page.screenshot({ path: info.outputPath('live-mobile-wrong.png'), fullPage: true })
+            await p2Page.locator('.answers button.answer').nth(rightIdx).click()
+          } else {
+            await p2Page.locator('.answers button.answer').nth(rightIdx).click()
+          }
+
+          // Both players answered -> round auto-closes into Reveal!
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toBeEnabled()
+          if (sIdx === 0 && qIdx === 0) {
+            await expect(screenPage.locator('.answer.correct')).toBeVisible()
+            await expect(p2Page.locator('#feedback')).toContainText('+30 điểm')
+            const mobileWidth = p2Page.viewportSize().width
+            for (const target of [
+              p2Page.getByRole('button', { name: 'Bật âm thanh' }),
+              p2Page.locator('.question-panel').first(),
+              p2Page.locator('.rank-row').first(),
+            ]) {
+              const box = await target.boundingBox()
+              expect(box).not.toBeNull()
+              expect(box.x + box.width).toBeLessThanOrEqual(mobileWidth)
+            }
+            await p2Page.screenshot({ path: info.outputPath('live-mobile-retry.png'), fullPage: true })
+            await screenPage.screenshot({
+              path: info.outputPath('live-projector-1920-reveal.png'),
+              fullPage: true,
+            })
+          }
+
+          // Advance from reveal
+          await hostPage.locator('#hostPrimaryActionBtn').click()
+        }
+
+        // Now at Stage Milestone (Top 5 + Badge)
+        await expect(screenPage.locator('body')).toContainText(`Top 5`)
+        if (sIdx === 0) {
+          await screenPage.screenshot({
+            path: info.outputPath('live-projector-1920-stage-top5.png'),
+            fullPage: true,
+          })
+        }
+
+        // Advance from Stage Milestone -> opens Minigame (sIdx 0, 2, 4) or Next Stage Intro (sIdx 1, 3)
+        await hostPage.locator('#hostPrimaryActionBtn').click()
+
+        if (sIdx === 0) {
+          // Minigame 1: Pairs
+          await expect(p1NewPage.getByTestId('pair-left-P1')).toBeVisible()
+          for (const [l, r] of [
+            ['P1', 'S2'],
+            ['P2', 'S4'],
+            ['P3', 'S1'],
+            ['P4', 'S3'],
+          ]) {
+            await p1NewPage.getByTestId(`pair-left-${l}`).click()
+            await p1NewPage.getByTestId(`pair-right-${r}`).click()
+          }
+          await p1NewPage.screenshot({
+            path: info.outputPath('live-mobile-minigame-pairs.png'),
+            fullPage: true,
+          })
+          await p1NewPage.getByRole('button', { name: /NỘP BÀI GHÉP CẶP/ }).click()
+
+          await p2Page.getByTestId('pair-left-P1').click()
+          await p2Page.getByTestId('pair-right-S2').click()
+          await p2Page.getByRole('button', { name: /NỘP BÀI GHÉP CẶP/ }).click()
+
+          // Both submitted -> auto-closes into Pairs Reveal -> Host clicks next to Stage 2 Intro
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('TIẾP TỤC SANG CHẶNG')
+          await hostPage.locator('#hostPrimaryActionBtn').click()
+        } else if (sIdx === 2) {
+          // Minigame 2: Council
+          await expect(p1NewPage.getByTestId('council-action-A2')).toBeVisible()
+          await p1NewPage.getByTestId('council-action-A2').click()
+          await p1NewPage.getByTestId('council-reason-R3').click()
+          await p1NewPage.screenshot({
+            path: info.outputPath('live-mobile-minigame-council.png'),
+            fullPage: true,
+          })
+          await p1NewPage.getByRole('button', { name: /NỘP QUYẾT ĐỊNH/ }).click()
+
+          await p2Page.getByTestId('council-action-A2').click()
+          await p2Page.getByTestId('council-reason-R1').click()
+          await p2Page.getByRole('button', { name: /NỘP QUYẾT ĐỊNH/ }).click()
+
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('TIẾP TỤC SANG CHẶNG')
+          await hostPage.locator('#hostPrimaryActionBtn').click()
+        } else if (sIdx === 4) {
+          // Minigame 3: Bamboo (6 drops)
+          await expect(p1NewPage.locator('#bambooCanvas')).toBeVisible()
+          await p1NewPage.screenshot({
+            path: info.outputPath('live-mobile-minigame-bamboo.png'),
+            fullPage: true,
+          })
+          for (let seg = 1; seg <= 6; seg++) {
+            await expect(p1NewPage.locator('#bambooDrop')).toBeEnabled()
+            await p1NewPage.locator('#bambooDrop').click()
+            if (seg < 6) {
+              await expect(p1NewPage.locator('#bambooCount')).toHaveText(`${seg}/6`)
+            }
+
+            await expect(p2Page.locator('#bambooDrop')).toBeEnabled()
+            await p2Page.locator('#bambooDrop').click()
+            if (seg < 6) {
+              await expect(p2Page.locator('#bambooCount')).toHaveText(`${seg}/6`)
+            }
+          }
+
+          // Bamboo auto-closes into Bamboo Reveal once both players finish 6/6!
+          await expect(p2Page.locator('body')).toContainText('Hoàn tất Trồng tre hòa bình')
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText(
+            'CÔNG BỐ BỤC TRAO GIẢI',
+          )
+          await hostPage.locator('#hostPrimaryActionBtn').click()
+        }
+      }
+
+      // 7. FINISHED: Verify Podium on Projector, PNG Certificate Download on Phone, and CSV Download on Host!
+      await expect(screenPage.getByTestId('projector-podium')).toBeVisible()
+      await expect(screenPage.locator('body')).not.toContainText('SE900101')
+      await screenPage.screenshot({
+        path: info.outputPath('live-projector-1920-podium.png'),
+        fullPage: true,
+      })
+
+      await expect(p1NewPage.locator('#certCanvas')).toBeVisible()
+      const p1FinalScoreText = (await p1NewPage.locator('#finalScore').textContent()).trim()
+      const p1ScoreNum = Number(p1FinalScoreText)
+      expect(p1ScoreNum).toBeGreaterThan(1500)
+
+      // Download PNG Certificate on mobile phone
+      const [certDownload] = await Promise.all([
+        p1NewPage.waitForEvent('download'),
+        p1NewPage.locator('#certBtn').click(),
+      ])
+      expect(certDownload.suggestedFilename()).toBe('chung-nhan-se900101.png')
+      await p1NewPage.screenshot({
+        path: info.outputPath('live-mobile-certificate.png'),
+        fullPage: true,
+      })
+
+      // Download CSV on Host and verify parity with Phone & Podium
+      await expect(hostPage.locator('#downloadCsvBtn')).toBeVisible()
+      await hostPage.screenshot({
+        path: info.outputPath('live-host-final-report.png'),
+        fullPage: true,
+      })
+      const csvHref = await hostPage.locator('#downloadCsvBtn').getAttribute('href')
+      const csvResponse = await hostPage.request.get(`${BASE_URL}${csvHref}`)
+      expect(csvResponse.status()).toBe(200)
+      const csvText = await csvResponse.text()
+      expect(csvText).toContain('SE900101,Nguyễn Hoàng Phương Thảo Minh Anh')
+      expect(csvText).toContain(String(p1ScoreNum))
+    } finally {
+      await hostCtx.close()
+      await screenCtx.close()
+      await phone1Ctx.close()
+      await phone2Ctx.close()
+      await phone1NewDeviceCtx.close()
+    }
+  })
+
+  test('nút kết thúc sớm giữa vòng câu hỏi và kiểm tra cuộn độc lập 50 sinh viên', async ({
+    browser,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'Multi-viewport E2E runs in desktop project')
+
+    const hostCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const screenCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
+    const hostPage = await hostCtx.newPage()
+    const phonePage = await phoneCtx.newPage()
+    const screenPage = await screenCtx.newPage()
+
+    try {
+      await hostPage.goto(`${BASE_URL}/admin`)
+      await hostPage.locator('#hostUsername').fill('giangvien')
+      await hostPage.locator('#hostPassword').fill('hcm202-host-dev')
+      await hostPage.locator('#hostLoginBtn').click()
+
+      await hostPage.locator('#createRoomTitle').fill('Lớp Đông 50 Sinh Viên')
+      await hostPage.locator('#createRoomDuration').fill('5')
+      await hostPage.locator('#createRoomBtn').click()
+      const pin = (await hostPage.getByTestId('host-pin').textContent()).trim()
+      await screenPage.goto(await hostPage.getByTestId('open-projector-link').getAttribute('href'))
+
+      // Join 1 real browser phone + 49 API synthetic students = 50 total students!
+      await phonePage.goto(`${BASE_URL}/join?pin=${pin}`)
+      await phonePage.locator('#playerName').fill('Lê Minh Khôi')
+      await phonePage.locator('#playerId').fill('SV500001')
+      await phonePage.locator('#startBtn').click()
+      await expect(phonePage.getByTestId('player-lobby-banner')).toBeVisible()
+
+      await Promise.all(
+        Array.from({ length: 49 }, (_, idx) => {
+          const n = idx + 2
+          const mssv = `SV${String(500000 + n)}`
+          return fetch(`${BASE_URL}/api/join`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              pin,
+              displayName: `Sinh viên Giả lập ${n}`,
+              mssv,
+            }),
+          })
+        }),
+      )
+
+      await expect(hostPage.getByTestId('host-status-bar')).toContainText('Đã tham gia: 50/50')
+      // Verify roster scrolls independently while primary & finish buttons stay in viewport!
+      const scrollOverflow = await hostPage
+        .getByTestId('host-roster-scroll')
+        .evaluate((el) => el.scrollHeight > el.clientHeight)
+      expect(scrollOverflow).toBe(true)
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toBeInViewport()
+      await expect(hostPage.locator('#hostFinishBtn')).toBeInViewport()
+      await hostPage.screenshot({ path: info.outputPath('live-host-50-roster.png') })
+
+      // Let Q1 expire with the student offline and the host tab reloading.
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText(
+        /VÀO NGAY CHẶNG 1|MỞ CÂU HỎI ĐẦU TIÊN/,
+      )
+      if ((await hostPage.locator('#hostPrimaryActionBtn').textContent()).includes('VÀO NGAY')) {
+        await hostPage.locator('#hostPrimaryActionBtn').click()
+      }
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('MỞ CÂU HỎI ĐẦU TIÊN')
+      await hostPage.locator('#hostPrimaryActionBtn').click() // Opens Q1
+
+      await expect(phonePage.locator('#questionText')).toBeVisible()
+      await phoneCtx.setOffline(true)
+      await Promise.all([hostPage.reload(), screenPage.reload()])
+      await expect(screenPage.locator('.answer.correct')).toBeVisible({ timeout: 12_000 })
+      await delay(5_000)
+      await phoneCtx.setOffline(false)
+      await phonePage.reload()
+      await expect(phonePage.locator('#feedback')).toContainText('Hết giờ!')
+      await phonePage.screenshot({ path: info.outputPath('live-mobile-timeout.png'), fullPage: true })
+
+      // Confirm the restored host can move ahead and discard Q2 in progress.
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+      await expect(phonePage.locator('#questionText')).toBeVisible()
+      await phonePage.locator('.answers button.answer').nth(1).click()
+
+      // Host clicks End Game while 49 other students haven't finished Q1 -> Q1 discarded!
+      await hostPage.locator('#hostFinishBtn').click()
+      await expect(hostPage.locator('#confirmFinishBtn')).toBeVisible()
+      await hostPage.locator('#confirmFinishBtn').click()
+
+      // Both Host and Phone transition immediately to finished state!
+      await expect(hostPage.locator('#downloadCsvBtn')).toBeVisible()
+      await expect(phonePage.locator('#completeScreen')).toBeVisible()
+      await expect(screenPage.getByTestId('projector-podium')).toBeVisible()
+    } finally {
+      await hostCtx.close()
+      await phoneCtx.close()
+      await screenCtx.close()
+    }
+  })
+})

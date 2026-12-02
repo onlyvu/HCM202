@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hcm202_ci
+          POSTGRES_PASSWORD: hcm202_local_ci
+          POSTGRES_DB: hcm202_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hcm202_ci -d hcm202_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PLAYWRIGHT_DATABASE_URL: postgresql://hcm202_ci:hcm202_local_ci@127.0.0.1:5432/hcm202_ci
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Strict TypeScript check
+        run: npm run typecheck
+
+      - name: Production web bundle build
+        run: npm run build
+
+      - name: Validate content, assets, and zero answer-bank bundle leakage
+        run: npm run check
+
+      - name: Run unit, contract, and PostgreSQL integration tests
+        run: npm run test:unit
+
+      - name: Install Playwright Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run multi-role E2E & visual baseline Playwright tests
+        run: npx playwright test
+
+      - name: Verify browser gameplay using WebKit
+        run: npx playwright test tests/live-classroom.spec.mjs --project=desktop
+        env:
+          PW_BROWSER: webkit
+
+      - name: Run 1x50, 1x250, 10x50 real-time load benchmarks
+        run: node scripts/benchmark-load.ts
+        env:
+          BENCH_DATABASE_URL: postgresql://hcm202_ci:hcm202_local_ci@127.0.0.1:5432/hcm202_ci
+
+      - name: Verify PostgreSQL backup and restore
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" pg_dump -U hcm202_ci --format=custom --file=/tmp/hcm202.dump hcm202_ci
+          docker exec "$PG_CONTAINER" createdb -U hcm202_ci hcm202_restore
+          docker exec "$PG_CONTAINER" pg_restore -U hcm202_ci --exit-on-error --dbname=hcm202_restore /tmp/hcm202.dump
+          rooms=$(docker exec "$PG_CONTAINER" psql -U hcm202_ci --dbname=hcm202_restore --tuples-only --no-align -c 'SELECT COUNT(*) FROM rooms WHERE ended_at IS NOT NULL')
+          test "$rooms" -ge 2

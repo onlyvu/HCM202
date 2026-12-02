@@ -2,9 +2,11 @@ import {test,expect} from '@playwright/test'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
+import {routePrototypeFonts} from './prototype-fonts.mjs'
 const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v1.json','utf8'))
 test('hành trình gốc từ nhập tên đến chứng nhận',async({page},info)=>{
-  const capture = name => page.screenshot({path:info.outputPath(name+'.png'),fullPage:true,timeout:10000})
+  await routePrototypeFonts(page)
+  const capture = name => page.screenshot({path:info.outputPath(name+'.png'),fullPage: true, animations: 'disabled',timeout:10000})
   await page.goto(pathToFileURL(resolve('idea/Hành trình kết nối năm châu.html')).href,{waitUntil:'domcontentloaded'})
   await capture('intro')
   await page.locator('#playerName').fill('Sinh viên diễn tập')
@@ -42,6 +44,6 @@ test('bàn điều khiển diễn tập và asset',async({page},info)=>{
   for(const tab of ['Hành trình','Minigame']){
     await page.getByRole('button',{name:tab}).click()
     await expect.poll(()=>page.locator('img').evaluateAll(imgs=>imgs.every(i=>i.complete && i.naturalWidth>0))).toBe(true)
-    await page.screenshot({path:info.outputPath(tab+'.png'),fullPage:true})
+    await page.screenshot({path:info.outputPath(tab+'.png'),fullPage: true, animations: 'disabled'})
   }
 })

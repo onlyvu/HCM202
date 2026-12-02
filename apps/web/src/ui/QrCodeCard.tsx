@@ -1,0 +1,89 @@
+import React, { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
+
+export interface QrCodeCardProps {
+  url: string
+  pin: string
+  size?: number
+  allowZoom?: boolean
+}
+
+export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCardProps) {
+  const [svgMarkup, setSvgMarkup] = useState<string>('')
+  const [zoomed, setZoomed] = useState<boolean>(false)
+
+  useEffect(() => {
+    let cancelled = false
+    QRCode.toString(url, {
+      type: 'svg',
+      margin: 1,
+      color: { dark: '#28232a', light: '#fffdf8' },
+      errorCorrectionLevel: 'M',
+    })
+      .then((svg) => {
+        if (!cancelled) setSvgMarkup(svg)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [url])
+
+  return (
+    <>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 10,
+          background: '#fffdf8',
+          border: '2px solid #eadfce',
+          borderRadius: 14,
+          padding: 16,
+          boxShadow: '0 8px 24px #533a1712',
+        }}
+      >
+        <div
+          data-testid="room-qr-svg"
+          style={{ width: size, height: size, maxWidth: '100%' }}
+          dangerouslySetInnerHTML={{ __html: svgMarkup }}
+        />
+        {allowZoom && (
+          <button type="button" className="ghost-btn" onClick={() => setZoomed(true)}>
+            🔍 Phóng lớn QR cho cuối lớp
+          </button>
+        )}
+      </div>
+
+      {zoomed && (
+        <div
+          className="modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mã QR phóng lớn"
+          onClick={() => setZoomed(false)}
+        >
+          <div
+            className="modal-card"
+            style={{ maxWidth: 560, width: '92vw' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="eyebrow">QUÉT MÃ THAM GIA LỚP HỌC</span>
+            <h2 style={{ fontSize: 42, letterSpacing: 4, margin: '8px 0', color: 'var(--red)' }}>
+              PIN: {pin}
+            </h2>
+            <div
+              style={{ width: 'min(76vw, 420px)', margin: '12px auto' }}
+              dangerouslySetInnerHTML={{ __html: svgMarkup }}
+            />
+            <p style={{ fontWeight: 700, wordBreak: 'break-all', fontSize: 13 }}>{url}</p>
+            <button type="button" className="primary-btn" onClick={() => setZoomed(false)}>
+              Đóng cửa sổ QR
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

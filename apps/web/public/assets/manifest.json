@@ -1,5 +1,13 @@
 [
   "prototype.css",
+  "fonts/be-vietnam-pro.css",
+  "fonts/BeVietnamPro-Regular.woff2",
+  "fonts/BeVietnamPro-Medium.woff2",
+  "fonts/BeVietnamPro-SemiBold.woff2",
+  "fonts/BeVietnamPro-Bold.woff2",
+  "fonts/BeVietnamPro-ExtraBold.woff2",
+  "fonts/BeVietnamPro-Black.woff2",
+  "fonts/OFL.txt",
   "ambassador.svg",
   "journey.svg",
   "badge-1.svg",

@@ -13,3 +13,5 @@
 | fonts/BeVietnamPro-*.woff2 | Cùng họ font với prototype, các độ đậm 400–900. Chuyển TTF sang WOFF2 để phục vụ cùng tên miền. Giấy phép SIL OFL 1.1 kèm trong `fonts/OFL.txt`. [Nguồn Be Vietnam Pro tại Google Fonts](https://github.com/google/fonts/tree/beb9d301cb48781efa4443109be639bd0615ab8c/ofl/bevietnampro) |
 
 Các hình mới chỉ dùng biểu tượng trung tính. Header, timer, thẻ đáp án, hiệu ứng confetti, chứng nhận và trò tre trong prototype là CSS/DOM/Canvas, có thể tái hiện trực tiếp từ mã nguồn. QR sinh từ URL phòng thật lúc chạy. Giao diện dùng Be Vietnam Pro tự phục vụ và có Arial dự phòng.
+
+Ảnh trong [thư viện README](screenshots) là bản chụp giao diện HCM202 do nhóm thực hiện từ bản chạy kiểm thử. Ảnh dùng dữ liệu giả để minh họa luồng sử dụng và được công bố cùng tài liệu dự án.

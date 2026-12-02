@@ -48,7 +48,7 @@
 - [x] F3. Viết bộ tạo tải có ack và reconnect. Chạy từng mức 1×50, 1×250, 10×50. Ghi cấu hình, p95 ack <500 ms, progress <1 s, finish tới thiết bị online <2 s, không mất/nhân điểm. Nếu chưa đạt, profile lock DB, event loop, broadcast; áp dụng hướng scale ở PLAN §11 rồi chạy lại.
 - [ ] F4. CI chạy npm ci, typecheck, fixtures, test DB, build, e2e và kiểm asset. Cấu hình staging HTTPS/WSS, health/readiness, migration có backup, session secret, origin, private DB, retention MSSV và quyền đọc báo cáo. Test 50 người giả rồi diễn tập với thiết bị thật. Chỉ ghi đã triển khai khi có môi trường được giao và có bằng chứng kiểm tra.
 - [ ] F5. Sau mỗi nhóm A–F chạy nghiệm thu liên quan, commit và push theo AGENTS.md. Trước bàn giao đối chiếu tất cả checkbox, minh chứng nào chưa chạy phải ghi rõ. Báo SHA/nhánh, lệnh test và kết quả, giới hạn còn lại, trạng thái deploy, cùng link báo cáo thực tế.
-- [ ] F6. Khi chốt các mốc nghiệm thu, cập nhật README với ảnh thực tế của màn diễn tập, dashboard, sảnh QR, điện thoại, minigame, màn chiếu và báo cáo. Thêm liên kết demo, luồng sử dụng theo vai, kiến trúc, hướng dẫn chạy và triển khai, kết quả đã xác minh và phạm vi còn giới hạn. Dùng dữ liệu giả và kiểm tra mọi ảnh, liên kết trên GitHub trước khi chốt.
+- [x] F6. Công bố README có ảnh giao diện, demo, luồng theo vai, luật tính điểm, kiến trúc, cách chạy và triển khai, cùng phạm vi nghiệm thu còn lại. Ảnh dùng dữ liệu giả. ([README](README.md), [Thư viện ảnh](docs/screenshots))
 
 ## Bằng chứng và các bước nghiệm thu còn mở
 

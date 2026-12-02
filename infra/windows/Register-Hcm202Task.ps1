@@ -8,11 +8,15 @@ param(
     [string] $EnvFile,
 
     [string] $RepoRoot = (Join-Path $PSScriptRoot '../..'),
-    [string] $NodePath = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source,
+    [string] $NodePath,
     [switch] $Start
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $NodePath) {
+    $NodePath = Get-Command node.exe -CommandType Application |
+        Select-Object -First 1 -ExpandProperty Source
+}
 $root = (Resolve-Path -LiteralPath $RepoRoot).ProviderPath
 $config = (Resolve-Path -LiteralPath $EnvFile).ProviderPath
 $node = (Resolve-Path -LiteralPath $NodePath).ProviderPath

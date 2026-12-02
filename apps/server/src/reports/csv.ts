@@ -39,6 +39,7 @@ export interface CsvRoomMetadata {
   endedAtIso: string | null
   finishReason: string | null
   committedRoundCount: number
+  bambooRanked: boolean
 }
 
 /**
@@ -64,6 +65,7 @@ export function generateRoomResultsCsv(
     'Tên buổi học',
     'Trạng thái kết thúc',
     'Số vòng đã chốt',
+    'Chế độ trồng tre',
   ]
 
   const lines: string[] = [headers.map(escapeCsvCell).join(',')]
@@ -96,6 +98,7 @@ export function generateRoomResultsCsv(
       meta.title,
       statusLabel,
       meta.committedRoundCount,
+      meta.bambooRanked ? 'Tính điểm' : 'Luyện tập',
     ]
       .map(escapeCsvCell)
       .join(',')

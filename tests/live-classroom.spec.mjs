@@ -1,9 +1,28 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
+import jsQR from 'jsqr'
 
 const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v1.json', 'utf8'))
 const BASE_URL = 'http://127.0.0.1:5173'
+const bambooPractice = process.env.BAMBOO_RANKED === '0'
+
+async function decodeQr(page, locator) {
+  const image = await locator.screenshot()
+  const { pixels, width, height } = await page.evaluate(async (png) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + png
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const context = canvas.getContext('2d')
+    context.drawImage(img, 0, 0)
+    const { data, width, height } = context.getImageData(0, 0, img.width, img.height)
+    return { pixels: Array.from(data), width, height }
+  }, image.toString('base64'))
+  return jsQR(Uint8ClampedArray.from(pixels), width, height, { inversionAttempts: 'dontInvert' })?.data
+}
 
 test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chiếu + Điện thoại)', () => {
   test('luồng trọn vẹn từ đăng nhập host, QR/PIN, đổi thiết bị, 5 chặng, 3 minigame đến bục giải, chứng nhận PNG và CSV', async ({
@@ -45,6 +64,15 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       expect(screenHref).toBeTruthy()
       await screenPage.goto(screenHref)
       await expect(screenPage.getByTestId('projector-pin')).toHaveText(pin)
+      const zoom = screenPage.getByRole('button', { name: /Phóng lớn QR/ })
+      await zoom.click()
+      const qrDialog = screenPage.getByRole('dialog', { name: 'Mã QR phóng lớn' })
+      await expect(qrDialog.getByRole('button')).toBeFocused()
+      const joinUrl = await decodeQr(screenPage, qrDialog.locator('svg'))
+      expect(joinUrl).toBe(`${BASE_URL}/join?pin=${pin}`)
+      await screenPage.keyboard.press('Escape')
+      await expect(qrDialog).toBeHidden()
+      await expect(zoom).toBeFocused()
       await screenPage.getByRole('button', { name: 'Bật âm thanh' }).click()
       await expect(screenPage.getByRole('button', { name: 'Tắt âm thanh' })).toHaveAttribute('aria-pressed', 'true')
       await screenPage.getByRole('button', { name: 'Tắt âm thanh' }).click()
@@ -54,7 +82,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       })
 
       // 3. Student 1 (long Vietnamese name with diacritics) & Student 2 join via QR URL (/join?pin=...)
-      await p1Page.goto(`${BASE_URL}/join?pin=${pin}`)
+      await p1Page.goto(joinUrl)
       await expect(p1Page.getByTestId('join-room-banner')).toContainText('Lớp Thực Nghiệm HCM202')
       const playerName = p1Page.getByLabel(/họ và tên/i)
       await playerName.focus()
@@ -81,6 +109,15 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
 
       // 4. Test Device Switch Recovery: Student 1 switches to phone1NewDeviceCtx
       const p1NewPage = await phone1NewDeviceCtx.newPage()
+      if (bambooPractice) {
+        await p1NewPage.routeWebSocket(/\/socket\.io\//, (socket) => {
+          const server = socket.connectToServer()
+          socket.onMessage(async (message) => {
+            if (String(message).includes('"player.bamboo.drop"')) await delay(120)
+            server.send(message)
+          })
+        })
+      }
       await p1NewPage.goto(`${BASE_URL}/join?pin=${pin}`)
       await p1NewPage.locator('#playerName').fill('Nguyễn Hoàng Phương Thảo Minh Anh')
       await p1NewPage.locator('#playerId').fill('SE900101')
@@ -200,9 +237,12 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
             ['P3', 'S1'],
             ['P4', 'S3'],
           ]) {
-            await p1NewPage.getByTestId(`pair-left-${l}`).click()
+            await p1NewPage.getByTestId(`pair-left-${l}`).press('Enter')
             await p1NewPage.getByTestId(`pair-right-${r}`).click()
           }
+          await expect(p1NewPage.getByRole('button', { name: /NỘP BÀI GHÉP CẶP/ })).toBeEnabled()
+          await p1NewPage.reload()
+          await expect(p1NewPage.getByText(/Đã ghép 4\/4 cặp/)).toBeVisible()
           await p1NewPage.screenshot({
             path: info.outputPath('live-mobile-minigame-pairs.png'),
             fullPage: true,
@@ -231,6 +271,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
           await p2Page.getByTestId('council-reason-R1').click()
           await p2Page.getByRole('button', { name: /NỘP QUYẾT ĐỊNH/ }).click()
 
+          await expect(screenPage.getByTestId('council-reason-votes')).toContainText('1 phiếu')
           await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('TIẾP TỤC SANG CHẶNG')
           await hostPage.locator('#hostPrimaryActionBtn').click()
         } else if (sIdx === 4) {
@@ -246,6 +287,14 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
             if (seg < 6) {
               await expect(p1NewPage.locator('#bambooCount')).toHaveText(`${seg}/6`)
             }
+            if (bambooPractice && seg === 3) {
+              const calibration = p1NewPage.getByTestId('bamboo-calibration')
+              await expect(calibration).toContainText('Đốt 3')
+              const latency = Number((await calibration.textContent()).match(/Xác nhận (\d+) ms/)[1])
+              expect(latency).toBeGreaterThanOrEqual(100)
+              await p1NewPage.reload()
+              await expect(p1NewPage.locator('#bambooCount')).toHaveText('3/6')
+            }
 
             await expect(p2Page.locator('#bambooDrop')).toBeEnabled()
             await p2Page.locator('#bambooDrop').click()
@@ -256,6 +305,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
 
           // Bamboo auto-closes into Bamboo Reveal once both players finish 6/6!
           await expect(p2Page.locator('body')).toContainText('Hoàn tất Trồng tre hòa bình')
+          if (bambooPractice) await expect(p2Page.locator('body')).toContainText('Vòng luyện tập')
           await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText(
             'CÔNG BỐ BỤC TRAO GIẢI',
           )

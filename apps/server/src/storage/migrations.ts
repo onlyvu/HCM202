@@ -228,6 +228,10 @@ export const MIGRATIONS: ReadonlyArray<MigrationDef> = [
       );
     `,
   },
+  {
+    id: '002_bamboo_rank_policy',
+    sql: 'ALTER TABLE rooms ADD COLUMN IF NOT EXISTS bamboo_ranked BOOLEAN NOT NULL DEFAULT TRUE',
+  },
 ]
 
 export async function runMigrations(

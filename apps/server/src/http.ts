@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse, type Server as HttpServer } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
+import { isIP } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { Server as SocketIOServer, type Socket } from 'socket.io'
 import type {
@@ -103,11 +104,15 @@ function inferPublicOrigin(req: IncomingMessage, configuredOrigin?: string): str
 
 function getClientIp(req: IncomingMessage): string {
   const peer = req.socket.remoteAddress ?? '127.0.0.1'
-  const xff = req.headers['x-forwarded-for']
-  if (peer === process.env.TRUSTED_PROXY_IP && typeof xff === 'string') {
-    return xff.split(',').at(-1)?.trim() || peer
+  if (peer !== process.env.TRUSTED_PROXY_IP) return peer
+
+  if (process.env.TRUST_CLOUDFLARE_CONNECTING_IP === '1') {
+    const connectingIp = req.headers['cf-connecting-ip']
+    return typeof connectingIp === 'string' && isIP(connectingIp) ? connectingIp : peer
   }
-  return peer
+  const xff = req.headers['x-forwarded-for']
+  const forwardedPeer = typeof xff === 'string' ? xff.split(',').at(-1)?.trim() : undefined
+  return forwardedPeer && isIP(forwardedPeer) ? forwardedPeer : peer
 }
 
 const MIME_TYPES: Record<string, string> = {

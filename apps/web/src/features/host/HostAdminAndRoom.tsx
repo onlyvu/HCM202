@@ -899,6 +899,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     durationMs={snapshot.activeRound.durationMs}
                   />
                   <h2>{snapshot.activeRound.title}</h2>
+                  {snapshot.activeRound.kind === 'bamboo' && !snapshot.bambooRanked && (
+                    <p>Vòng luyện tập · Tổng điểm thi đấu giữ nguyên.</p>
+                  )}
                   <p>
                     {snapshot.activeRound.kind === 'bamboo'
                       ? `Đã hoàn thành 6 đốt tre: ${snapshot.progress.completedBambooTrees}/${snapshot.progress.competing} sinh viên.`
@@ -1091,6 +1094,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
 
             <div className="prep-card">
               <h3>📊 Bảng kết quả chi tiết toàn lớp (có MSSV)</h3>
+              {!snapshot.bambooRanked && <p>Trồng tre sử dụng điểm kỹ thuật trong chế độ luyện tập.</p>}
               <div className="host-roster-scroll" style={{ maxHeight: 480 }}>
                 <table className="host-table">
                   <thead>

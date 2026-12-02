@@ -6,8 +6,9 @@ import { createAppServer } from './http.ts'
 
 const port = Number(process.env.PORT || 3001)
 const host = process.env.HOST || '127.0.0.1'
+const production = process.env.NODE_ENV === 'production'
 
-if (process.env.NODE_ENV === 'production') {
+if (production) {
   const origin = URL.parse(process.env.PUBLIC_ORIGIN ?? '')
   if (origin?.protocol !== 'https:' || origin.origin !== process.env.PUBLIC_ORIGIN) {
     throw new Error('PUBLIC_ORIGIN must be a canonical HTTPS origin in production.')
@@ -24,6 +25,7 @@ await seedDatabase(db)
 const engine = new GameEngine({
   db,
   publicOrigin: process.env.PUBLIC_ORIGIN,
+  bambooRanked: (process.env.BAMBOO_RANKED ?? (production ? '0' : '1')) === '1',
 })
 await engine.recoverActiveRooms()
 

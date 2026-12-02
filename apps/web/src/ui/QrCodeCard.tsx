@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 
 export interface QrCodeCardProps {
@@ -11,12 +11,23 @@ export interface QrCodeCardProps {
 export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCardProps) {
   const [svgMarkup, setSvgMarkup] = useState<string>('')
   const [zoomed, setZoomed] = useState<boolean>(false)
+  const zoomButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (zoomed) closeButton.current?.focus()
+  }, [zoomed])
+
+  const closeZoom = () => {
+    setZoomed(false)
+    zoomButton.current?.focus()
+  }
 
   useEffect(() => {
     let cancelled = false
     QRCode.toString(url, {
       type: 'svg',
-      margin: 1,
+      margin: 4,
       color: { dark: '#28232a', light: '#fffdf8' },
       errorCorrectionLevel: 'M',
     })
@@ -46,11 +57,12 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
       >
         <div
           data-testid="room-qr-svg"
+          className="room-qr"
           style={{ width: size, height: size, maxWidth: '100%' }}
           dangerouslySetInnerHTML={{ __html: svgMarkup }}
         />
         {allowZoom && (
-          <button type="button" className="ghost-btn" onClick={() => setZoomed(true)}>
+          <button type="button" className="ghost-btn" ref={zoomButton} onClick={() => setZoomed(true)}>
             🔍 Phóng lớn QR cho cuối lớp
           </button>
         )}
@@ -62,7 +74,11 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
           role="dialog"
           aria-modal="true"
           aria-label="Mã QR phóng lớn"
-          onClick={() => setZoomed(false)}
+          onClick={closeZoom}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeZoom()
+            if (event.key === 'Tab') event.preventDefault()
+          }}
         >
           <div
             className="modal-card"
@@ -74,11 +90,12 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
               PIN: {pin}
             </h2>
             <div
+              className="room-qr"
               style={{ width: 'min(76vw, 420px)', margin: '12px auto' }}
               dangerouslySetInnerHTML={{ __html: svgMarkup }}
             />
             <p style={{ fontWeight: 700, wordBreak: 'break-all', fontSize: 13 }}>{url}</p>
-            <button type="button" className="primary-btn" onClick={() => setZoomed(false)}>
+            <button type="button" className="primary-btn" ref={closeButton} onClick={closeZoom}>
               Đóng cửa sổ QR
             </button>
           </div>

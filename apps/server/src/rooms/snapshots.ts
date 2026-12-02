@@ -51,6 +51,7 @@ export interface RoomRow {
   game_version: string
   capacity: number
   question_duration_sec: number
+  bamboo_ranked: boolean
   phase: Phase
   is_active: boolean
   lobby_locked: boolean
@@ -714,6 +715,7 @@ export async function buildRoomSnapshots(
     lobbyLocked: Boolean(room.lobby_locked),
     capacity: Number(room.capacity),
     questionDurationSec: Number(room.question_duration_sec),
+    bambooRanked: room.bamboo_ranked,
     createdAt: toNum(room.created_at),
     startedAt: toNullableNum(room.started_at),
     endedAt: toNullableNum(room.ended_at),

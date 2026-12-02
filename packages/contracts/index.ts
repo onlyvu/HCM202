@@ -403,6 +403,7 @@ export interface BaseRoomSnapshot {
   lobbyLocked: boolean
   capacity: number
   questionDurationSec: number
+  bambooRanked: boolean
   createdAt: UtcMs
   startedAt: UtcMs | null
   endedAt: UtcMs | null

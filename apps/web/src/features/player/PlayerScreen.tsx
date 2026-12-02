@@ -528,6 +528,7 @@ export function PlayerScreen({
         {snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'bamboo' && (
           <BambooGameView
             round={snapshot.activeRound}
+            ranked={snapshot.bambooRanked}
             initialState={
               snapshot.myRoundState?.kind === 'bamboo' ? snapshot.myRoundState : null
             }
@@ -644,8 +645,8 @@ export function PlayerScreen({
                     <h2>🎋 Hoàn tất Trồng tre hòa bình!</h2>
                     <div className="feedback">
                       <strong>
-                        Điểm kỹ thuật: {self.bambooTechScore}/600 · Quy đổi thi đấu: +
-                        {self.bambooScore}/100 điểm
+                        Điểm kỹ thuật: {self.bambooTechScore}/600 ·{' '}
+                        {snapshot.bambooRanked ? `Quy đổi thi đấu: +${self.bambooScore}/100 điểm` : 'Vòng luyện tập'}
                       </strong>
                       Cả lớp đã trồng xong {snapshot.revealedRound.completedTreesCount} cây tre.
                       Giảng viên sắp mở bục trao giải chung cuộc!
@@ -785,7 +786,7 @@ export function PlayerScreen({
                   </div>
                   <div className="b-stat">
                     <small>TRỒNG TRE (KT {self.bambooTechScore})</small>
-                    <b>{self.bambooScore}</b>
+                    <b>{snapshot.bambooRanked ? self.bambooScore : 'Luyện tập'}</b>
                   </div>
                 </div>
 

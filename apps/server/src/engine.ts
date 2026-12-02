@@ -79,6 +79,7 @@ export interface GameEngineOptions {
   publicOrigin?: string
   countdownDurationMs?: number
   enableBackgroundTimers?: boolean
+  bambooRanked?: boolean
   onBroadcast?: (evt: RoomBroadcastEvent) => void
 }
 
@@ -87,6 +88,7 @@ const RECOVERY_CODE_TTL_MS = 10 * 60 * 1000
 
 export class GameEngine {
   readonly db: DatabaseAdapter
+  private readonly bambooRanked: boolean
   onPlayerSessionRotated?: (roomId: string, participantId: string) => void
   readonly presence = new PresenceTracker()
   private readonly nowFn: () => number
@@ -122,6 +124,7 @@ export class GameEngine {
 
   constructor(options: GameEngineOptions) {
     this.db = options.db
+    this.bambooRanked = options.bambooRanked ?? true
     this.nowFn = options.now ?? (() => Date.now())
     this.defaultPublicOrigin = options.publicOrigin ?? 'http://127.0.0.1:5173'
     this.countdownDurationMs = options.countdownDurationMs ?? 3000
@@ -576,8 +579,8 @@ export class GameEngine {
         `INSERT INTO rooms (
           id, host_id, pin, title, game_version, capacity, question_duration_sec,
           phase, is_active, lobby_locked, room_version, current_stage_index,
-          screen_token_hash, screen_token_raw, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'lobby', TRUE, FALSE, 1, 0, $8, $9, $10)`,
+          screen_token_hash, screen_token_raw, created_at, bamboo_ranked
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'lobby', TRUE, FALSE, 1, 0, $8, $9, $10, $11)`,
         [
           roomId,
           hostId,
@@ -589,6 +592,7 @@ export class GameEngine {
           screenTokenHash,
           screenTokenRaw,
           nowMs,
+          this.bambooRanked,
         ],
       )
 
@@ -1853,7 +1857,7 @@ export class GameEngine {
           const techSum = ptsArr.reduce((a, b) => a + b, 0)
           sumTechAll += techSum
           // Convert ONCE per PLAN §4 & §10: round(techSum / 6) -> max 100
-          const converted = convertBambooTechPoints(techSum)
+          const converted = room.bamboo_ranked ? convertBambooTechPoints(techSum) : 0
           const nextTotal = Number(p.total_score) + converted
 
           roundResultRows.push([
@@ -2899,6 +2903,7 @@ export class GameEngine {
         endedAtIso: room.ended_at !== null ? new Date(toNum(room.ended_at)).toISOString() : null,
         finishReason: room.finish_reason,
         committedRoundCount,
+        bambooRanked: room.bamboo_ranked,
       },
       pRes.rows.map((p) => ({
         rank: rankMap.get(p.id) ?? null,

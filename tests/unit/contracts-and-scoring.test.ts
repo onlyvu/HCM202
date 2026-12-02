@@ -277,6 +277,7 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
         endedAtIso: '2026-12-02T00:20:00Z',
         finishReason: 'completed',
         committedRoundCount: 18,
+        bambooRanked: true,
       },
       [
         {

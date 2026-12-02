@@ -53,8 +53,8 @@
 
 - B1–B3, C1, C3–C4, D1–D3, F1: chạy `npm run test:unit` và `npx playwright test`. Phòng 50 sinh viên giả đi hết 18 vòng để đối chiếu bảng điểm, đồng hạng và CSV. Mất kết nối điện thoại được mô phỏng trong trình duyệt, gồm tải lại cả ba vai và nối lại sau hạn vòng.
 - C2, E4: đối chiếu ảnh Chromium ở 390×844, 1440×900, 1920×1080 và chạy luồng live ở chế độ giảm chuyển động. Bản gốc trong `idea/` được giữ nguyên.
-- B4, F2: luồng PIN/URL và QR đã chạy tự động. Còn quét QR HTTPS từ hai thiết bị vật lý, Safari iPhone, Chrome Android và kiểm tra độ đọc từ cuối lớp.
+- B4, F2: Playwright giải mã QR từ ảnh chụp màn chiếu, dùng URL giải mã để vào phòng và kiểm tra focus của QR phóng lớn. Còn quét QR HTTPS từ hai thiết bị vật lý, Safari iPhone, Chrome Android và kiểm tra độ đọc từ cuối lớp.
 - E1–E2: đã triển khai luật và kiểm thử tự động. Giảng viên cần duyệt nội dung, lời giải và thời gian đọc theo [phiếu duyệt](docs/content-review.md).
-- E3: đã đối chiếu quỹ đạo theo thời gian với bộ dữ liệu 60/120 Hz và khôi phục sau ba đốt. Cần đo độ lệch khi thả tre trên Wi-Fi lớp và xác nhận điểm vòng tre đủ công bằng.
+- E3: đã đối chiếu quỹ đạo theo thời gian với bộ dữ liệu 60/120 Hz và khôi phục sau ba đốt. Vòng luyện tập lưu điểm kỹ thuật và hiện độ lệch cùng thời gian xác nhận. Tính điểm thi đấu cho phòng mới sau khi giảng viên duyệt thử nghiệm Wi-Fi.
 - F3: `npm run benchmark` tạo báo cáo đo tải cục bộ tại `docs/benchmark-report.md`. Mỗi nấc kiểm tra lượt vào hai giây cuối, nối lại 20% thiết bị và kết thúc sớm. Chạy lại trên hạ tầng staging trước khi xác nhận năng lực triển khai.
-- F4–F5: CI kiểm thử Chromium/WebKit, tải và sao lưu–khôi phục với PostgreSQL 17. Kiểm tra HTTPS, cookie Secure và WSS đã chạy cục bộ qua TLS. Cần môi trường staging và production được cấp quyền, chính sách lưu MSSV được chốt, diễn tập trên thiết bị thật và chạy lại nghiệm thu trên các môi trường đã triển khai.
+- F4–F5: hướng dẫn và script phát hành cho [Windows VPS với Cloudflare Tunnel](docs/operations.md) có quy trình kiểm tra trước cập nhật, sao lưu và smoke. Chờ VPS và hostname để triển khai staging/production, chốt lưu giữ MSSV và ký [phiếu nghiệm thu thiết bị thật](docs/classroom-acceptance.md).

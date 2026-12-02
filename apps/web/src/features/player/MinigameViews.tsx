@@ -416,6 +416,7 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
 
 export interface BambooGameViewProps {
   round: BambooPublicView
+  ranked: boolean
   initialState: PlayerBambooRoundState | null
   competingCount: number
   audio?: AudioController
@@ -438,6 +439,7 @@ export interface BambooGameViewProps {
 
 export function BambooGameView({
   round,
+  ranked,
   initialState,
   competingCount,
   audio,
@@ -449,6 +451,8 @@ export function BambooGameView({
   >(() => initialState?.drops ?? [])
   const [statusMsg, setStatusMsg] = useState<string>('Canh cho thẳng gốc (vạch đứt) rồi thả!')
   const [dropping, setDropping] = useState<boolean>(false)
+  const [calibration, setCalibration] = useState<string | null>(null)
+  const lastFrame = useRef<{ segmentNo: number; x: number } | null>(null)
 
   const fallingAnimRef = useRef<{
     active: boolean
@@ -475,7 +479,9 @@ export function BambooGameView({
     if (!segSpec) return
 
     const elapsedNow = Math.max(0, globalServerClock.now() - round.opensAt)
-    const visualX = computeBambooX(segSpec, elapsedNow)
+    const visualX = lastFrame.current?.segmentNo === nextSegNo
+      ? lastFrame.current.x
+      : computeBambooX(segSpec, elapsedNow)
     fallingAnimRef.current = {
       active: true,
       x: visualX,
@@ -486,6 +492,7 @@ export function BambooGameView({
     setDropping(true)
 
     try {
+      const sentAt = performance.now()
       const ack = await onDropSegment({
         roundId: round.roundId,
         segmentNo: nextSegNo,
@@ -493,6 +500,11 @@ export function BambooGameView({
       })
       if (ack.ok && ack.data) {
         const d = ack.data
+        if (!ranked) {
+          const delta = Math.abs(visualX - d.x).toFixed(1)
+          const latency = Math.round(performance.now() - sentAt)
+          setCalibration(`Đốt ${d.segmentNo} · Lệch hình và server ${delta} px · Xác nhận ${latency} ms`)
+        }
         audio?.play('bamboo')
         setDrops((prev) => {
           if (prev.some((item) => item.segmentNo === d.segmentNo)) return prev
@@ -525,7 +537,7 @@ export function BambooGameView({
         setDropping(false)
       }, BAMBOO_CONSTANTS.fallCooldownMs)
     }
-  }, [isCompleted, dropping, drops.length, round, onDropSegment, audio])
+  }, [isCompleted, dropping, drops.length, round, onDropSegment, audio, ranked])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -594,6 +606,7 @@ export function BambooGameView({
             if (nextSpec) {
               const elapsed = Math.max(0, globalServerClock.now() - round.opensAt)
               const liveX = computeBambooX(nextSpec, elapsed)
+              lastFrame.current = { segmentNo: drops.length + 1, x: liveX }
               drawSeg(liveX, top)
             }
           }
@@ -628,7 +641,7 @@ export function BambooGameView({
     <section id="bambooScreen" className="screen bamboo-screen" style={{ paddingTop: 24 }}>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">CHUNG KẾT TRANH TOP · TRỒNG TRE HÒA BÌNH</span>
+          <span className="eyebrow">TRỒNG TRE HÒA BÌNH{ranked ? ' · CHUNG KẾT TRANH TOP' : ' · LUYỆN TẬP'}</span>
           <h2>Cây tre Việt Nam</h2>
         </div>
         <p>{round.instructions}</p>
@@ -655,10 +668,18 @@ export function BambooGameView({
             <small>ĐIỂM KỸ THUẬT (TỐI ĐA 600)</small>
             <b id="bambooScore">{totalTech}</b>
           </div>
-          <div className="b-stat">
-            <small>ĐIỂM THI ĐẤU QUY ĐỔI (TỐI ĐA 100)</small>
-            <b>+{convertedPreview}</b>
-          </div>
+          {ranked ? (
+            <div className="b-stat">
+              <small>ĐIỂM THI ĐẤU QUY ĐỔI (TỐI ĐA 100)</small>
+              <b>+{convertedPreview}</b>
+            </div>
+          ) : (
+            <div className="b-stat">
+              <small>VÒNG LUYỆN TẬP</small>
+              <span>Điểm kỹ thuật dùng để kiểm tra độ trễ. Tổng điểm thi đấu giữ nguyên.</span>
+              {calibration && <span data-testid="bamboo-calibration">{calibration}</span>}
+            </div>
+          )}
           <div className="b-stat">
             <small>RỪNG TRE CỦA LỚP</small>
             <b style={{ color: 'var(--green)' }}>

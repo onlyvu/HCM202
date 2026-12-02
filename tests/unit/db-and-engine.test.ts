@@ -10,7 +10,7 @@ import { seedDatabase } from '../../apps/server/src/storage/seed.ts'
 import { EngineError, GameEngine } from '../../apps/server/src/engine.ts'
 import { createAppServer } from '../../apps/server/src/http.ts'
 
-async function createTestEnv(initialNow = 1_800_000_000_000) {
+async function createTestEnv(initialNow = 1_800_000_000_000, bambooRanked = true) {
   let currentNow = initialNow
   const db = await createDatabaseAdapter('pglite://memory')
   await runMigrations(db, currentNow)
@@ -24,6 +24,7 @@ async function createTestEnv(initialNow = 1_800_000_000_000) {
     now: () => currentNow,
     publicOrigin: 'https://hcm202.example.edu.vn',
     enableBackgroundTimers: false,
+    bambooRanked,
   })
   return {
     db,
@@ -48,7 +49,7 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
     const db = await createDatabaseAdapter('pglite://memory')
     try {
       const firstMig = await runMigrations(db, 1000)
-      assert.equal(firstMig.length, 1)
+      assert.deepEqual(firstMig, ['001_initial_schema', '002_bamboo_rank_policy'])
       const secondMig = await runMigrations(db, 2000)
       assert.equal(secondMig.length, 0)
 
@@ -479,8 +480,8 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
 })
 
 describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/Socket Isolation', () => {
-  it('plays a 50-student class through all 18 rounds and verifies podium ties, scores and CSV', async () => {
-    const env = await createTestEnv()
+  for (const bambooRanked of [true, false]) it(`plays 18 rounds with 50 students (bamboo ranked: ${bambooRanked})`, async () => {
+    const env = await createTestEnv(undefined, bambooRanked)
     const app = createAppServer({ engine: env.engine, rateLimitScale: 10 })
     await new Promise<void>((res) => app.httpServer.listen(0, '127.0.0.1', () => res()))
     const addr = app.httpServer.address()
@@ -819,8 +820,10 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       assert.equal(p1End.self.pairsScore, 100)
       assert.equal(p1End.self.councilScore, 100)
       assert.equal(p1End.self.bambooTechScore, 600)
-      assert.equal(p1End.self.bambooScore, 100)
-      assert.equal(p1End.self.totalScore, 2070)
+      const bambooScore = bambooRanked ? 100 : 0
+      assert.equal(p1End.bambooRanked, bambooRanked)
+      assert.equal(p1End.self.bambooScore, bambooScore)
+      assert.equal(p1End.self.totalScore, 1970 + bambooScore)
       assert.equal(p1End.self.rank, 1)
       assert.deepEqual(p1End.self.earnedBadges, [0, 1, 2, 3, 4])
       assert.equal(p1End.self.straightestBambooWinner, true)
@@ -837,7 +840,8 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       assert.equal(csvRes.status, 200)
       const csvText = await csvRes.text()
       assert.equal(csvText.trimEnd().split(/\r?\n/).length, 51)
-      assert.ok(csvText.includes('SV300001,Nguyễn Minh Quân,1770,100,100,600,100,2070'))
+      assert.ok(csvText.trimEnd().endsWith(bambooRanked ? ',Tính điểm' : ',Luyện tập'))
+      assert.ok(csvText.includes(`SV300001,Nguyễn Minh Quân,1770,100,100,600,${bambooScore},${1970 + bambooScore}`))
       assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,450,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
       assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,450,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
     } finally {

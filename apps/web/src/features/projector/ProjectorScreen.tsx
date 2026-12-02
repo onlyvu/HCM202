@@ -503,6 +503,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                   <p style={{ fontSize: 22, maxWidth: 820, margin: '0 auto 24px' }}>
                     {snapshot.activeRound.instructions}
                   </p>
+                  {!snapshot.bambooRanked && <p>Vòng luyện tập · Tổng điểm thi đấu giữ nguyên.</p>}
                   <div
                     style={{
                       display: 'flex',
@@ -679,6 +680,15 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                         {snapshot.revealedRound.fullScoreCount} bạn đạt trọn 100 điểm
                       </strong>
                       {snapshot.revealedRound.explanation}
+                    </div>
+                    <div className="feedback" data-testid="council-reason-votes" style={{ fontSize: 15 }}>
+                      <strong>Lý giải được chọn</strong>
+                      {snapshot.revealedRound.reasons.map(({ id, text }) => (
+                        <div key={id}>
+                          <b>{id}</b> · {text} ·{' '}
+                          <b>{snapshot.revealedRound?.kind === 'council' ? (snapshot.revealedRound.reasonCounts[id] ?? 0) : 0} phiếu</b>
+                        </div>
+                      ))}
                     </div>
                   </>
                 )}

@@ -4,8 +4,28 @@ import { setTimeout as delay } from 'node:timers/promises'
 import jsQR from 'jsqr'
 
 const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v1.json', 'utf8'))
-const BASE_URL = 'http://127.0.0.1:5173'
+const deployedOrigin = process.env.HCM202_E2E_ORIGIN
+const BASE_URL = deployedOrigin ? new URL(deployedOrigin).origin : 'http://127.0.0.1:5173'
+if (deployedOrigin && !BASE_URL.startsWith('https://')) throw new Error('Staging browser checks require HTTPS.')
 const bambooPractice = process.env.BAMBOO_RANKED === '0'
+const delayPracticeDrop = bambooPractice && !deployedOrigin
+
+async function loginHost(page) {
+  if (deployedOrigin) {
+    const password = process.env.HCM202_E2E_HOST_PASSWORD
+    if (!password) throw new Error('Missing staging host credential in HCM202_E2E_HOST_PASSWORD.')
+    const response = await page.request.post(`${BASE_URL}/api/auth/login`, {
+      data: { username: process.env.HCM202_E2E_HOST_USERNAME || 'giangvien', password },
+    })
+    expect(response.status(), 'Staging host login').toBe(200)
+    await page.goto(`${BASE_URL}/admin`)
+    return
+  }
+  await page.goto(`${BASE_URL}/admin`)
+  await page.locator('#hostUsername').fill('giangvien')
+  await page.locator('#hostPassword').fill('hcm202-host-dev')
+  await page.locator('#hostLoginBtn').click()
+}
 
 async function decodeQr(page, locator) {
   const image = await locator.screenshot()
@@ -44,10 +64,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
 
     try {
       // 1. Host logs in at /admin and creates a live room
-      await hostPage.goto(`${BASE_URL}/admin`)
-      await hostPage.locator('#hostUsername').fill('giangvien')
-      await hostPage.locator('#hostPassword').fill('hcm202-host-dev')
-      await hostPage.locator('#hostLoginBtn').click()
+      await loginHost(hostPage)
 
       await expect(hostPage.locator('#createRoomTitle')).toBeVisible()
       await hostPage.locator('#createRoomTitle').fill('Lớp Thực Nghiệm HCM202')
@@ -109,7 +126,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
 
       // 4. Test Device Switch Recovery: Student 1 switches to phone1NewDeviceCtx
       const p1NewPage = await phone1NewDeviceCtx.newPage()
-      if (bambooPractice) {
+      if (delayPracticeDrop) {
         await p1NewPage.routeWebSocket(/\/socket\.io\//, (socket) => {
           const server = socket.connectToServer()
           socket.onMessage(async (message) => {
@@ -291,7 +308,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
               const calibration = p1NewPage.getByTestId('bamboo-calibration')
               await expect(calibration).toContainText('Đốt 3')
               const latency = Number((await calibration.textContent()).match(/Xác nhận (\d+) ms/)[1])
-              expect(latency).toBeGreaterThanOrEqual(100)
+              if (delayPracticeDrop) expect(latency).toBeGreaterThanOrEqual(100)
               await p1NewPage.reload()
               await expect(p1NewPage.locator('#bambooCount')).toHaveText('3/6')
             }
@@ -374,10 +391,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
     const screenPage = await screenCtx.newPage()
 
     try {
-      await hostPage.goto(`${BASE_URL}/admin`)
-      await hostPage.locator('#hostUsername').fill('giangvien')
-      await hostPage.locator('#hostPassword').fill('hcm202-host-dev')
-      await hostPage.locator('#hostLoginBtn').click()
+      await loginHost(hostPage)
 
       await hostPage.locator('#createRoomTitle').fill('Lớp Đông 50 Sinh Viên')
       await hostPage.locator('#createRoomDuration').fill('5')

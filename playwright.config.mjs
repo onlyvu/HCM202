@@ -1,8 +1,10 @@
 import { defineConfig } from '@playwright/test'
 
+const deployedOrigin = process.env.HCM202_E2E_ORIGIN
+
 export default defineConfig({
   testDir: './tests',
-  testMatch: '**/*.spec.mjs',
+  testMatch: deployedOrigin ? '**/live-classroom.spec.mjs' : '**/*.spec.mjs',
   timeout: 120000,
   workers: 2,
   use: {
@@ -14,7 +16,7 @@ export default defineConfig({
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
   ],
-  webServer: [
+  webServer: deployedOrigin ? [] : [
     {
       command: 'node apps/server/src/index.ts',
       url: 'http://127.0.0.1:3001/ready',

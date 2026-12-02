@@ -48,6 +48,7 @@
 - [x] F3. Viết bộ tạo tải có ack và reconnect. Chạy từng mức 1×50, 1×250, 10×50. Ghi cấu hình, p95 ack <500 ms, progress <1 s, finish tới thiết bị online <2 s, không mất/nhân điểm. Nếu chưa đạt, profile lock DB, event loop, broadcast; áp dụng hướng scale ở PLAN §11 rồi chạy lại.
 - [ ] F4. CI chạy npm ci, typecheck, fixtures, test DB, build, e2e và kiểm asset. Cấu hình staging HTTPS/WSS, health/readiness, migration có backup, session secret, origin, private DB, retention MSSV và quyền đọc báo cáo. Test 50 người giả rồi diễn tập với thiết bị thật. Chỉ ghi đã triển khai khi có môi trường được giao và có bằng chứng kiểm tra.
 - [ ] F5. Sau mỗi nhóm A–F chạy nghiệm thu liên quan, commit và push theo AGENTS.md. Trước bàn giao đối chiếu tất cả checkbox, minh chứng nào chưa chạy phải ghi rõ. Báo SHA/nhánh, lệnh test và kết quả, giới hạn còn lại, trạng thái deploy, cùng link báo cáo thực tế.
+- [ ] F6. Khi chốt các mốc nghiệm thu, cập nhật README với ảnh thực tế của màn diễn tập, dashboard, sảnh QR, điện thoại, minigame, màn chiếu và báo cáo. Thêm liên kết demo, luồng sử dụng theo vai, kiến trúc, hướng dẫn chạy và triển khai, kết quả đã xác minh và phạm vi còn giới hạn. Dùng dữ liệu giả và kiểm tra mọi ảnh, liên kết trên GitHub trước khi chốt.
 
 ## Bằng chứng và các bước nghiệm thu còn mở
 
@@ -57,4 +58,4 @@
 - E1–E2: đã triển khai luật và kiểm thử tự động. Giảng viên cần duyệt nội dung, lời giải và thời gian đọc theo [phiếu duyệt](docs/content-review.md).
 - E3: đã đối chiếu quỹ đạo theo thời gian với bộ dữ liệu 60/120 Hz và khôi phục sau ba đốt. Vòng luyện tập lưu điểm kỹ thuật và hiện độ lệch cùng thời gian xác nhận. Tính điểm thi đấu cho phòng mới sau khi giảng viên duyệt thử nghiệm Wi-Fi.
 - F3: `npm run benchmark` tạo báo cáo đo tải cục bộ tại `docs/benchmark-report.md`. Mỗi nấc kiểm tra lượt vào hai giây cuối, nối lại 20% thiết bị và kết thúc sớm. Chạy lại trên hạ tầng staging trước khi xác nhận năng lực triển khai.
-- F4–F5: hướng dẫn và script phát hành cho [Windows VPS với Cloudflare Tunnel](docs/operations.md) có quy trình kiểm tra trước cập nhật, sao lưu và smoke. Chờ VPS và hostname để triển khai staging/production, chốt lưu giữ MSSV và ký [phiếu nghiệm thu thiết bị thật](docs/classroom-acceptance.md).
+- F4–F5: hai môi trường trên [Windows VPS với Cloudflare Tunnel](docs/operations.md) đã chạy với PostgreSQL riêng và đã xác minh HTTPS/WSS. Còn chốt thời hạn giữ MSSV, giảng viên duyệt nội dung minigame và ký [phiếu nghiệm thu thiết bị thật](docs/classroom-acceptance.md).

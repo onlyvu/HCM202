@@ -4,8 +4,10 @@ Node.js chạy trực tiếp bằng Task Scheduler. PostgreSQL 17 lưu dữ li�
 
 | Môi trường | Tên tác vụ | Service URL trong Cloudflare Tunnel | Cơ sở dữ liệu |
 |---|---|---|---|
-| Staging | `HCM202-staging` | `http://127.0.0.1:3002` | `hcm202_staging` |
+| Staging | `HCM202-staging` | `http://127.0.0.1:3102` | `hcm202_staging` |
 | Production | `HCM202-production` | `http://127.0.0.1:3001` | `hcm202_prod` |
+
+Các hostname của bản triển khai Vibegame là [staging](https://hcm202-staging.fpt.ovh) và [production](https://hcm202.fpt.ovh). Staging dùng `3102` để giữ nguyên dịch vụ đang dùng cổng `3002` trên VPS.
 
 ## 1. Chuẩn bị lần đầu
 
@@ -21,7 +23,7 @@ icacls $release /grant '*S-1-5-19:(OI)(CI)(RX)'
 icacls $config /inheritance:r /grant:r '*S-1-5-32-544:(F)' '*S-1-5-18:(F)' '*S-1-5-19:(R)'
 Set-Location $release
 .\infra\windows\Register-Hcm202Task.ps1 -Environment staging -EnvFile $config -Start
-Invoke-RestMethod 'http://127.0.0.1:3002/ready'
+Invoke-RestMethod 'http://127.0.0.1:3102/ready'
 ```
 
 Task Scheduler chạy bằng Local Service, tự mở sau khi Windows khởi động và thử lại khi tiến trình lỗi. Node chạy migration và seed khi khởi động. Kiểm tra `/ready` trả `status=ready` và `dbEngine=postgres` trước khi cấu hình route công khai. Tài khoản giảng viên được tạo khi seed lần đầu. Đổi biến mật khẩu về sau không đổi mật khẩu của tài khoản đã tồn tại. [Task Scheduler](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal)
@@ -38,7 +40,15 @@ Chạy smoke kiểm tra qua chính hostname đã công bố. Lệnh tạo phòng
 node "--env-file=$config" scripts/smoke-deployment.ts
 ```
 
-Để chẩn đoán trước khi có DNS, truyền thêm `http://127.0.0.1:3002`. Khi đó smoke kiểm tra Node và PostgreSQL trực tiếp, đồng thời đối chiếu origin HTTPS trong link và cookie.
+Để chẩn đoán trước khi có DNS, truyền thêm `http://127.0.0.1:3102`. Khi đó smoke kiểm tra Node và PostgreSQL trực tiếp, đồng thời đối chiếu origin HTTPS trong link và cookie.
+
+Để chạy luồng trình duyệt trên staging, nạp mật khẩu host vào biến tiến trình `HCM202_E2E_HOST_PASSWORD` qua kênh bí mật và dùng lệnh dưới đây. Playwright tạo phòng thử với danh tính giả trên hostname đã chọn.
+
+```powershell
+$env:HCM202_E2E_ORIGIN = 'https://hcm202-staging.fpt.ovh'
+$env:BAMBOO_RANKED = '0'
+npx playwright test tests/live-classroom.spec.mjs --project=desktop --workers=1
+```
 
 ## 3. Phát hành, sao lưu và hoàn tác
 

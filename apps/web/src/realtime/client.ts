@@ -117,6 +117,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
 
   useEffect(() => {
     let active = true
+    audio?.preload()
     void fetchLatestSnapshot()
 
     const sock = io({
@@ -187,7 +188,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
           } else if (evts.includes('results.revealed')) {
             audio.play('rank', nextSnap.eventId)
           } else if (evts.includes('phase.changed')) {
-            if (nextSnap.phase === 'countdown') {
+            if (nextSnap.phase === 'countdown' && role !== 'screen') {
               audio.play('countdown', nextSnap.eventId)
             } else if (nextSnap.phase === 'question' || nextSnap.phase === 'minigame') {
               audio.play('start', nextSnap.eventId)

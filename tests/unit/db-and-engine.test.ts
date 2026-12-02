@@ -479,7 +479,7 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
 })
 
 describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/Socket Isolation', () => {
-  it('plays all 5 stages and 3 minigames to podium & verifies max 2,070 score, ties, and CSV parity', async () => {
+  it('plays a 50-student class through all 18 rounds and verifies podium ties, scores and CSV', async () => {
     const env = await createTestEnv()
     const app = createAppServer({ engine: env.engine, rateLimitScale: 10 })
     await new Promise<void>((res) => app.httpServer.listen(0, '127.0.0.1', () => res()))
@@ -508,7 +508,7 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       assert.equal(createRes.status, 201)
       const created = (await createRes.json()) as { roomId: string; pin: string }
 
-      // Join 3 players:
+      // Join a full classroom:
       // - Player 1: Perfect instant answers on all 15 questions (1,770) + 100 pairs + 100 council + 100 bamboo = 2,070!
       // - Player 2 & Player 3: Tied scores to verify 1, 2, 2 competition ranking & CSV parity!
       const p1 = await env.engine.joinRoom({
@@ -526,6 +526,14 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
         displayName: 'Hoàng Gia Huy',
         mssv: 'SV300003',
       })
+      const tiedPlayers = [p2, p3]
+      for (let number = 4; number <= 50; number += 1) {
+        tiedPlayers.push(await env.engine.joinRoom({
+          pin: created.pin,
+          displayName: `Sinh viên mô phỏng ${number}`,
+          mssv: `SV${300000 + number}`,
+        }))
+      }
 
       // Connect a student socket and verify student socket CANNOT run host.command
       const p1Socket = ioClient(baseUrl, {
@@ -596,8 +604,8 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
             commandId: `c-${cmdSeq++}`,
           })
 
-          // P2 & P3 both pick wrong first, then retry right -> both get exact +30!
-          for (const tiedPlayer of [p2, p3]) {
+          // The rest of the class first picks a wrong answer, then earns +30 on retry.
+          await Promise.all(tiedPlayers.map(async (tiedPlayer) => {
             await env.engine.submitQuizAnswer(tiedPlayer.participantId, {
               roomId: created.roomId,
               roundId: rd.roundId,
@@ -610,17 +618,15 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
               optionIndex: rightOpt,
               commandId: `c-${cmdSeq++}`,
             })
-          }
+          }))
 
-          // All 3 completed -> round auto-closed to reveal!
           const revSnap = await env.engine.getHostSnapshot(host.hostId, created.roomId)
           assert.equal(revSnap.phase, 'reveal')
           assert.equal(revSnap.revealedRound?.kind, 'question')
           if (revSnap.revealedRound?.kind === 'question') {
-            assert.equal(revSnap.revealedRound.retryCorrectCount, 2)
-            // First choice chart counts 1 vote per person: 1 on rightOpt, 2 on wrongOpt!
+            assert.equal(revSnap.revealedRound.retryCorrectCount, 49)
             assert.equal(revSnap.revealedRound.firstChoiceCounts[rightOpt], 1)
-            assert.equal(revSnap.revealedRound.firstChoiceCounts[wrongOpt], 2)
+            assert.equal(revSnap.revealedRound.firstChoiceCounts[wrongOpt], 49)
           }
 
           snap = await stepHost('next', `s${stageIdx}-after-q${qInStage}`)
@@ -667,8 +673,8 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
             submit: true,
             pairs: { P1: 'S2', P2: 'S4', P3: 'S1', P4: 'S3' },
           })
-          // P2 & P3 save a draft of 2 right (+50) and let timer auto-submit on deadline!
-          for (const tp of [p2, p3]) {
+          // The rest save a draft of two correct pairs and let the timer submit it.
+          for (const tp of tiedPlayers) {
             await env.engine.submitMinigameDraft(tp.participantId, {
               roomId: created.roomId,
               roundId: rdId,
@@ -686,7 +692,7 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
           assert.equal(snap.activeRound?.kind, 'council')
           const rdId = snap.activeRound!.roundId
 
-          // P1 submits A2 + R3 (+100); P2 & P3 submit A2 only (+60)
+          // P1 submits A2 + R3 (+100). The rest submit A2 only (+60).
           await env.engine.submitMinigameDraft(p1.participantId, {
             roomId: created.roomId,
             roundId: rdId,
@@ -696,7 +702,7 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
             actionId: 'A2',
             reasonId: 'R3',
           })
-          for (const tp of [p2, p3]) {
+          for (const tp of tiedPlayers) {
             await env.engine.submitMinigameDraft(tp.participantId, {
               roomId: created.roomId,
               roundId: rdId,
@@ -749,10 +755,10 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
             }
           }
 
-          // P2 & P3 drop 3 segments then disconnect until 60s timeout
+          // The remaining students drop three segments before the round times out.
           for (let segNo = 1; segNo <= 3; segNo++) {
             env.advance(500)
-            for (const tp of [p2, p3]) {
+            for (const tp of tiedPlayers) {
               const ack = await env.engine.submitBambooDrop(tp.participantId, {
                 roomId: created.roomId,
                 roundId: bamRound.roundId,
@@ -796,6 +802,11 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
           snap = await stepHost('next', 'reveal-final-podium')
           assert.equal(snap.phase, 'finished')
           assert.equal(snap.finishReason, 'completed')
+          const finalProjector = await env.engine.getProjectorSnapshot(
+            created.roomId,
+            new URL(snap.screenUrl).searchParams.get('token'),
+          )
+          assert.equal(finalProjector.podium.find((group) => group.rank === 2)?.entries.length, 49)
         }
       }
 
@@ -825,6 +836,7 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       })
       assert.equal(csvRes.status, 200)
       const csvText = await csvRes.text()
+      assert.equal(csvText.trimEnd().split(/\r?\n/).length, 51)
       assert.ok(csvText.includes('SV300001,Nguyễn Minh Quân,1770,100,100,600,100,2070'))
       assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,450,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
       assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,450,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))

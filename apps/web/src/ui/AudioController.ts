@@ -55,11 +55,7 @@ export class AudioController {
   }
 
   isMuted(): boolean {
-    return this.muted
-  }
-
-  isUnlocked(): boolean {
-    return this.unlocked
+    return this.muted || !this.unlocked
   }
 
   setMuted(nextMuted: boolean): void {
@@ -90,7 +86,7 @@ export class AudioController {
   }
 
   play(cue: CueName, eventId?: string): void {
-    if (this.muted || typeof window === 'undefined') return
+    if (this.isMuted() || typeof window === 'undefined') return
 
     // Role filtering per PLAN §6
     if (this.role === 'host') return

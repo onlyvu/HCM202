@@ -45,6 +45,9 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       expect(screenHref).toBeTruthy()
       await screenPage.goto(screenHref)
       await expect(screenPage.getByTestId('projector-pin')).toHaveText(pin)
+      await screenPage.getByRole('button', { name: 'Bật âm thanh' }).click()
+      await expect(screenPage.getByRole('button', { name: 'Tắt âm thanh' })).toHaveAttribute('aria-pressed', 'true')
+      await screenPage.getByRole('button', { name: 'Tắt âm thanh' }).click()
       await screenPage.screenshot({
         path: info.outputPath('live-projector-1920-lobby.png'),
         fullPage: true,
@@ -312,7 +315,10 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
 
     const hostCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
-    const screenCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
+    const screenCtx = await browser.newContext({
+      viewport: { width: 1920, height: 1080 },
+      reducedMotion: 'reduce',
+    })
     const hostPage = await hostCtx.newPage()
     const phonePage = await phoneCtx.newPage()
     const screenPage = await screenCtx.newPage()
@@ -397,6 +403,9 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       await expect(hostPage.locator('#downloadCsvBtn')).toBeVisible()
       await expect(phonePage.locator('#completeScreen')).toBeVisible()
       await expect(screenPage.getByTestId('projector-podium')).toBeVisible()
+      const tiedWinners = screenPage.getByRole('region', { name: 'Hạng 1, 50 sinh viên' })
+      await expect(tiedWinners.getByText('Sinh viên Giả lập 50', { exact: true })).toBeAttached()
+      expect(await tiedWinners.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
     } finally {
       await hostCtx.close()
       await phoneCtx.close()

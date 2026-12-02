@@ -12,6 +12,7 @@
 /* Projector 16:9 Classroom Enhancements */
 .projector-shell{max-width:1820px}
 .projector-lobby-grid{display:grid;grid-template-columns:.95fr 1.35fr;gap:26px;max-width:1600px;margin:0 auto}
+.podium-winners{max-height:min(27vh,18rem);overflow-y:auto;overflow-wrap:anywhere;scrollbar-gutter:stable}
 
 /* Host 3-Zone Live Console */
 .host-console-shell{max-width:1600px;display:flex;flex-direction:column;min-height:100vh}

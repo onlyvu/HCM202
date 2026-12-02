@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ProjectorRoomSnapshot } from '../../../../../packages/contracts/index.ts'
 import { useRoomRealtime } from '../../realtime/client.ts'
 import { globalServerClock } from '../../realtime/clock.ts'
@@ -33,18 +33,23 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
     })
 
   useEffect(() => {
-    if (snapshot?.phase !== 'countdown' || !snapshot.countdownEndsAt) return
+    const endsAt = snapshot?.countdownEndsAt
+    if (snapshot?.phase !== 'countdown' || !endsAt) return
     const update = () => {
-      const left = Math.max(
-        1,
-        Math.ceil((snapshot.countdownEndsAt! - globalServerClock.now()) / 1000),
-      )
-      setCountdownSec(left)
+      const left = Math.ceil((endsAt - globalServerClock.now()) / 1000)
+      setCountdownSec(Math.max(1, left))
+      if (left > 0 && left <= 3) audio.play('countdown', `${endsAt}:${left}`)
     }
     update()
     const id = window.setInterval(update, 100)
     return () => window.clearInterval(id)
-  }, [snapshot?.phase, snapshot?.countdownEndsAt])
+  }, [audio, snapshot?.phase, snapshot?.countdownEndsAt])
+
+  const activeRoundId = snapshot?.activeRound?.roundId
+  const playRoundTick = useCallback(
+    (second: number) => audio.play('countdown', `${activeRoundId}:${second}`),
+    [audio, activeRoundId],
+  )
 
   // Sequential podium reveal 3 -> 2 -> 1 per PLAN §10 & E4
   useEffect(() => {
@@ -373,6 +378,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
               <TimerBar
                 deadlineMs={snapshot.activeRound.deadline}
                 durationMs={snapshot.activeRound.durationMs}
+                onTickSecond={playRoundTick}
               />
 
               <h2
@@ -799,28 +805,35 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                         >
                           <div style={{ fontSize: 34 }}>{medal}</div>
                           {group && group.entries.length > 0 ? (
-                            group.entries.map((winner) => (
-                              <div key={winner.participantId} style={{ marginTop: 6 }}>
-                                <div
-                                  style={{
-                                    fontWeight: 900,
-                                    fontSize: targetRank === 1 ? 22 : 18,
-                                    color: 'var(--deep)',
-                                  }}
-                                >
-                                  {winner.displayName}
+                            <div
+                              className="podium-winners"
+                              role="region"
+                              aria-label={`Hạng ${targetRank}, ${group.entries.length} sinh viên`}
+                              tabIndex={group.entries.length > 3 ? 0 : undefined}
+                            >
+                              {group.entries.map((winner) => (
+                                <div key={winner.participantId} style={{ marginTop: 6 }}>
+                                  <div
+                                    style={{
+                                      fontWeight: 900,
+                                      fontSize: targetRank === 1 ? 22 : 18,
+                                      color: 'var(--deep)',
+                                    }}
+                                  >
+                                    {winner.displayName}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontWeight: 800,
+                                      color: 'var(--red)',
+                                      fontSize: 16,
+                                    }}
+                                  >
+                                    {winner.totalScore} điểm
+                                  </div>
                                 </div>
-                                <div
-                                  style={{
-                                    fontWeight: 800,
-                                    color: 'var(--red)',
-                                    fontSize: 16,
-                                  }}
-                                >
-                                  {winner.totalScore} điểm
-                                </div>
-                              </div>
-                            ))
+                              ))}
+                            </div>
                           ) : (
                             <div style={{ color: 'var(--muted)', fontSize: 14, marginTop: 10 }}>
                               {snapshot.progress.competing >= targetRank

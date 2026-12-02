@@ -885,6 +885,7 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       assert.equal(p1End.self.straightestBambooWinner, true)
 
       // P2 and P3 have identical scores -> both Rank #2!
+      assert.equal(p2End.self.quizScore, -110)
       assert.equal(p2End.self.totalScore, p3End.self.totalScore)
       assert.equal(p2End.self.rank, 2)
       assert.equal(p3End.self.rank, 2)
@@ -898,8 +899,8 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       assert.equal(csvText.trimEnd().split(/\r?\n/).length, 51)
       assert.ok(csvText.trimEnd().endsWith(bambooRanked ? ',Tính điểm' : ',Luyện tập'))
       assert.ok(csvText.includes(`SV300001,Nguyễn Minh Quân,1770,100,100,600,${bambooScore},${1970 + bambooScore}`))
-      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,-110,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
-      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,-110,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,'-110,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,'-110,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
     } finally {
       await app.close()
       await env.cleanup()

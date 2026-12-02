@@ -573,9 +573,6 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                       }}
                     >
                       <span>✓ Đúng: {snapshot.revealedRound.correctCount}</span>
-                      <span>
-                        ↻ Đúng sau thử lại: {snapshot.revealedRound.retryCorrectCount}
-                      </span>
                       <span>⏰ Bỏ trống / Chưa chọn: {snapshot.revealedRound.unansweredCount}</span>
                     </div>
                     <div

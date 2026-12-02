@@ -196,24 +196,34 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
             await expect(screenPage.locator('.answer.correct')).toHaveCount(0)
           }
 
-          // P1 answers right on 1st try
-          await p1NewPage.locator('.answers button.answer').nth(rightIdx).click()
-
-          // P2 tests wrong answer + retry on S0Q0, then 1st-try right on remaining questions
           if (sIdx === 0 && qIdx === 0) {
             await p2Page.locator('.answers button.answer').nth(wrongIdx).click()
-            await expect(p2Page.locator('.answers button.answer').nth(wrongIdx)).toHaveClass(/wrong/)
-            await p2Page.screenshot({ path: info.outputPath('live-mobile-wrong.png'), fullPage: true })
-            await p2Page.locator('.answers button.answer').nth(rightIdx).click()
+            await expect(p2Page.locator('#feedback')).toContainText('Đã nộp đáp án')
+            await expect(p2Page.locator('.answers button.answer:disabled')).toHaveCount(4)
+            await expect(p2Page.locator('.answer.correct, .answer.wrong')).toHaveCount(0)
+            await p2Page.reload()
+            await expect(p2Page.locator('.answers button.answer:disabled')).toHaveCount(4)
+            await p2Page.screenshot({ path: info.outputPath('live-mobile-submitted.png'), fullPage: true })
+            await p1NewPage.locator('.answers button.answer').nth(rightIdx).click()
           } else {
-            await p2Page.locator('.answers button.answer').nth(rightIdx).click()
+            await p1NewPage.locator('.answers button.answer').nth(rightIdx).click()
+            if (sIdx === 0 && qIdx === 1) {
+              await expect(p1NewPage.locator('#feedback')).toContainText('Đã nộp đáp án')
+              await hostPage.screenshot({
+                path: info.outputPath('live-host-close-question.png'),
+                animations: 'disabled',
+              })
+              await hostPage.getByRole('button', { name: 'Chốt đáp án', exact: true }).click()
+              await expect(p2Page.locator('#feedback')).toContainText('Chưa nộp đáp án')
+            } else {
+              await p2Page.locator('.answers button.answer').nth(rightIdx).click()
+            }
           }
 
-          // Both players answered -> round auto-closes into Reveal!
-          await expect(hostPage.locator('#hostPrimaryActionBtn')).toBeEnabled()
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toHaveText(/MỞ CÂU TIẾP THEO|TỔNG KẾT CHẶNG/)
           if (sIdx === 0 && qIdx === 0) {
             await expect(screenPage.locator('.answer.correct')).toBeVisible()
-            await expect(p2Page.locator('#feedback')).toContainText('+30 điểm')
+            await expect(p2Page.locator('#feedback')).toContainText('Trả lời sai')
             const mobileWidth = p2Page.viewportSize().width
             for (const target of [
               p2Page.getByRole('button', { name: 'Bật âm thanh' }),
@@ -224,7 +234,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
               expect(box).not.toBeNull()
               expect(box.x + box.width).toBeLessThanOrEqual(mobileWidth)
             }
-            await p2Page.screenshot({ path: info.outputPath('live-mobile-retry.png'), fullPage: true })
+            await p2Page.screenshot({ path: info.outputPath('live-mobile-wrong.png'), fullPage: true })
             await screenPage.screenshot({
               path: info.outputPath('live-projector-1920-reveal.png'),
               fullPage: true,
@@ -452,7 +462,7 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       await delay(5_000)
       await phoneCtx.setOffline(false)
       await phonePage.reload()
-      await expect(phonePage.locator('#feedback')).toContainText('Hết giờ!')
+      await expect(phonePage.locator('#feedback')).toContainText('Chưa nộp đáp án')
       await phonePage.screenshot({ path: info.outputPath('live-mobile-timeout.png'), fullPage: true })
 
       // Confirm the restored host can move ahead and discard Q2 in progress.

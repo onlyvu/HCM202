@@ -574,6 +574,8 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
         ? 'MỞ MINIGAME TRANH TOP →'
         : `SANG CHẶNG ${snapshot.currentStageIndex + 2}/5 →`
     }
+  } else if (snapshot.phase === 'question') {
+    primaryActionLabel = 'Chốt đáp án'
   } else if (snapshot.phase === 'reveal') {
     if (snapshot.revealedRound?.kind === 'bamboo') {
       primaryActionLabel = '🏆 CÔNG BỐ BỤC TRAO GIẢI CHUNG CUỘC →'
@@ -625,9 +627,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
           {(snapshot.phase === 'question' || snapshot.phase === 'minigame') && (
             <span className="status-pill">
               Hoàn tất vòng: <b>{snapshot.progress.completedRound}</b>/{snapshot.progress.competing}
-              {snapshot.progress.retryingRound > 0
-                ? ` · Thử lại: ${snapshot.progress.retryingRound}`
-                : ''}
+
             </span>
           )}
         </div>
@@ -926,9 +926,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                       <div className="feedback">
                         <strong>
                           ✓ Đúng: {snapshot.revealedRound.correctCount}/
-                          {snapshot.progress.competing} (Thử lại:{' '}
-                          {snapshot.revealedRound.retryCorrectCount} · Hết giờ:{' '}
-                          {snapshot.revealedRound.timeoutCount})
+                          {snapshot.progress.competing} · Bỏ trống: {snapshot.revealedRound.unansweredCount}
                         </strong>
                         {snapshot.revealedRound.explanation}
                       </div>
@@ -1185,7 +1183,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               className="primary-btn"
               disabled={primaryActionDisabled}
               onClick={() =>
-                void sendHostCommand(snapshot.phase === 'lobby' ? 'start' : 'next')
+                void sendHostCommand(snapshot.phase === 'lobby' ? 'start' : snapshot.phase === 'question' ? 'close_question' : 'next')
               }
             >
               {primaryActionLabel}

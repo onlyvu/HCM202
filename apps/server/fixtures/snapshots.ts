@@ -234,6 +234,7 @@ export const FIXTURE_PLAYER_OPEN_QUESTION: PlayerRoomSnapshot = {
   myRoundState: {
     kind: 'question',
     roundId: 'round-q1',
+    submittedOptionIndex: null,
     lockedWrongOptions: [],
     answeredCorrect: false,
     retryUsed: false,

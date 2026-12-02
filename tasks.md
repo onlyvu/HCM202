@@ -30,8 +30,8 @@
 
 ## D · Quiz, điểm và nhịp cuộc thi
 
-- [x] D1. Port 15 câu, giữ nguyên thứ tự bốn lựa chọn. Server chấm theo PLAN §4, khóa lựa chọn đã sai, đúng sau retry +30, hết giờ −30 sàn 0. Bonus combo tối đa 20. Kiểm thử biên deadline, câu trả lời trùng, hết giờ sau khi đã đúng. Tổng quiz tối đa 1.770.
-- [x] D2. Hiển thị câu đủ trên điện thoại, nút A–D dễ chạm, trạng thái gửi/xác nhận/thử lại. Màn chiếu không tiết lộ đáp án trước khi đóng. Sau công bố, biểu đồ mỗi người một phiếu ở lần chọn đầu, giải thích đúng nguyên văn; host điều khiển nhịp thảo luận.
+- [x] D1. Port 15 câu, giữ nguyên thứ tự bốn lựa chọn. Server nhận một đáp án mỗi người và chốt khi đủ lượt nộp, hết giờ hoặc quản trị viên bấm chốt. Sai hoặc bỏ trống −30 điểm, sàn 0. Bonus combo tối đa 20. Kiểm thử biên deadline, câu trả lời trùng, hết giờ sau khi đã đúng. Tổng quiz tối đa 1.770.
+- [x] D2. Hiển thị câu đủ trên điện thoại, nút A–D dễ chạm, trạng thái đang gửi, đã nộp và công bố. Màn chiếu không tiết lộ đáp án trước khi đóng. Sau công bố, biểu đồ mỗi người một phiếu ở lần chọn đầu, giải thích đúng nguyên văn; host điều khiển nhịp thảo luận.
 - [x] D3. Lưu snapshot hạng kiểu 1,2,2,4; giữ thứ tự vào giữa người đồng điểm. Hiện delta và khoảng cách đến mức điểm cao hơn, xử lý người dẫn đầu/đồng hạng đầu. Cuối chặng mở top 5 và người bứt phá, trao badge, chuyển bản đồ. Kiểm tra đủ người bằng điểm ở ranh giới bục giải.
 
 ## E · Ba minigame và tài sản

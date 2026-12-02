@@ -31,6 +31,9 @@ export function PlayerScreen({
   const [muted, setMuted] = useState<boolean>(() => audio.isMuted())
   const [lobbyTab, setLobbyTab] = useState<'role' | 'prep'>('role')
   const [pendingOption, setPendingOption] = useState<number | null>(null)
+  const [submitted, setSubmitted] = useState<{ roundId: string; optionIndex: number } | null>(null)
+  const answerInFlight = useRef<string | null>(null)
+  const lastQuizFeedback = useRef<string | null>(null)
   const [countdownSec, setCountdownSec] = useState<number>(3)
   const [kickedMsg, setKickedMsg] = useState<string | null>(null)
   const celebratedStageRef = useRef<number>(-1)
@@ -95,38 +98,37 @@ export function PlayerScreen({
     }
   }
 
+  const questionState = snapshot?.myRoundState?.kind === 'question' ? snapshot.myRoundState : null
+  const activeQuestionId = snapshot?.activeRound?.kind === 'question' ? snapshot.activeRound.roundId : null
+  const submittedOption = questionState?.submittedOptionIndex ??
+    (activeQuestionId && submitted?.roundId === activeQuestionId ? submitted.optionIndex : null)
+
+  useEffect(() => {
+    if (snapshot?.phase !== 'reveal' || snapshot.revealedRound?.kind !== 'question' ||
+      !questionState || questionState.roundId === lastQuizFeedback.current) return
+    lastQuizFeedback.current = questionState.roundId
+    if (questionState.submittedOptionIndex === null) return
+    audio.play(questionState.answeredCorrect ? 'correct' : 'wrong')
+    if (questionState.answeredCorrect) triggerFloatingPoints('+' + (questionState.awardedPoints ?? 0))
+  }, [audio, questionState, snapshot?.phase, snapshot?.revealedRound?.kind])
+
   const handleSelectAnswer = async (optionIndex: number) => {
-    if (!snapshot || snapshot.phase !== 'question' || !snapshot.activeRound) return
-    if (pendingOption !== null) return
+    if (!activeQuestionId || submittedOption !== null || answerInFlight.current === activeQuestionId) return
+    answerInFlight.current = activeQuestionId
     setPendingOption(optionIndex)
     try {
-      const ack = await emitSocketWithFallback<
-        CommandAck<{
-          isCorrect: boolean
-          lockedWrongOptions: number[]
-          retryUsed: boolean
-          provisionalPoints: number
-          newCombo: number
-        }>
-      >('player.answer', 'answer', {
-        roundId: snapshot.activeRound.roundId,
+      const ack = await emitSocketWithFallback<CommandAck>('player.answer', 'answer', {
+        roundId: activeQuestionId,
         optionIndex,
         commandId: createCommandId('ans'),
       })
-
-      if (ack.ok && ack.data) {
-        if (ack.data.isCorrect) {
-          audio.play('correct')
-          triggerFloatingPoints(`+${ack.data.provisionalPoints}`)
-        } else {
-          audio.play('wrong')
-        }
-        await refreshSnapshot()
-      } else {
-        await refreshSnapshot()
-      }
+      if (ack.ok) setSubmitted({ roundId: activeQuestionId, optionIndex })
+      await refreshSnapshot()
     } finally {
-      setPendingOption(null)
+      if (answerInFlight.current === activeQuestionId) {
+        answerInFlight.current = null
+        setPendingOption(null)
+      }
     }
   }
 
@@ -283,19 +285,18 @@ export function PlayerScreen({
                     <h3>🎮 Luật thi đấu trực tiếp</h3>
                     <ol>
                       <li>
-                        Cả lớp cùng trả lời <b>15 câu hỏi</b> qua 5 chặng theo hiệu lệnh của giảng
-                        viên ({snapshot.questionDurationSec} giây/câu).
+                        Cả lớp cùng trả lời <b>15 câu hỏi</b> qua 5 chặng theo hiệu lệnh của quản trị viên ({snapshot.questionDurationSec} giây/câu).
                       </li>
                       <li>
-                        Đúng ngay lần đầu nhận <b>50–100 điểm</b> theo tốc độ, cộng thưởng{' '}
+                        Trả lời đúng nhận <b>50–100 điểm</b> theo tốc độ, cộng thưởng{' '}
                         <b>Combo tối đa +20 điểm/câu</b>.
                       </li>
                       <li>
-                        Chọn sai sẽ khóa phương án đó và mất combo, nhưng được{' '}
-                        <b>chọn lại</b> trong thời hạn (đúng sau thử lại nhận <b>+30 điểm</b>).
+                        Mỗi câu chỉ được nộp <b>một đáp án</b>. Kết quả hiện khi cả lớp đã nộp,
+                        hết giờ hoặc quản trị viên chốt câu.
                       </li>
                       <li>
-                        Hết giờ chưa đúng bị <b>−30 điểm</b> (điểm tổng thấp nhất là 0).
+                        Trả lời sai hoặc bỏ trống bị <b>−30 điểm</b> (điểm tổng thấp nhất là 0).
                       </li>
                       <li>
                         <b>3 Minigame tranh top (tối đa 300 điểm):</b> Ghép nhịp đoàn kết (sau chặng
@@ -465,36 +466,17 @@ export function PlayerScreen({
 
                   <AnswerGrid
                     options={snapshot.activeRound.options}
-                    lockedWrongOptions={
-                      snapshot.myRoundState?.kind === 'question'
-                        ? snapshot.myRoundState.lockedWrongOptions
-                        : []
-                    }
-                    correctIndex={
-                      snapshot.myRoundState?.kind === 'question' &&
-                      snapshot.myRoundState.answeredCorrect
-                        ? // Highlight the player's winning choice without exposing answer to others
-                          undefined
-                        : null
-                    }
+                    submittedOption={submittedOption}
                     pendingOption={pendingOption}
-                    disabled={
-                      snapshot.myRoundState?.kind === 'question' &&
-                      snapshot.myRoundState.answeredCorrect
-                    }
                     onSelect={(idx) => void handleSelectAnswer(idx)}
                   />
 
-                  {snapshot.myRoundState?.kind === 'question' &&
-                    snapshot.myRoundState.answeredCorrect && (
-                      <div id="feedback" className="feedback" aria-live="polite">
-                        <strong>
-                          ✓ Chính xác! Tạm tính +{snapshot.myRoundState.awardedPoints ?? 0} điểm
-                          {snapshot.myRoundState.retryUsed ? ' (trả lời lại)' : ''}
-                        </strong>
-                        ⏳ Chờ cả lớp hoàn tất để quản trị viên công bố lời giải và bảng hạng...
-                      </div>
-                    )}
+                  {submittedOption !== null && (
+                    <div id="feedback" className="feedback" role="status">
+                      <strong>✓ Đã nộp đáp án</strong>
+                      Chờ chốt câu để xem kết quả.
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -565,19 +547,19 @@ export function PlayerScreen({
                         style={{
                           color:
                             snapshot.myRoundState?.kind === 'question' &&
-                            snapshot.myRoundState.timedOut
+                            !snapshot.myRoundState.answeredCorrect
                               ? 'var(--red)'
                               : 'var(--green)',
                         }}
                       >
                         {snapshot.myRoundState?.kind === 'question'
                           ? snapshot.myRoundState.timedOut
-                            ? `⏰ Hết giờ! ${snapshot.myRoundState.awardedPoints ?? 0} điểm`
-                            : `✓ Đã chốt +${snapshot.myRoundState.awardedPoints ?? 0} điểm (Cơ bản: +${snapshot.myRoundState.basePoints ?? 0}${
-                                snapshot.myRoundState.bonusPoints
-                                  ? ` · Combo: +${snapshot.myRoundState.bonusPoints}`
-                                  : ''
-                              })`
+                            ? '⏰ Chưa nộp đáp án · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
+                            : !snapshot.myRoundState.answeredCorrect
+                              ? '✕ Trả lời sai · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
+                              : '✓ Chính xác! +' + (snapshot.myRoundState.awardedPoints ?? 0) +
+                                ' điểm (Cơ bản: +' + (snapshot.myRoundState.basePoints ?? 0) +
+                                (snapshot.myRoundState.bonusPoints ? ' · Combo: +' + snapshot.myRoundState.bonusPoints : '') + ')'
                           : 'Kết quả câu hỏi'}
                       </strong>
                       {snapshot.revealedRound.explanation}

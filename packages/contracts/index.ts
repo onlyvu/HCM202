@@ -63,7 +63,7 @@ export interface Command {
 }
 
 export interface HostCommand extends Command {
-  action: 'start' | 'next' | 'lock_lobby' | 'unlock_lobby' | 'kick' | 'finish'
+  action: 'start' | 'next' | 'lock_lobby' | 'unlock_lobby' | 'kick' | 'close_question' | 'finish'
   targetParticipantId?: string
 }
 
@@ -289,6 +289,7 @@ export interface SpecialHonors {
 export interface PlayerQuestionRoundState {
   kind: 'question'
   roundId: string
+  submittedOptionIndex: number | null
   lockedWrongOptions: number[]
   answeredCorrect: boolean
   retryUsed: boolean

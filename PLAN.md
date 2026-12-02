@@ -15,7 +15,7 @@ Nguồn đối chiếu là [Hành trình kết nối năm châu.html](idea/Hành
 | Màn nhập họ tên, MSSV 6–12 ký tự, vai sứ giả hòa bình, hướng dẫn ôn tập | Bắt buộc nhập họ tên và MSSV sau khi quét QR. Đưa vai trò và ôn tập vào sảnh để sinh viên đến sớm có việc làm. |
 | Bản đồ với năm chặng Việt Nam → Châu Á – Châu Phi → Châu Âu → Châu Mỹ → Toàn thế giới | Giữ tên, vị trí nút, biểu tượng và thứ tự. Trên máy chiếu, đường đi sáng lên theo tiến độ chung. Host mở chặng tiếp theo. |
 | Mảng stages chứa 3 câu/chặng, 4 lựa chọn/câu, đáp án và giải thích | Nhập đủ 15 câu vào bộ nội dung có phiên bản. Server chỉ gửi lựa chọn khi mở câu và gửi lời giải khi công bố. Kiểm tra tiếng Việt, thứ tự, đáp án khi nhập. |
-| Quiz 15 giây, thử lại sau khi sai, combo, điểm nổi, hết giờ bị trừ điểm | Giữ lượt thử lại, giới hạn thưởng combo ở 20 điểm/câu. Chuyển việc bấm giờ, ghi nhận lượt và chấm điểm sang server. |
+| Quiz 15 giây, thử lại sau khi sai, combo, điểm nổi, hết giờ bị trừ điểm | Phòng trực tuyến nhận một đáp án mỗi người, công bố khi đủ lượt nộp, hết giờ hoặc quản trị viên chốt. Thưởng combo tối đa 20 điểm/câu. |
 | Huy hiệu, confetti, sáu đốt tre trên Canvas, chứng nhận Canvas | Thưởng huy hiệu theo chặng như bản mẫu, cùng mở vòng tre sau chặng 5. Xuất chứng nhận cá nhân từ kết quả đã chốt. |
 | Đỏ đô #671923, đỏ #a91f2b, vàng #f3c65e, nền kem #fff8e9, Be Vietnam Pro | Tách màu, font và thành phần nút/thẻ thành bộ dùng chung. Làm riêng bố cục điều khiển host, màn chiếu xa và màn hình dọc. |
 
@@ -24,18 +24,18 @@ Nguồn đối chiếu là [Hành trình kết nối năm châu.html](idea/Hành
 | Điểm vào | Thao tác và phản hồi bắt buộc |
 |---|---|
 | Dashboard /admin | Đăng nhập host. Trang đầu hiển thị “Tạo phòng”, phòng đang điều khiển và lịch sử buổi. Form tạo phòng có tên buổi, bộ nội dung, sức chứa, thời lượng câu mặc định 15 giây. Xác nhận tạo sẽ mở bàn điều khiển. |
-| Điều khiển /host/:room | Ở sảnh hiển thị PIN, QR, sao chép link, số đã vào, danh sách, kết nối và nút loại người chơi. “Bắt đầu” bật từ 1 người. Khi chơi hiển thị câu hiện tại, thời gian, số hoàn tất/tổng dự thi, số đang thử lại và số mất kết nối. Sau lời giải có nút hiện hạng, chuyển câu/chặng. Kết thúc sớm cần xác nhận và ghi rõ kết quả một phần. |
+| Điều khiển /host/:room | Ở sảnh hiển thị PIN, QR, sao chép link, số đã vào, danh sách, kết nối và nút loại người chơi. “Bắt đầu” bật từ 1 người. Khi chơi hiển thị câu hiện tại, thời gian, số đã nộp/tổng dự thi và số mất kết nối. Sau lời giải có nút hiện hạng, chuyển câu/chặng. Kết thúc sớm cần xác nhận và ghi rõ kết quả một phần. |
 | Màn chiếu /screen/:room | Host mở tab riêng qua liên kết chỉ xem. Sảnh có QR lớn, PIN chữ lớn và URL gõ tay. Trong trận ưu tiên cỡ chữ câu hỏi, 4 phương án, đồng hồ, số người hoàn tất. Sau khi đóng câu hiện biểu đồ lựa chọn đầu tiên, số bỏ trống, giải thích, top 5 và bản đồ. Thử đọc từ cuối lớp. |
 | Tham gia /join | QR chứa URL HTTPS kèm PIN. Link lỗi cho phép nhập lại PIN. Form hiển thị tên phòng để xác nhận. Kiểm tra họ tên sau khi bỏ khoảng trắng thừa và MSSV gồm 6–12 chữ/số theo prototype. Xử lý tên rỗng, phòng đầy/khóa/hết hạn ngay tại form. Cho phép tên trùng, thêm hậu tố hiển thị. MSSV trùng thì hướng dẫn khôi phục phiên hoặc liên hệ host. |
-| Điện thoại khi chơi | Sảnh xác nhận đã vào đúng phòng. Tới giờ tự chuyển màn dù đang xem ôn tập. Hiện nguyên văn câu và đáp án để người ngồi xa vẫn chơi được. Chạm đáp án có trạng thái đang gửi, server xác nhận rồi mới hiện đúng/sai. Sau khi hoàn tất hiện “Chờ cả lớp”, khi công bố hiện giải thích và hạng của chính mình. |
+| Điện thoại khi chơi | Sảnh xác nhận đã vào đúng phòng. Tới giờ tự chuyển màn dù đang xem ôn tập. Hiện nguyên văn câu và đáp án để người ngồi xa vẫn chơi được. Chạm đáp án để nộp một lần. Server xác nhận đã nộp, rồi hiển thị đúng/sai, lời giải và hạng cá nhân khi chốt. |
 | Tổng kết | Máy chiếu hiện bục top 3, host xem toàn bảng và tải CSV. Điện thoại hiện hạng, tổng điểm, bộ huy hiệu và tải chứng nhận PNG. Chơi lại tạo mã phòng và bảng điểm mới. |
 
 ## 4. Điều phối trận và luật điểm
 
 1. **Sảnh.** Sinh PIN ngẫu nhiên 6 chữ số, kiểm tra duy nhất trong các phòng hoạt động. QR vẫn dùng được khi chiếu lại. Host có thể khóa/mở sảnh trước giờ thi. Bấm bắt đầu sẽ chốt danh sách dự thi, khóa lượt mới, cho phép người đã vào nối lại. Màn chiếu chạy đếm ngược 3–2–1, sau đó giới thiệu chặng.
-2. **Mở câu.** Server ghi mã vòng, thời điểm mở và hạn đóng. Thiết bị hiển thị thời gian còn lại từ đồng hồ server đã đồng bộ. Người chơi có thể chọn mỗi phương án một lần trong thời hạn. Sai thì khóa phương án vừa chọn và reset combo. Đúng thì khóa cả câu. Đóng khi hết giờ hoặc mọi người đã hoàn tất. Người rớt mạng vẫn có thời gian quay lại đến hạn chung.
-3. **Chấm.** Đúng lần đầu nhận 50 + round(50 × thời gian còn lại / thời lượng câu), cộng min(20, 10 × (combo mới − 1)). Đúng sau khi thử lại nhận 30, combo bắt đầu lại ở 1. Hết giờ mà chưa đúng trừ 30, tổng điểm thấp nhất là 0. Ví dụ còn nửa thời gian và combo mới bằng 3 thì nhận 75 + 20 = 95. Ghi riêng điểm cơ bản, thưởng và phạt để host giải thích được kết quả.
-4. **Công bố.** Chốt mọi lượt trong giao dịch rồi phát đáp án, giải thích, phân bố và thứ hạng. Biểu đồ đếm lần chọn đầu của mỗi người để một người thử ba lần vẫn chỉ có một phiếu. Hiện thêm số trả lời đúng sau thử lại. Host chủ động chuyển tiếp. Sau câu thứ 3 của mỗi chặng, trình chiếu huy hiệu và mở điểm tiếp theo trên bản đồ. Bản online chỉ tính mỗi câu một lần trong phòng.
+2. **Mở câu.** Server ghi mã vòng, thời điểm mở và hạn đóng. Thiết bị hiển thị thời gian còn lại từ đồng hồ server đã đồng bộ. Mỗi người chỉ nộp một đáp án mỗi câu. Server chốt và công bố khi mọi người trong danh sách dự thi đã nộp, hết giờ hoặc quản trị viên bấm “Chốt đáp án”. Người rớt mạng vẫn có thời gian quay lại đến hạn chung.
+3. **Chấm.** Trả lời đúng nhận 50 + round(50 × thời gian còn lại / thời lượng câu), cộng min(20, 10 × (combo mới − 1)). Trả lời sai hoặc không nộp trước khi chốt bị trừ 30 điểm và mất combo, tổng điểm thấp nhất là 0. Ví dụ còn nửa thời gian và combo mới bằng 3 thì nhận 75 + 20 = 95. Ghi riêng điểm cơ bản, thưởng và phạt để host giải thích được kết quả.
+4. **Công bố.** Chốt mọi lượt trong giao dịch rồi phát đáp án, giải thích, phân bố và thứ hạng. Biểu đồ đếm một phiếu mỗi người. Kết quả đã lưu theo luật cũ vẫn giữ điểm gốc. Host chủ động chuyển tiếp. Sau câu thứ 3 của mỗi chặng, trình chiếu huy hiệu và mở điểm tiếp theo trên bản đồ. Bản online chỉ tính mỗi câu một lần trong phòng.
 5. **Biến động hạng.** Xếp theo tổng điểm giảm dần, đồng điểm đồng hạng kiểu 1, 2, 2, 4. Với người đồng hạng, hiển thị theo thứ tự vào phòng để danh sách ổn định. Sau mỗi câu lưu hạng trước/sau, hiển thị ↑2, ↓1 hoặc giữ hạng. Lần đầu ghi “Hạng đầu tiên”. Top 5 kèm dòng cá nhân kể cả khi đứng ngoài top. Đồng hạng khi trao giải hiển thị đầy đủ người cùng hạng.
 6. **Trồng tre.** Mỗi người thả sáu đốt bằng chạm hoặc Space. Giữ hệ tọa độ logic rộng 360, tâm 180, sai lệch tối đa 4 được 100 điểm, còn lại max(0, round(100 × (1 − độ lệch/55))). Tối đa 600 điểm kỹ thuật, quy đổi một lần thành round(điểm kỹ thuật / 6), tối đa 100 điểm thi đấu. Dùng quỹ đạo theo thời gian thay cho đếm frame. Server cấp lịch chuyển động và xử lý từng lệnh thả theo giờ server. Chạy thử trên Wi-Fi lớp để đo sai lệch hình/điểm trước khi duyệt đưa vào xếp hạng. Đề xuất giới hạn vòng 60 giây, giữ điểm các đốt đã xác nhận. Máy chiếu hiện số cây hoàn thành, điện thoại hiện kết quả từng đốt.
 7. **Kết thúc.** Chụp bảng hạng cuối sau vòng tre. Phòng đã kết thúc chỉ đọc. Nếu host kết thúc sớm, chỉ tổng hợp vòng đã chốt và đánh dấu buổi chưa hoàn thành trên báo cáo.
@@ -58,7 +58,7 @@ Nguồn đối chiếu là [Hành trình kết nối năm châu.html](idea/Hành
 | Giao tiếp | Hợp đồng |
 |---|---|
 | HTTP | Tạo/liệt kê phòng theo host, tham gia bằng PIN, lấy snapshot theo quyền, lấy kết quả cá nhân, xuất CSV theo phòng. Mỗi request kiểm tra phiên và quyền trên chính phòng đó. |
-| Host → server | start, next, kick, finish kèm roomId, expectedVersion, commandId. Từ chối lệnh sai giai đoạn. Hai tab cùng bấm chỉ chuyển một bước. |
+| Host → server | start, next, kick, close_question, finish kèm roomId, expectedVersion, commandId. Từ chối lệnh sai giai đoạn. Hai tab cùng bấm chỉ chuyển một bước. |
 | Player → server | answer(roundId, optionId, commandId), drop(roundId, segmentNo, commandId). Xác định người chơi từ phiên. Kiểm tra hạn, vòng, lựa chọn đã dùng và thứ tự đốt trước khi ghi. |
 | Server → phòng | lobby.updated, phase.changed, progress.updated, results.revealed, ranks.updated, game.finished mang roomVersion, serverTime và dữ liệu được phép hiển thị. Gộp cập nhật số người trả lời theo khoảng 200 ms. |
 | Server → cá nhân | ack có commandId, kết quả riêng, trạng thái đáp án đã khóa. Khi kết nối lại gửi snapshot của vòng, hạn, combo, lượt đã nộp và hạng gần nhất. |
@@ -74,7 +74,7 @@ Nguồn đối chiếu là [Hành trình kết nối năm châu.html](idea/Hành
 | Vào sảnh | Thẻ tên xuất hiện, số người cập nhật | Chuông nhẹ ở máy chiếu, gộp chuông khi nhiều người vào cùng lúc |
 | Bắt đầu / mở chặng | Đếm ngược, camera bản đồ chuyển đến nút, hiện tiêu đề chặng | Ba nhịp đếm và nhạc hiệu mở chặng ở máy chiếu |
 | Đang trả lời | Thanh thời gian chuyển cảnh báo dưới 5 giây, nút hiện dấu đã nhận | Nhịp tích tắc ở máy chiếu, âm chạm ngắn trên điện thoại nếu bật |
-| Điểm và combo | Nhãn điểm nổi, dấu đúng/sai và phản hồi thử lại | Hai âm sắc đúng/sai trên điện thoại, mặc định tắt để tránh vang cả lớp |
+| Điểm và combo | Nhãn điểm nổi, dấu đúng/sai lúc công bố | Hai âm sắc đúng/sai trên điện thoại, mặc định tắt để tránh vang cả lớp |
 | Công bố và đổi hạng | Cột kết quả lớn dần, hàng di chuyển theo hạng, ghi chênh lệch bằng chữ/số | Một nhạc hiệu khi mở bảng ở máy chiếu |
 | Huy hiệu / tre / tổng kết | Huy hiệu bung sáng, đốt tre hạ xuống, confetti trên bục giải | Tiếng chạm tre theo độ chính xác, nhạc hiệu hoàn thành một lần |
 
@@ -88,7 +88,7 @@ Tải trước âm thanh khi vào phòng, mở khóa phát âm bằng nút “B�
 |---|---|---|
 | 1 · Nội dung và UI, 2–3 ngày | Trích bộ đề, luật điểm, thành phần bản đồ, chứng nhận, token màu/font. Dựng wireframe dashboard, điện thoại và máy chiếu. | Đối chiếu đủ 5 chặng, 15 câu, 60 lựa chọn và lời giải. Duyệt hành trình trên một điện thoại và một màn chiếu. |
 | 2 · Phòng và sảnh, 3–4 ngày | Khởi tạo app/API/DB, migration, đăng nhập, tạo phòng, QR/PIN, phiên cá nhân, lobby và màn chiếu. | Hai điện thoại thật vào cùng phòng, thấy nhau trên máy chiếu, chờ host. Reload giữ đúng danh tính. Người ở phòng khác không thấy sự kiện. |
-| 3 · Quiz trực tiếp, 4–5 ngày | Máy trạng thái, đồng hồ, chấm thử lại/combo/timeout, thống kê, snapshot và khôi phục. | Chơi xuyên 15 câu. Kiểm tra trường hợp sát hạn, gửi lặp, host bấm hai lần, rớt mạng và khởi động lại server giữa câu. |
+| 3 · Quiz trực tiếp, 4–5 ngày | Máy trạng thái, đồng hồ, chấm điểm, combo và bỏ trống, thống kê, snapshot và khôi phục. | Chơi xuyên 15 câu. Kiểm tra trường hợp sát hạn, gửi lặp, host bấm hai lần, rớt mạng và khởi động lại server giữa câu. |
 | 4 · Hạng và trình diễn, 3–4 ngày | Top 5, đồng hạng, biến động cá nhân, chuyển chặng, badge, hiệu ứng và audio. | Bộ kết quả cố định cho ra đúng hạng trước/sau. Khi mute hoặc giảm chuyển động vẫn hiểu kết quả và theo được tiến trình. |
 | 5 · Ba minigame và kết quả, 7–10 ngày | Xây vòng ghép cặp và tình huống, duyệt nội dung, hiệu chỉnh quỹ đạo tre, xác nhận từng đốt, timeout, top cuối, chứng nhận và xuất CSV. | Chấm cùng quỹ đạo trên màn 60/120 Hz, tối đa 600 điểm kỹ thuật và 100 điểm thi đấu, reload không nhân đôi. CSV và chứng nhận khớp bảng cuối. |
 | 6 · Chạy thử và phát hành, 3–5 ngày | Dựng staging có HTTPS, kiểm thử tải, chạy một lớp thử, sửa lỗi, triển khai production và diễn tập phục hồi. | Host tự điều khiển được toàn buổi. Quét QR từ Wi-Fi và 4G, kết thúc, tải báo cáo và mở lại lịch sử thành công. |
@@ -96,7 +96,7 @@ Tải trước âm thanh khi vào phòng, mở khóa phát âm bằng nút “B�
 ## 8. Kịch bản kiểm tra trước buổi dạy
 
 - **Độ trễ.** Mô phỏng 1 phòng × 50, sau đó 1 × 250 và 10 × 50 người, dồn lượt gửi vào 2 giây cuối. Mục tiêu thử nghiệm p95 xác nhận dưới 500 ms trên mạng thử đã đo, cập nhật màn chiếu dưới 1 giây, tổng số kết quả bằng số người dự thi. Ghi riêng độ trễ mạng và xử lý server khi vượt ngưỡng.
-- **Công bằng.** Kiểm thử bảng điểm bằng đồng hồ giả lập tại lúc mở, giữa thời lượng câu và đúng hạn đóng. Quy ước nhận tại hoặc sau deadline là hết hạn. Kiểm tra sai rồi đúng, hết giờ khi đang 0 điểm, đồng hạng, người rớt mạng và sáu lần thả tre.
+- **Công bằng.** Kiểm thử bảng điểm bằng đồng hồ giả lập tại lúc mở, giữa thời lượng câu và đúng hạn đóng. Quy ước nhận tại hoặc sau deadline là hết hạn. Kiểm tra từ chối lượt nộp lại sau khi chọn sai, hết giờ khi đang 0 điểm, đồng hạng, người rớt mạng và sáu lần thả tre.
 - **Sự cố lớp học.** Tắt Wi-Fi điện thoại rồi vào lại, refresh máy chiếu, đóng/mở tab host, restart dịch vụ sau khi ghi điểm nhưng trước khi broadcast. Cả ba giao diện phải trở về cùng vòng và cùng kết quả đã ghi.
 - **Khả dụng.** Safari iPhone và Chrome Android màn nhỏ, tiếng Việt dài, QR đọc được từ hàng cuối, nút đáp án thao tác bằng một tay, màn chiếu 16:9, chứng nhận tên có dấu, CSV mở đúng UTF-8.
 - **Vận hành.** Staging và production có cơ sở dữ liệu riêng. Chạy migration và nạp phiên bản nội dung trước khi mở phòng. Theo dõi số socket/phòng, lỗi lệnh, độ trễ ack và lần khôi phục. Sao lưu DB và thử phục hồi. Khi cập nhật phiên bản, chờ phòng đang chơi kết thúc hoặc thông báo lịch bảo trì cho host.

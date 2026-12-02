@@ -107,15 +107,7 @@ export class GameEngine {
       cmd: PlayerAnswerCommand
       optIdx: number
       receivedAt: number
-      resolve: (
-        ack: CommandAck<{
-          isCorrect: boolean
-          lockedWrongOptions: number[]
-          retryUsed: boolean
-          provisionalPoints: number
-          newCombo: number
-        }>,
-      ) => void
+      resolve: (ack: CommandAck) => void
       reject: (err: unknown) => void
     }>
   >()
@@ -1152,6 +1144,30 @@ export class GameEngine {
           return
         }
 
+        if (cmd.action === 'close_question') {
+          if (room.phase !== 'question' || !room.active_round_id ||
+            !(await this.closeOpenRoundLocked(room.id, room.active_round_id, nowMs, tx))) {
+            ackOut = {
+              ok: false,
+              commandId: cmd.commandId,
+              code: 'WRONG_PHASE',
+              message: 'Chỉ chốt đáp án khi câu hỏi đang mở.',
+              roomVersion: curVersion,
+              serverTime: nowMs,
+            }
+            return
+          }
+          clearTimer = true
+          broadcastEvents = ['results.revealed', 'ranks.updated', 'phase.changed']
+          await saveReceipt({
+            ok: true,
+            commandId: cmd.commandId,
+            roomVersion: curVersion + 1,
+            serverTime: nowMs,
+          })
+          return
+        }
+
         if (cmd.action === 'lock_lobby' || cmd.action === 'unlock_lobby') {
           if (room.phase !== 'lobby') {
             ackOut = {
@@ -1523,9 +1539,10 @@ export class GameEngine {
     roomId: string,
     roundId: string,
     nowMs: number,
+    transaction?: Queryable,
   ): Promise<boolean> {
     let committed = false
-    await this.db.transaction(async (tx) => {
+    const commit = async (tx: Queryable) => {
       const rRes = await tx.query<RoomRow>('SELECT * FROM rooms WHERE id = $1 FOR UPDATE', [roomId])
       const room = rRes.rows[0]
       if (!room || !room.is_active || room.phase === 'finished') return
@@ -1640,9 +1657,9 @@ export class GameEngine {
               nextTotal = sc.newTotalScore
             }
           } else {
-            timeoutCount += 1
+            if (atts.length === 0) timeoutCount += 1
             const sc = scoreQuizTimeout(curTotal)
-            outcome = 'timeout'
+            outcome = atts.length > 0 ? 'incorrect' : 'timeout'
             penaltyPts = sc.penaltyPoints
             awardedPts = sc.awardedPoints
             nextCombo = 0
@@ -1690,7 +1707,7 @@ export class GameEngine {
         summary.retryCorrectCount = retryCorrectCount
         summary.correctCount = correctCount
         summary.timeoutCount = timeoutCount
-        summary.completedCount = correctCount
+        summary.completedCount = competing.length - unansweredCount
       } else if (round.kind === 'pairs') {
         const m = content.minigames.pairs
         const subRes = await tx.query<{
@@ -1994,9 +2011,14 @@ export class GameEngine {
       )
 
       committed = true
-    })
+    }
 
-    if (committed) this.clearRoomDeadlineTimer(roomId)
+    if (transaction) {
+      await commit(transaction)
+    } else {
+      await this.db.transaction(commit)
+      if (committed) this.clearRoomDeadlineTimer(roomId)
+    }
     return committed
   }
 
@@ -2007,15 +2029,7 @@ export class GameEngine {
   async submitQuizAnswer(
     participantId: string,
     cmd: PlayerAnswerCommand,
-  ): Promise<
-    CommandAck<{
-      isCorrect: boolean
-      lockedWrongOptions: number[]
-      retryUsed: boolean
-      provisionalPoints: number
-      newCombo: number
-    }>
-  > {
+  ): Promise<CommandAck> {
     if (!cmd.roomId || !cmd.roundId || !cmd.commandId) {
       throw new EngineError('INVALID_PAYLOAD', 'Thiếu thông tin câu trả lời.', 400)
     }
@@ -2051,16 +2065,8 @@ export class GameEngine {
   }
 
   private async flushQuizAnswerBatch(roomId: string): Promise<void> {
-    type QuizAck = CommandAck<{
-      isCorrect: boolean
-      lockedWrongOptions: number[]
-      retryUsed: boolean
-      provisionalPoints: number
-      newCombo: number
-    }>
-
     let batchItems: NonNullable<ReturnType<typeof this.pendingAnswerBatches.get>> = []
-    const results = new Map<number, QuizAck>()
+    const results = new Map<number, CommandAck>()
     let closeTargetRoundId: string | null = null
     let scheduleProgress = false
     let closedSuccessfully = false
@@ -2097,14 +2103,15 @@ export class GameEngine {
             'SELECT actor_scope, command_id, response_json FROM command_receipts WHERE room_id = $1 AND command_id = ANY($2::text[])',
             [roomId, cmdIds],
           )
-          const receiptMap = new Map<string, QuizAck>()
+          const receiptMap = new Map<string, CommandAck>()
           for (const row of receiptRes.rows) {
             const parsed = (
               typeof row.response_json === 'string'
                 ? JSON.parse(row.response_json)
                 : row.response_json
-            ) as QuizAck
-            receiptMap.set(`${row.actor_scope}::${row.command_id}`, parsed)
+            ) as CommandAck
+            const { data: _legacyData, ...receipt } = parsed
+            receiptMap.set(`${row.actor_scope}::${row.command_id}`, receipt)
           }
 
           // 2. Load participants & active round once
@@ -2117,11 +2124,7 @@ export class GameEngine {
 
           let activeRound: RoundRow | null = null
           let correctIdx = -1
-          const attemptsByPlayer = new Map<
-            string,
-            Array<{ option_index: number; is_correct: boolean }>
-          >()
-          const completedPlayerIds = new Set<string>()
+          const submittedPlayerIds = new Set<string>()
 
           if (room.phase === 'question' && room.active_round_id) {
             const rdRes = await tx.query<RoundRow>(
@@ -2133,20 +2136,13 @@ export class GameEngine {
               const content = await this.getContent(room.game_version, tx)
               correctIdx = content.questionsById.get(activeRound.question_id)?.correctIndex ?? -1
 
-              const attRes = await tx.query<{
-                participant_id: string
-                option_index: number
-                is_correct: boolean
-              }>(
-                'SELECT participant_id, option_index, is_correct FROM attempts WHERE round_id = $1 ORDER BY attempt_no ASC',
+              const attRes = await tx.query<{ participant_id: string }>(
+                'SELECT DISTINCT participant_id FROM attempts WHERE round_id = $1',
                 [activeRound.id],
               )
-              for (const a of attRes.rows) {
-                const list = attemptsByPlayer.get(a.participant_id) ?? []
-                const ok = Boolean(a.is_correct)
-                list.push({ option_index: Number(a.option_index), is_correct: ok })
-                attemptsByPlayer.set(a.participant_id, list)
-                if (ok) completedPlayerIds.add(a.participant_id)
+              for (const { participant_id } of attRes.rows) {
+                const player = playerById.get(participant_id)
+                if (player?.is_competing && !player.kicked) submittedPlayerIds.add(participant_id)
               }
             }
           }
@@ -2154,7 +2150,7 @@ export class GameEngine {
           const newAttemptRows: Array<
             [string, string, string, string, number, number, boolean, number, string]
           > = []
-          const newReceiptRows: Array<[string, string, string, QuizAck, number]> = []
+          const newReceiptRows: Array<[string, string, string, CommandAck, number]> = []
 
           for (let idx = 0; idx < items.length; idx++) {
             const item = items[idx]!
@@ -2212,83 +2208,37 @@ export class GameEngine {
               continue
             }
 
-            const prevAtts = attemptsByPlayer.get(item.participantId) ?? []
-            if (prevAtts.some((a) => a.is_correct)) {
+            if (submittedPlayerIds.has(item.participantId)) {
               results.set(idx, {
                 ok: false,
                 commandId: item.cmd.commandId,
                 code: 'ALREADY_ANSWERED',
-                message: 'Bạn đã hoàn tất câu hỏi này.',
+                message: 'Bạn đã nộp đáp án cho câu hỏi này.',
                 roomVersion: curVersion,
                 serverTime: item.receivedAt,
               })
               continue
             }
 
-            if (prevAtts.some((a) => a.option_index === item.optIdx)) {
-              results.set(idx, {
-                ok: false,
-                commandId: item.cmd.commandId,
-                code: 'OPTION_LOCKED',
-                message: 'Phương án này đã chọn trước đó.',
-                roomVersion: curVersion,
-                serverTime: item.receivedAt,
-              })
-              continue
-            }
-
-            const isCorrect = item.optIdx === correctIdx
-            const nextAttemptNo = prevAtts.length + 1
-            const lockedWrongOptions = prevAtts.map((a) => a.option_index)
-            if (!isCorrect) lockedWrongOptions.push(item.optIdx)
-
-            let provisionalPoints = 0
-            let newCombo = 0
-            if (isCorrect) {
-              if (prevAtts.length === 0) {
-                const sc = scoreQuizFirstTry(
-                  deadlineMs - item.receivedAt,
-                  Number(activeRound.duration_ms),
-                  Number(player.combo),
-                  Number(player.total_score),
-                )
-                provisionalPoints = sc.awardedPoints
-                newCombo = sc.newCombo
-              } else {
-                const sc = scoreQuizRetry(Number(player.total_score))
-                provisionalPoints = sc.awardedPoints
-                newCombo = sc.newCombo
-              }
-              completedPlayerIds.add(item.participantId)
-            }
-
-            prevAtts.push({ option_index: item.optIdx, is_correct: isCorrect })
-            attemptsByPlayer.set(item.participantId, prevAtts)
+            submittedPlayerIds.add(item.participantId)
 
             newAttemptRows.push([
               `att-${randomUUID()}`,
               room.id,
               activeRound.id,
               item.participantId,
-              nextAttemptNo,
+              1,
               item.optIdx,
-              isCorrect,
+              item.optIdx === correctIdx,
               item.receivedAt,
               item.cmd.commandId,
             ])
 
-            const ack: QuizAck = {
+            const ack: CommandAck = {
               ok: true,
               commandId: item.cmd.commandId,
               roomVersion: curVersion,
               serverTime: item.receivedAt,
-              data: {
-                isCorrect,
-                lockedWrongOptions,
-                retryUsed: nextAttemptNo > 1,
-                provisionalPoints,
-                newCombo,
-              },
             }
             results.set(idx, ack)
             receiptMap.set(receiptKey, ack)
@@ -2323,21 +2273,14 @@ export class GameEngine {
             )
           }
 
-          if (activeRound && competingCount > 0 && completedPlayerIds.size >= competingCount) {
+          if (activeRound && competingCount > 0 && submittedPlayerIds.size === competingCount) {
             closeTargetRoundId = activeRound.id
           }
-        })
-
-        if (closeTargetRoundId) {
-          closedSuccessfully = await this.closeOpenRoundLocked(
-            roomId,
-            closeTargetRoundId,
-            this.now(),
-          )
-          if (closedSuccessfully) {
-            scheduleProgress = false
+          if (closeTargetRoundId) {
+            closedSuccessfully = await this.closeOpenRoundLocked(roomId, closeTargetRoundId, this.now(), tx)
           }
-        }
+        })
+        if (closedSuccessfully) this.clearRoomDeadlineTimer(roomId)
       })
 
       if (batchItems.length === 0) return

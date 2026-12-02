@@ -55,7 +55,7 @@ export function scoreQuizRetry(currentTotalScore: number): QuizScoreResult {
 }
 
 /**
- * Scores a round timeout (did not answer right before deadline) per PLAN §4:
+ * Scores a question without a correct answer per PLAN §4:
  * -30 points, total score floored at 0, combo resets to 0.
  */
 export function scoreQuizTimeout(currentTotalScore: number): QuizScoreResult {

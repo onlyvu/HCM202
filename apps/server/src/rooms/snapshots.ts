@@ -29,7 +29,6 @@ import {
   computeSpecialHonors,
   findStageBiggestClimber,
 } from '../scoring/ranking.ts'
-import { scoreQuizFirstTry, scoreQuizRetry } from '../scoring/quiz.ts'
 
 export function toNum(val: unknown): number {
   if (typeof val === 'number') return val
@@ -407,7 +406,6 @@ export async function buildRoomSnapshots(
   }
 
   let completedRound = 0
-  let retryingRound = 0
   let completedBambooTrees = 0
 
   const participantRoundStates = new Map<
@@ -422,15 +420,11 @@ export async function buildRoomSnapshots(
     }
     if (targetRound.kind === 'question') {
       const atts = attemptsByParticipant.get(p.id) ?? []
-      const hasRight = atts.some((a) => a.is_correct)
-      if (hasRight) {
+      if (atts.length > 0) {
         completedRound += 1
         participantRoundStates.set(p.id, 'completed')
       } else if (targetRound.status === 'committed') {
         participantRoundStates.set(p.id, 'timeout')
-      } else if (atts.length > 0) {
-        retryingRound += 1
-        participantRoundStates.set(p.id, 'retrying')
       } else {
         participantRoundStates.set(p.id, 'idle')
       }
@@ -693,7 +687,7 @@ export async function buildRoomSnapshots(
     online: onlineCount,
     kicked: kickedCount,
     completedRound,
-    retryingRound,
+    retryingRound: 0,
     completedBambooTrees,
   }
 
@@ -873,59 +867,25 @@ export async function buildRoomSnapshots(
     const ranked = rankByParticipant.get(pRow.id)
 
     let myRoundState: PlayerRoundState | null = null
-    let displayCombo = Number(pRow.combo)
+    const displayCombo = Number(pRow.combo)
 
     if (targetRound) {
       if (targetRound.kind === 'question') {
         const atts = attemptsByParticipant.get(pRow.id) ?? []
-        const lockedWrong = atts.filter((a) => !a.is_correct).map((a) => a.option_index)
-        const winningAtt = atts.find((a) => a.is_correct)
         const committedRes = resultByParticipant.get(pRow.id)
-
-        let awardedPoints: number | null = committedRes?.awarded_points ?? null
-        let basePoints: number | null = committedRes?.base_points ?? null
-        let bonusPoints: number | null = committedRes?.bonus_points ?? null
-        let penaltyPoints: number | null = committedRes?.penalty_points ?? null
-
-        if (!committedRes && targetRound.status === 'open') {
-          if (winningAtt) {
-            if (lockedWrong.length === 0) {
-              const remMs = Math.max(0, toNum(targetRound.deadline) - winningAtt.received_at)
-              const prov = scoreQuizFirstTry(
-                remMs,
-                Number(targetRound.duration_ms),
-                Number(pRow.combo),
-                Number(pRow.total_score),
-              )
-              awardedPoints = prov.awardedPoints
-              basePoints = prov.basePoints
-              bonusPoints = prov.bonusPoints
-              penaltyPoints = 0
-              displayCombo = prov.newCombo
-            } else {
-              const prov = scoreQuizRetry(Number(pRow.total_score))
-              awardedPoints = prov.awardedPoints
-              basePoints = prov.basePoints
-              bonusPoints = 0
-              penaltyPoints = 0
-              displayCombo = 1
-            }
-          } else if (lockedWrong.length > 0) {
-            displayCombo = 0
-          }
-        }
-
+        const isCommitted = targetRound.status === 'committed'
         const qState: PlayerQuestionRoundState = {
           kind: 'question',
           roundId: targetRound.id,
-          lockedWrongOptions: lockedWrong,
-          answeredCorrect: Boolean(winningAtt),
-          retryUsed: lockedWrong.length > 0,
-          timedOut: committedRes?.outcome === 'timeout',
-          awardedPoints,
-          basePoints,
-          bonusPoints,
-          penaltyPoints,
+          submittedOptionIndex: atts[0]?.option_index ?? null,
+          lockedWrongOptions: isCommitted ? atts.filter((a) => !a.is_correct).map((a) => a.option_index) : [],
+          answeredCorrect: isCommitted && atts.some((a) => a.is_correct),
+          retryUsed: isCommitted && atts.length > 1,
+          timedOut: committedRes?.outcome === 'timeout' && atts.length === 0,
+          awardedPoints: committedRes?.awarded_points ?? null,
+          basePoints: committedRes?.base_points ?? null,
+          bonusPoints: committedRes?.bonus_points ?? null,
+          penaltyPoints: committedRes?.penalty_points ?? null,
         }
         myRoundState = qState
       } else if (targetRound.kind === 'pairs') {

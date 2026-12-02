@@ -332,7 +332,14 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
         commandId: 's1-q1',
       })
       assert.equal(ackS1.ok, true)
-      assert.equal(ackS1.data?.isCorrect, true)
+      assert.equal(ackS1.data, undefined)
+      const pending = await env.engine.getPlayerSnapshot(roomId, s1.participantId)
+      assert.equal(pending.myRoundState?.kind, 'question')
+      if (pending.myRoundState?.kind === 'question') {
+        assert.equal(pending.myRoundState.submittedOptionIndex, 1)
+        assert.equal(pending.myRoundState.answeredCorrect, false)
+        assert.equal(pending.myRoundState.awardedPoints, null)
+      }
 
       // s2 submits AT exact deadline (receivedAt === deadline) -> rejected as ROUND_EXPIRED & triggers close!
       env.setNow(q1Deadline)
@@ -350,7 +357,7 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
       assert.equal(snapReveal1.phase, 'reveal')
       assert.equal(snapReveal1.committedQuizCount, 1)
 
-      // Open Q2: s1 answers right immediately (provisional +110), s2 hasn't answered yet -> Host clicks EARLY FINISH!
+      // Q2: s1 submits, then the admin closes before s2 submits.
       const openQ2 = await env.engine.handleHostCommand(host.hostId, {
         roomId,
         commandId: 'open-q2',
@@ -365,31 +372,53 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
         commandId: 's1-q2',
       })
       assert.equal(ackS1Q2.ok, true)
-      assert.equal(ackS1Q2.data?.provisionalPoints, 110)
-      const ackS2Q2 = await env.engine.submitQuizAnswer(s2.participantId, {
+      const closeQ2 = {
         roomId,
-        roundId: q2RoundId,
-        optionIndex: 0,
-        commandId: 's2-q2',
+        commandId: 'close-q2',
+        expectedVersion: openQ2.snapshot.roomVersion,
+        action: 'close_question' as const,
+      }
+      const [closed, stale] = await Promise.all([
+        env.engine.handleHostCommand(host.hostId, closeQ2),
+        env.engine.handleHostCommand(host.hostId, { ...closeQ2, commandId: 'other-tab' }),
+      ])
+      assert.equal(closed.ack.ok, true)
+      assert.equal(closed.snapshot.phase, 'reveal')
+      assert.equal(stale.ack.code, 'STALE_VERSION')
+      assert.deepEqual((await env.engine.handleHostCommand(host.hostId, closeQ2)).ack, closed.ack)
+      assert.equal(closed.snapshot.revealedRound?.kind, 'question')
+      if (closed.snapshot.revealedRound?.kind === 'question') {
+        assert.equal(closed.snapshot.revealedRound.unansweredCount, 1)
+      }
+      assert.equal((await env.engine.getPlayerSnapshot(roomId, s1.participantId)).self.totalScore, 160)
+      const lateQ2 = await env.engine.submitQuizAnswer(s2.participantId, {
+        roomId, roundId: q2RoundId, optionIndex: 2, commandId: 'late-after-manual-close',
       })
-      assert.equal(ackS2Q2.ok, true)
-      assert.equal(ackS2Q2.data?.isCorrect, false)
+      assert.equal(lateQ2.code, 'ROUND_NOT_OPEN')
 
-      // Host ends game early while Q2 is still OPEN -> Q2 must be discarded for EVERYONE!
+      const openQ3 = await env.engine.handleHostCommand(host.hostId, {
+        roomId, commandId: 'open-q3', expectedVersion: closed.snapshot.roomVersion, action: 'next',
+      })
+      const draftQ3 = await env.engine.submitQuizAnswer(s1.participantId, {
+        roomId, roundId: openQ3.snapshot.activeRound!.roundId, optionIndex: 0, commandId: 's1-q3',
+      })
+      assert.equal(draftQ3.ok, true)
+
+      // Host ends game early while Q3 is still OPEN -> Q3 must be discarded for EVERYONE!
       const finish1 = await env.engine.handleHostCommand(host.hostId, {
         roomId,
         commandId: 'finish-early-1',
-        expectedVersion: openQ2.snapshot.roomVersion,
+        expectedVersion: openQ3.snapshot.roomVersion,
         action: 'finish',
       })
       assert.equal(finish1.ack.ok, true)
       assert.equal(finish1.snapshot.phase, 'finished')
       assert.equal(finish1.snapshot.finishReason, 'host_early')
-      assert.equal(finish1.snapshot.committedQuizCount, 1)
+      assert.equal(finish1.snapshot.committedQuizCount, 2)
 
-      // s1's final score is strictly Q1's 50 pts (provisional Q2 +110 was discarded cleanly!)
+      // Only the two closed questions contribute to the final score.
       const p1Final = await env.engine.getPlayerSnapshot(roomId, s1.participantId)
-      assert.equal(p1Final.self.totalScore, 50)
+      assert.equal(p1Final.self.totalScore, 160)
       assert.equal(p1Final.self.rank, 1)
       assert.equal(p1Final.phase, 'finished')
       assert.equal(p1Final.finishReason, 'host_early')
@@ -402,7 +431,7 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
         action: 'finish',
       })
       assert.equal(finish2.ack.ok, true)
-      assert.equal(finish2.snapshot.committedQuizCount, 1)
+      assert.equal(finish2.snapshot.committedQuizCount, 2)
     } finally {
       await env.cleanup()
     }
@@ -614,27 +643,45 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
             commandId: `c-${cmdSeq++}`,
           })
 
-          // The rest of the class first picks a wrong answer, then earns +30 on retry.
-          await Promise.all(tiedPlayers.map(async (tiedPlayer) => {
-            await env.engine.submitQuizAnswer(tiedPlayer.participantId, {
-              roomId: created.roomId,
-              roundId: rd.roundId,
-              optionIndex: wrongOpt,
-              commandId: `c-${cmdSeq++}`,
-            })
-            await env.engine.submitQuizAnswer(tiedPlayer.participantId, {
-              roomId: created.roomId,
-              roundId: rd.roundId,
-              optionIndex: rightOpt,
-              commandId: `c-${cmdSeq++}`,
-            })
-          }))
+          // A wrong submission locks the whole question while others can still answer.
+          const firstWrong = {
+            roomId: created.roomId,
+            roundId: rd.roundId,
+            optionIndex: wrongOpt,
+            commandId: 'c-' + cmdSeq++,
+          }
+          const player = tiedPlayers[0]!
+          const ack = await env.engine.submitQuizAnswer(player.participantId, firstWrong)
+          assert.equal(ack.ok, true)
+          assert.deepEqual(await env.engine.submitQuizAnswer(player.participantId, firstWrong), ack)
+          const retry = await env.engine.submitQuizAnswer(player.participantId, {
+            ...firstWrong, optionIndex: rightOpt, commandId: 'c-' + cmdSeq++,
+          })
+          assert.equal(retry.code, 'ALREADY_ANSWERED')
+          if (qInStage === 0) {
+            const pending = await env.engine.getPlayerSnapshot(created.roomId, player.participantId)
+            assert.equal(pending.phase, 'question')
+            assert.equal(pending.progress.completedRound, 2)
+            assert.equal(pending.myRoundState?.kind, 'question')
+            if (pending.myRoundState?.kind === 'question') {
+              assert.equal(pending.myRoundState.submittedOptionIndex, wrongOpt)
+              assert.deepEqual(pending.myRoundState.lockedWrongOptions, [])
+            }
+          }
+          const otherAcks = await Promise.all(tiedPlayers.slice(1).map((p) =>
+            env.engine.submitQuizAnswer(p.participantId, {
+              ...firstWrong, commandId: 'c-' + cmdSeq++,
+            }),
+          ))
+          assert.ok(otherAcks.every((submission) => submission.ok))
 
           const revSnap = await env.engine.getHostSnapshot(host.hostId, created.roomId)
           assert.equal(revSnap.phase, 'reveal')
           assert.equal(revSnap.revealedRound?.kind, 'question')
           if (revSnap.revealedRound?.kind === 'question') {
-            assert.equal(revSnap.revealedRound.retryCorrectCount, 49)
+            assert.equal(revSnap.revealedRound.correctCount, 1)
+            assert.equal(revSnap.revealedRound.timeoutCount, 0)
+            assert.equal(revSnap.revealedRound.retryCorrectCount, 0)
             assert.equal(revSnap.revealedRound.firstChoiceCounts[rightOpt], 1)
             assert.equal(revSnap.revealedRound.firstChoiceCounts[wrongOpt], 49)
           }
@@ -851,8 +898,8 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       assert.equal(csvText.trimEnd().split(/\r?\n/).length, 51)
       assert.ok(csvText.trimEnd().endsWith(bambooRanked ? ',Tính điểm' : ',Luyện tập'))
       assert.ok(csvText.includes(`SV300001,Nguyễn Minh Quân,1770,100,100,600,${bambooScore},${1970 + bambooScore}`))
-      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,450,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
-      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,450,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,-110,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,-110,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
     } finally {
       await app.close()
       await env.cleanup()

@@ -43,6 +43,7 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
   return (
     <>
       <div
+        className="qr-card-frame"
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -51,14 +52,15 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
           background: '#fffdf8',
           border: '2px solid #eadfce',
           borderRadius: 14,
-          padding: 16,
+          padding: 14,
           boxShadow: '0 8px 24px #533a1712',
+          maxWidth: '100%',
         }}
       >
         <div
           data-testid="room-qr-svg"
           className="room-qr"
-          style={{ width: size, height: size, maxWidth: '100%' }}
+          style={{ width: `min(100%, ${size}px)`, aspectRatio: '1 / 1' }}
           dangerouslySetInnerHTML={{ __html: svgMarkup }}
         />
         {allowZoom && (
@@ -82,16 +84,16 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
         >
           <div
             className="modal-card"
-            style={{ maxWidth: 560, width: '92vw' }}
+            style={{ maxWidth: 560, width: '92vw', maxHeight: '94dvh', overflowY: 'auto' }}
             onClick={(e) => e.stopPropagation()}
           >
             <span className="eyebrow">QUÉT MÃ THAM GIA LỚP HỌC</span>
-            <h2 style={{ fontSize: 42, letterSpacing: 4, margin: '8px 0', color: 'var(--red)' }}>
+            <h2 style={{ fontSize: 'clamp(28px, 5vw, 42px)', letterSpacing: 4, margin: '8px 0', color: 'var(--red)' }}>
               PIN: {pin}
             </h2>
             <div
               className="room-qr"
-              style={{ width: 'min(76vw, 420px)', margin: '12px auto' }}
+              style={{ width: 'min(76vw, 46dvh, 400px)', margin: '10px auto' }}
               dangerouslySetInnerHTML={{ __html: svgMarkup }}
             />
             <p style={{ fontWeight: 700, wordBreak: 'break-all', fontSize: 13 }}>{url}</p>

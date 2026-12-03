@@ -45,50 +45,30 @@ export function RankList({
     : false
 
   return (
-    <div className="rank-list" style={{ display: 'grid', gap: 10 }}>
+    <div className="rank-list">
       {entries.length === 0 && (
-        <p style={{ color: 'var(--muted)', margin: 0 }}>Chưa có dữ liệu xếp hạng.</p>
+        <p style={{ color: 'var(--muted)', margin: 0, fontSize: largeText ? 16 : 13.5 }}>
+          Chưa có dữ liệu xếp hạng.
+        </p>
       )}
       {entries.map((entry) => {
         const isSelf = entry.participantId === highlightParticipantId
         const delta = formatRankDeltaLabel(entry.isFirstRank, entry.rankDelta)
+        const rankTone =
+          entry.rank === 1
+            ? 'rank-1'
+            : entry.rank === 2
+              ? 'rank-2'
+              : entry.rank === 3
+                ? 'rank-3'
+                : ''
         return (
           <div
             key={`${entry.participantId}:${entry.rank}`}
-            className="rank-row"
+            className={`rank-row${largeText ? ' large' : ''}${isSelf ? ' is-self' : ''}`}
             data-rank-change={entry.rankDelta ? delta.tone : undefined}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: largeText ? '14px 18px' : '11px 14px',
-              background: isSelf ? '#fff3d6' : '#fffdf8',
-              border: isSelf ? '2px solid #d6a83f' : '1px solid #eadfce',
-              borderRadius: 10,
-              fontSize: largeText ? 18 : 14,
-            }}
           >
-            <strong
-              style={{
-                minWidth: largeText ? 44 : 36,
-                height: largeText ? 44 : 36,
-                borderRadius: '50%',
-                display: 'grid',
-                placeItems: 'center',
-                background:
-                  entry.rank === 1
-                    ? '#f3c65e'
-                    : entry.rank === 2
-                      ? '#e5e2dc'
-                      : entry.rank === 3
-                        ? '#e6c39c'
-                        : '#f2eadc',
-                color: 'var(--deep)',
-                fontWeight: 900,
-              }}
-            >
-              #{entry.rank}
-            </strong>
+            <strong className={`rank-badge ${rankTone}`}>#{entry.rank}</strong>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
@@ -101,7 +81,7 @@ export function RankList({
               >
                 {entry.displayName} {isSelf ? '(Bạn)' : ''}
               </div>
-              <div style={{ fontSize: largeText ? 13 : 11, color: 'var(--muted)', marginTop: 2 }}>
+              <div style={{ fontSize: largeText ? 13 : 11.5, color: 'var(--muted)', marginTop: 2 }}>
                 <span
                   style={{
                     fontWeight: 700,
@@ -123,49 +103,21 @@ export function RankList({
                   : `Cách hạng trên ${entry.pointsToNextRank} điểm`}
               </div>
             </div>
-            <b
-              style={{
-                fontSize: largeText ? 24 : 18,
-                color: 'var(--red)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {entry.totalScore} đ
-            </b>
+            <b className="rank-score">{entry.totalScore} đ</b>
           </div>
         )
       })}
 
       {!inList && selfFallback && selfFallback.rank !== null && (
-        <div
-          className="rank-row self-outside-top"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            padding: '12px 14px',
-            marginTop: 6,
-            background: '#fff3d6',
-            border: '2px dashed #c18b2e',
-            borderRadius: 10,
-          }}
-        >
-          <strong
-            style={{
-              minWidth: 38,
-              height: 38,
-              borderRadius: '50%',
-              display: 'grid',
-              placeItems: 'center',
-              background: '#fffaf0',
-              color: 'var(--deep)',
-            }}
-          >
+        <div className="rank-row self-outside-top">
+          <strong className="rank-badge" style={{ background: '#fffaf0' }}>
             #{selfFallback.rank}
           </strong>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800 }}>Vị trí của bạn · {selfFallback.displayName}</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+            <div style={{ fontWeight: 800, color: 'var(--deep)' }}>
+              Vị trí của bạn · {selfFallback.displayName}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
               {formatRankDeltaLabel(selfFallback.isFirstRank, selfFallback.rankDelta).text}
               {' · '}
               {selfFallback.isLeader
@@ -175,9 +127,7 @@ export function RankList({
                 : `Cách mức điểm trên ${selfFallback.pointsToNextRank} điểm`}
             </div>
           </div>
-          <b style={{ fontSize: 18, color: 'var(--red)', fontVariantNumeric: 'tabular-nums' }}>
-            {selfFallback.totalScore} đ
-          </b>
+          <b className="rank-score">{selfFallback.totalScore} đ</b>
         </div>
       )}
     </div>

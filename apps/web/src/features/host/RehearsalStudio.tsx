@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 
-const REHEARSAL_GAMES: ReadonlyArray<[string, string]> = [
-  ['pairs', 'Ghép nhịp đoàn kết'],
-  ['council', 'Bàn tròn sứ giả'],
-  ['bamboo', 'Trồng tre hòa bình'],
+const REHEARSAL_GAMES: ReadonlyArray<[string, string, string]> = [
+  ['pairs', 'Ghép nhịp đoàn kết', 'Tối đa 100 điểm · Nối 4 nguyên tắc với tình huống thực tiễn'],
+  ['council', 'Bàn tròn sứ giả', 'Tối đa 100 điểm · Chọn hành động ứng xử và lý giải tư tưởng'],
+  ['bamboo', 'Trồng tre hòa bình', 'Tối đa 100 điểm · Xếp 6 đốt tre thẳng tâm giữ nhịp chung'],
 ]
 
 const REHEARSAL_STAGES = [
@@ -24,21 +24,36 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
 
   return (
     <main className="studio">
-      <header style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
-          <strong>HCM202</strong>
-          <span>Bàn điều khiển quản trị viên</span>
+      <header>
+        <div className="studio-brand">
+          <span className="star" aria-hidden="true" style={{
+            display: 'inline-grid',
+            placeItems: 'center',
+            width: 34,
+            height: 34,
+            borderRadius: 10,
+            background: 'linear-gradient(145deg, #fff5db, #f7e4b2)',
+            border: '1px solid rgba(214, 168, 63, 0.5)',
+            color: '#c18b2e',
+            fontSize: 17,
+          }}>
+            ★
+          </span>
+          <div>
+            <strong style={{ display: 'block', lineHeight: 1.2 }}>HCM202</strong>
+            <span>Bàn điều khiển quản trị viên</span>
+          </div>
         </div>
         {(onOpenAdmin || onOpenJoin) && (
-          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <div className="studio-header-actions">
             {onOpenJoin && (
               <button type="button" className="ghost-btn" onClick={onOpenJoin}>
-                📱 Tham gia phòng (/join)
+                Tham gia phòng
               </button>
             )}
             {onOpenAdmin && (
               <button type="button" className="primary-btn" onClick={onOpenAdmin}>
-                Mở Phòng Trực Tuyến (/admin) <span>→</span>
+                Mở phòng trực tuyến <span>→</span>
               </button>
             )}
           </div>
@@ -47,13 +62,16 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
 
       <section className="hero">
         <div>
-          <small>PHÒNG DIỄN TẬP</small>
+          <span className="eyebrow">PHÒNG DIỄN TẬP · TƯ TƯỞNG HỒ CHÍ MINH</span>
           <h1>
             Hành trình kết nối
             <br />
             <em>năm châu</em>
           </h1>
-          <p>Xem hành trình, vật phẩm và các vòng thi trước giờ lên lớp.</p>
+          <p>
+            Xem trước lộ trình 5 chặng, bộ huy hiệu bảo vệ hòa bình và 3 minigame tranh top trước
+            giờ lên lớp.
+          </p>
         </div>
         <img src="/assets/ambassador.svg" alt="Sứ giả hòa bình" />
       </section>
@@ -66,13 +84,13 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
           ['Câu đã chốt', '0 / 15'],
         ].map(([k, v]) => (
           <article key={k}>
-            <small>{k}</small>
+            <span>{k}</span>
             <b>{v}</b>
           </article>
         ))}
       </section>
 
-      <nav>
+      <nav aria-label="Xem trước nội dung">
         {(
           [
             ['journey', 'Hành trình'],
@@ -92,18 +110,23 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
             {REHEARSAL_STAGES.map((n, i) => (
               <li key={n}>
                 <img src={`/assets/badge-${i + 1}.svg`} alt="" />
-                {n}
+                <div>
+                  <span style={{ display: 'block', fontSize: 10.5, letterSpacing: 1.2, color: 'var(--muted)', textTransform: 'uppercase' }}>
+                    Chặng {i + 1}
+                  </span>
+                  <span>{n}</span>
+                </div>
               </li>
             ))}
           </ol>
         </section>
       ) : (
         <section className="cards">
-          {REHEARSAL_GAMES.map(([id, name]) => (
+          {REHEARSAL_GAMES.map(([id, name, desc]) => (
             <article key={id}>
               <img src={`/assets/${id}.svg`} alt="" />
               <h2>{name}</h2>
-              <p>Tối đa 100 điểm</p>
+              <p>{desc}</p>
             </article>
           ))}
         </section>

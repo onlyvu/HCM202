@@ -52,11 +52,10 @@ export function StageMap({
                 <React.Fragment key={s.index}>
                   <button
                     type="button"
-                    className={`node ${done ? 'done' : unlocked ? '' : 'locked'}`}
+                    className={`node ${done ? 'done' : unlocked ? '' : 'locked'}${isCurrent ? ' current' : ''}`}
                     style={{
                       left: `${s.pos[0]}%`,
                       top: `${s.pos[1]}%`,
-                      outline: isCurrent ? '4px solid #f3c65e' : undefined,
                       cursor: interactive && unlocked ? 'pointer' : 'default',
                     }}
                     disabled={!interactive || !unlocked}
@@ -84,11 +83,12 @@ export function StageMap({
           {stages.map((s) => {
             const done = earnedSet.has(s.index)
             const unlocked = done || s.index <= currentStageIndex
+            const isCurrent = s.index === currentStageIndex && !done
             return (
               <button
                 key={s.index}
                 type="button"
-                className="stage-card"
+                className={`stage-card${isCurrent ? ' is-current' : done ? ' is-done' : ''}`}
                 disabled={!interactive && !unlocked}
                 style={{ cursor: interactive && unlocked ? 'pointer' : 'default' }}
                 onClick={() => interactive && unlocked && onSelectStage?.(s.index)}
@@ -101,7 +101,7 @@ export function StageMap({
                   <small>
                     {done
                       ? 'Đã hoàn thành'
-                      : s.index === currentStageIndex
+                      : isCurrent
                         ? `Đang mở · ${s.title}`
                         : 'Chưa mở khóa'}
                   </small>

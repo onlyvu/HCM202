@@ -199,50 +199,59 @@ export function PlayerScreen({
       <main>
         {/* 1. LOBBY: Role Greeting + Study Guide while waiting for Host */}
         {snapshot.phase === 'lobby' && (
-          <section className="screen" style={{ paddingTop: 24 }}>
-            <div
-              data-testid="player-lobby-banner"
-              style={{
-                maxWidth: 820,
-                margin: '0 auto 20px',
-                background: '#fffdf8',
-                border: '2px solid #d6a83f',
-                borderRadius: 12,
-                padding: '14px 18px',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <div>
-                <span className="eyebrow">✓ ĐÃ VÀO ĐÚNG PHÒNG HỌC · PIN {snapshot.pin}</span>
-                <div style={{ fontWeight: 800, color: 'var(--deep)', fontSize: 16, marginTop: 2 }}>
-                  {snapshot.title} · {self.displayName} (MSSV: {self.mssv})
+          <section className="screen" style={{ paddingTop: 20 }}>
+            <div data-testid="player-lobby-banner" className="player-lobby-card">
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="ui-pill ui-pill-green">
+                      <span className="status-dot online" aria-hidden="true" />
+                      ĐÃ VÀO PHÒNG · PIN {snapshot.pin}
+                    </span>
+                    <span className="ui-pill ui-pill-neutral">MSSV: {self.mssv}</span>
+                  </div>
+                  <div
+                    style={{
+                      fontWeight: 800,
+                      color: 'var(--deep)',
+                      fontSize: 16,
+                      marginTop: 8,
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {snapshot.title}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>
+                    ⏳ Đang chờ quản trị viên bắt đầu trận ({snapshot.progress.joined} bạn trong
+                    sảnh). Tới giờ màn hình sẽ tự chuyển ngay!
+                  </div>
                 </div>
-                <small style={{ color: 'var(--muted)' }}>
-                  ⏳ Đang chờ quản trị viên bắt đầu trận ({snapshot.progress.joined} bạn trong sảnh).
-                  Tới giờ màn hình sẽ tự chuyển ngay!
-                </small>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className={lobbyTab === 'role' ? 'primary-btn' : 'ghost-btn'}
-                  style={{ padding: '10px 14px' }}
-                  onClick={() => setLobbyTab('role')}
-                >
-                  🕊️ Vai sứ giả
-                </button>
-                <button
-                  type="button"
-                  className={lobbyTab === 'prep' ? 'primary-btn' : 'ghost-btn'}
-                  style={{ padding: '10px 14px' }}
-                  onClick={() => setLobbyTab('prep')}
-                >
-                  📚 Ôn tập nhanh
-                </button>
+                <div className="player-lobby-tabs" aria-label="Chế độ sảnh chờ">
+                  <button
+                    type="button"
+                    aria-pressed={lobbyTab === 'role'}
+                    className={`player-lobby-tab${lobbyTab === 'role' ? ' active' : ''}`}
+                    onClick={() => setLobbyTab('role')}
+                  >
+                    🕊️ Vai sứ giả
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={lobbyTab === 'prep'}
+                    className={`player-lobby-tab${lobbyTab === 'prep' ? ' active' : ''}`}
+                    onClick={() => setLobbyTab('prep')}
+                  >
+                    📚 Ôn tập nhanh
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -444,16 +453,32 @@ export function PlayerScreen({
 
               <div className="quiz-layout">
                 <aside className="quiz-aside">
-                  <div className="stage-emoji" id="stageEmoji">
-                    {currentStage.emoji}
+                  <div className="quiz-aside-main">
+                    <div className="stage-emoji stage-emblem" id="stageEmoji">
+                      {currentStage.emoji}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <span className="eyebrow">THỬ THÁCH ĐANG DIỄN RA</span>
+                      <h2 id="stageTitle">{currentStage.title}</h2>
+                    </div>
                   </div>
-                  <span className="eyebrow">THỬ THÁCH ĐANG DIỄN RA</span>
-                  <h2 id="stageTitle">{currentStage.title}</h2>
-                  <p id="stageDescription">{currentStage.desc}</p>
-                  <div className="aside-tip">
-                    ✦ Đã hoàn tất: {snapshot.progress.completedRound}/{snapshot.progress.competing}{' '}
-                    bạn trong lớp.
+                  <div className="quiz-aside-extra">
+                    <p id="stageDescription">{currentStage.desc}</p>
+                    <div className="aside-tip">
+                      ✦ Đã hoàn tất: {snapshot.progress.completedRound}/{snapshot.progress.competing}{' '}
+                      bạn trong lớp.
+                    </div>
                   </div>
+                  <span
+                    className="ui-pill quiz-aside-mobile-pill"
+                    style={{
+                      background: 'rgba(255, 248, 233, 0.16)',
+                      borderColor: 'rgba(243, 198, 94, 0.45)',
+                      color: '#fff8e9',
+                    }}
+                  >
+                    {snapshot.progress.completedRound}/{snapshot.progress.competing} đã nộp
+                  </span>
                 </aside>
 
                 <div className="question-panel">
@@ -462,7 +487,9 @@ export function PlayerScreen({
                     deadlineMs={snapshot.activeRound.deadline}
                     durationMs={snapshot.activeRound.durationMs}
                   />
-                  <h2 id="questionText">{snapshot.activeRound.prompt}</h2>
+                  <h2 id="questionText" className="question">
+                    {snapshot.activeRound.prompt}
+                  </h2>
 
                   <AnswerGrid
                     options={snapshot.activeRound.options}
@@ -472,7 +499,7 @@ export function PlayerScreen({
                   />
 
                   {submittedOption !== null && (
-                    <div id="feedback" className="feedback" role="status">
+                    <div id="feedback" className="feedback wait" role="status">
                       <strong>✓ Đã nộp đáp án</strong>
                       Chờ chốt câu để xem kết quả.
                     </div>
@@ -542,7 +569,16 @@ export function PlayerScreen({
                       }
                       readOnly
                     />
-                    <div id="feedback" className="feedback">
+                    <div
+                      id="feedback"
+                      className={`feedback ${
+                        snapshot.myRoundState?.kind === 'question'
+                          ? snapshot.myRoundState.answeredCorrect
+                            ? 'ok'
+                            : 'err'
+                          : ''
+                      }`}
+                    >
                       <strong
                         style={{
                           color:
@@ -674,9 +710,11 @@ export function PlayerScreen({
                     🔒 Giữ kín thứ hạng chung cuộc cho tới khoảnh khắc mở bục vinh danh!
                   </p>
                 )}
-                <p className="cert-msg" style={{ marginTop: 14 }}>
-                  ⏳ Đang chờ quản trị viên chuyển sang bước kế tiếp...
-                </p>
+                <div style={{ textAlign: 'center', marginTop: 14 }}>
+                  <span className="ui-pill ui-pill-neutral">
+                    ⏳ Chờ quản trị viên chuyển bước tiếp theo...
+                  </span>
+                </div>
               </div>
             </div>
           </section>
@@ -693,8 +731,9 @@ export function PlayerScreen({
             </span>
             <h1>
               SỨC MẠNH
-              <br />
-              <em>ĐOÀN KẾT QUỐC TẾ</em>
+              <span>
+                <em>ĐOÀN KẾT QUỐC TẾ</em>
+              </span>
             </h1>
 
             <div id="finalTokens" className="tokens final-tokens">
@@ -745,15 +784,7 @@ export function PlayerScreen({
                   <b id="finalScore">{String(self.totalScore).padStart(4, '0')}</b>
                 </div>
 
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                    gap: 10,
-                    width: 'min(100%, 720px)',
-                    marginBottom: 18,
-                  }}
-                >
+                <div className="complete-breakdown-grid">
                   <div className="b-stat">
                     <small>QUIZ (15 CÂU)</small>
                     <b>{self.quizScore}</b>

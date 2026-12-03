@@ -111,6 +111,10 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
     }
   }
 
+  const isRoomBlocked = Boolean(
+    roomInfo && (roomInfo.lobbyLocked || roomInfo.joined >= roomInfo.capacity),
+  )
+
   return (
     <div className="app-shell">
       <HeaderStats
@@ -140,27 +144,24 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
             {roomInfo && (
               <div
                 data-testid="join-room-banner"
+                className="join-room-pill"
                 style={{
-                  background:
-                    roomInfo.lobbyLocked || roomInfo.joined >= roomInfo.capacity
-                      ? '#fff0ed'
-                      : '#eaf5ed',
-                  border: `1px solid ${
-                    roomInfo.lobbyLocked || roomInfo.joined >= roomInfo.capacity
-                      ? '#c85a4c'
-                      : '#3c9867'
-                  }`,
-                  borderRadius: 9,
-                  padding: '10px 14px',
-                  marginBottom: 12,
                   maxWidth: 460,
-                  fontSize: 13,
+                  background: isRoomBlocked ? 'var(--red-soft)' : 'var(--green-soft)',
+                  borderColor: isRoomBlocked ? '#d88378' : 'var(--green-border)',
+                  color: isRoomBlocked ? '#8a231c' : '#184c33',
                 }}
               >
-                <strong style={{ color: 'var(--deep)', display: 'block' }}>
-                  Phòng: {roomInfo.title}
-                </strong>
-                <span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
+                  <span
+                    className={`status-dot ${isRoomBlocked ? 'offline' : 'online'}`}
+                    aria-hidden="true"
+                  />
+                  <strong style={{ color: 'var(--deep)', fontSize: 14 }}>
+                    Phòng: {roomInfo.title}
+                  </strong>
+                </div>
+                <span style={{ fontSize: 12.5, fontWeight: 600 }}>
                   {roomInfo.phase !== 'lobby'
                     ? 'Trận đã bắt đầu (chỉ sinh viên đã vào mới khôi phục được phiên)'
                     : roomInfo.lobbyLocked
@@ -175,11 +176,11 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
             {lookupError && (
               <div
                 style={{
-                  background: '#fff0ed',
-                  border: '1px solid #c85a4c',
-                  borderRadius: 9,
+                  background: 'var(--red-soft)',
+                  border: '1.5px solid #d88378',
+                  borderRadius: 11,
                   padding: '10px 14px',
-                  marginBottom: 12,
+                  marginBottom: 14,
                   maxWidth: 460,
                   fontSize: 13,
                   color: '#9d3029',
@@ -205,6 +206,7 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     autoComplete="off"
+                    style={{ fontWeight: 800, letterSpacing: '2px', fontVariantNumeric: 'tabular-nums' }}
                   />
                 </label>
 
@@ -278,7 +280,7 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
             <div className="orbit orbit-one" />
             <div className="orbit orbit-two" />
             <div className="globe">🌍</div>
-            <span className="float-flag f1">🇻🇳</span>
+            <span className="float-flag f1 orbit-flag">VN</span>
             <span className="float-flag f2">🕊️</span>
             <span className="float-flag f3">🤝</span>
           </div>

@@ -32,7 +32,7 @@ export interface PairsGameViewProps {
   }) => Promise<CommandAck<{ draftVersion: number; submitted: boolean }>>
 }
 
-const PAIR_BADGE_COLORS = ['#a91f2b', '#267653', '#b98236', '#2b3a55'] as const
+const PAIR_BADGE_COLORS = ['#a91f2b', '#267653', '#b98236', '#2b4d8a'] as const
 
 export function PairsGameView({ round, initialState, onSendDraft }: PairsGameViewProps) {
   const [pairs, setPairs] = useState<Record<string, string>>(() => initialState?.pairs ?? {})
@@ -74,7 +74,6 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
   const handleLeftClick = (leftId: string) => {
     if (submitted) return
     if (pairs[leftId]) {
-      // Unpair existing match so player can edit freely
       const next = { ...pairs }
       delete next[leftId]
       setPairs(next)
@@ -110,26 +109,68 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
   }
 
   const matchedCount = Object.keys(pairs).length
+  const selectedLeftIndex = selectedLeft
+    ? round.leftItems.findIndex((item) => item.id === selectedLeft)
+    : -1
 
   return (
-    <section className="screen" style={{ paddingTop: 24 }}>
+    <section className="screen" style={{ paddingTop: 20 }}>
       <div className="question-panel" style={{ maxWidth: 980, margin: '0 auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-          <img src="/assets/pairs.svg" alt="" style={{ width: 48, height: 48 }} />
-          <div>
-            <span className="eyebrow">MINIGAME TRANH TOP · SAU CHẶNG 1</span>
-            <h2 style={{ margin: '4px 0 0' }}>{round.title}</h2>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 10,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img src="/assets/pairs.svg" alt="" style={{ width: 48, height: 48 }} />
+            <div>
+              <span className="eyebrow">MINIGAME TRANH TOP · SAU CHẶNG 1</span>
+              <h2 style={{ margin: '4px 0 0' }}>{round.title}</h2>
+            </div>
           </div>
+          <span className={`ui-pill ${matchedCount === 4 ? 'ui-pill-green' : 'ui-pill-gold'}`}>
+            Đã ghép {matchedCount}/4 cặp
+          </span>
         </div>
 
         <TimerBar deadlineMs={round.deadline} durationMs={round.durationMs} />
-        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: '0 0 16px', lineHeight: 1.6 }}>
-          {round.instructions} <b>(Đã ghép {matchedCount}/4 cặp · Chạm lại cặp đã nối để tháo/sửa)</b>
+        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: '0 0 14px', lineHeight: 1.6 }}>
+          {round.instructions} <b>(Chạm lại cặp đã nối để tháo/sửa)</b>
         </p>
 
+        {!submitted && selectedLeftIndex >= 0 && (
+          <div className="pairs-sticky-hint" role="status" aria-live="polite">
+            <span>
+              Đang chọn Nguyên tắc #{selectedLeftIndex + 1} — hãy chạm vào tình huống tương ứng bên
+              dưới
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedLeft(null)}
+              style={{
+                border: '1px solid rgba(255,248,233,0.4)',
+                background: 'transparent',
+                color: '#fff8e9',
+                borderRadius: 6,
+                padding: '3px 8px',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Hủy
+            </button>
+          </div>
+        )}
+
         <div className="prep-grid" style={{ marginTop: 12 }}>
-          <div style={{ display: 'grid', gap: 10 }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.5, color: 'var(--deep)' }}>
+          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
               1. CHỌN NGUYÊN TẮC (CỘT TRÁI)
             </small>
             {round.leftItems.map((left, idx) => {
@@ -147,32 +188,34 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
                   onClick={() => handleLeftClick(left.id)}
                   style={{
                     borderColor: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
-                    borderWidth: isSelected || matchedRight ? 2 : 1,
+                    borderWidth: isSelected || matchedRight ? 2 : 1.5,
                     background: isSelected ? '#fff3d6' : matchedRight ? '#faf6ed' : '#fff',
                   }}
                 >
                   <span
                     className="letter"
                     style={{
-                      background: matchedRight ? badgeColor : undefined,
-                      color: matchedRight ? '#fff' : undefined,
+                      background: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
+                      color: isSelected || matchedRight ? '#fff' : undefined,
                     }}
                   >
                     {idx + 1}
                   </span>
-                  {left.text}
-                  {matchedRight && (
-                    <strong style={{ display: 'block', marginTop: 5, fontSize: 11, color: badgeColor }}>
-                      ✓ Đã nối với mục {matchedRight} (chạm để đổi)
-                    </strong>
-                  )}
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', lineHeight: 1.45 }}>{left.text}</span>
+                    {matchedRight && (
+                      <span className={`pairs-chip pairs-chip-${idx % 4}`}>
+                        ✓ Đã nối với mục {matchedRight} (chạm để đổi)
+                      </span>
+                    )}
+                  </span>
                 </button>
               )
             })}
           </div>
 
-          <div style={{ display: 'grid', gap: 10 }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.5, color: 'var(--deep)' }}>
+          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
               2. CHỌN TÌNH HUỐNG TƯƠNG ỨNG (CỘT PHẢI)
             </small>
             {round.rightItems.map((right) => {
@@ -193,8 +236,9 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
                   disabled={submitted}
                   onClick={() => handleRightClick(right.id)}
                   style={{
-                    borderColor: ownerLeftIdx >= 0 ? badgeColor : selectedLeft ? '#d6a83f' : undefined,
-                    borderWidth: ownerLeftIdx >= 0 ? 2 : 1,
+                    borderColor:
+                      ownerLeftIdx >= 0 ? badgeColor : selectedLeft ? '#d6a83f' : undefined,
+                    borderWidth: ownerLeftIdx >= 0 || selectedLeft ? 2 : 1.5,
                     background: ownerLeftIdx >= 0 ? '#faf6ed' : '#fff',
                   }}
                 >
@@ -207,12 +251,14 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
                   >
                     {right.id}
                   </span>
-                  {right.text}
-                  {ownerLeftIdx >= 0 && (
-                    <strong style={{ display: 'block', marginTop: 5, fontSize: 11, color: badgeColor }}>
-                      ↔ Đang ghép với Nguyên tắc #{ownerLeftIdx + 1}
-                    </strong>
-                  )}
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'block', lineHeight: 1.45 }}>{right.text}</span>
+                    {ownerLeftIdx >= 0 && (
+                      <span className={`pairs-chip pairs-chip-${ownerLeftIdx % 4}`}>
+                        ↔ Đang ghép với Nguyên tắc #{ownerLeftIdx + 1}
+                      </span>
+                    )}
+                  </span>
                 </button>
               )
             })}
@@ -221,7 +267,7 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
 
         <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           {submitted ? (
-            <div className="feedback" style={{ marginTop: 0, flex: 1 }}>
+            <div className="feedback wait" style={{ marginTop: 0, flex: 1 }}>
               <strong>✓ Đã nộp bài Ghép nhịp đoàn kết!</strong>
               Đang chờ cả lớp hoàn tất để công bố đáp án và bảng hạng...
             </div>
@@ -307,13 +353,32 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
   }
 
   return (
-    <section className="screen" style={{ paddingTop: 24 }}>
+    <section className="screen" style={{ paddingTop: 20 }}>
       <div className="question-panel" style={{ maxWidth: 980, margin: '0 auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-          <img src="/assets/council.svg" alt="" style={{ width: 48, height: 48 }} />
-          <div>
-            <span className="eyebrow">MINIGAME TRANH TOP · SAU CHẶNG 3</span>
-            <h2 style={{ margin: '4px 0 0' }}>{round.title}</h2>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginBottom: 10,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img src="/assets/council.svg" alt="" style={{ width: 48, height: 48 }} />
+            <div>
+              <span className="eyebrow">MINIGAME TRANH TOP · SAU CHẶNG 3</span>
+              <h2 style={{ margin: '4px 0 0' }}>{round.title}</h2>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <span className={`ui-pill ${actionId ? 'ui-pill-green' : 'ui-pill-neutral'}`}>
+              {actionId ? `✓ Bước 1: ${actionId}` : 'Bước 1: Chưa chọn'}
+            </span>
+            <span className={`ui-pill ${reasonId ? 'ui-pill-green' : 'ui-pill-neutral'}`}>
+              {reasonId ? `✓ Bước 2: ${reasonId}` : 'Bước 2: Chưa chọn'}
+            </span>
           </div>
         </div>
 
@@ -325,8 +390,8 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
         </div>
 
         <div className="prep-grid">
-          <div style={{ display: 'grid', gap: 10 }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.5, color: 'var(--deep)' }}>
+          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
               BƯỚC 1 · CHỌN HÀNH ĐỘNG CỦA SỨ GIẢ (+60 ĐIỂM)
             </small>
             {round.actions.map((act) => {
@@ -336,28 +401,23 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
                   key={act.id}
                   type="button"
                   data-testid={`council-action-${act.id}`}
-                  className="answer"
+                  className={`answer${active ? ' submitted' : ''}`}
                   disabled={submitted}
                   aria-pressed={active}
                   onClick={() => {
                     setActionId(act.id)
                     void syncCouncil(act.id, reasonId, false)
                   }}
-                  style={{
-                    borderColor: active ? '#a91f2b' : undefined,
-                    borderWidth: active ? 2 : 1,
-                    background: active ? '#fff3d6' : '#fff',
-                  }}
                 >
                   <span className="letter">{act.id}</span>
-                  {act.text}
+                  <span style={{ flex: 1, minWidth: 0, lineHeight: 1.45 }}>{act.text}</span>
                 </button>
               )
             })}
           </div>
 
-          <div style={{ display: 'grid', gap: 10 }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.5, color: 'var(--deep)' }}>
+          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
               BƯỚC 2 · CHỌN LÝ GIẢI NGUYÊN TẮC (+40 ĐIỂM)
             </small>
             {round.reasons.map((rsn) => {
@@ -376,12 +436,20 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
                   }}
                   style={{
                     borderColor: active ? '#267653' : undefined,
-                    borderWidth: active ? 2 : 1,
-                    background: active ? '#eaf5ed' : '#fff',
+                    borderWidth: active ? 2 : 1.5,
+                    background: active ? 'var(--green-soft)' : '#fff',
                   }}
                 >
-                  <span className="letter">{rsn.id}</span>
-                  {rsn.text}
+                  <span
+                    className="letter"
+                    style={{
+                      background: active ? '#267653' : undefined,
+                      color: active ? '#fff' : undefined,
+                    }}
+                  >
+                    {rsn.id}
+                  </span>
+                  <span style={{ flex: 1, minWidth: 0, lineHeight: 1.45 }}>{rsn.text}</span>
                 </button>
               )
             })}
@@ -390,7 +458,7 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
 
         <div style={{ marginTop: 18 }}>
           {submitted ? (
-            <div className="feedback" style={{ marginTop: 0 }}>
+            <div className="feedback wait" style={{ marginTop: 0 }}>
               <strong>✓ Đã gửi quyết định lên Bàn tròn sứ giả!</strong>
               Chờ cả lớp nộp bài để xem kết quả biểu quyết và công bố cách xử lý.
             </div>
@@ -479,9 +547,10 @@ export function BambooGameView({
     if (!segSpec) return
 
     const elapsedNow = Math.max(0, globalServerClock.now() - round.opensAt)
-    const visualX = lastFrame.current?.segmentNo === nextSegNo
-      ? lastFrame.current.x
-      : computeBambooX(segSpec, elapsedNow)
+    const visualX =
+      lastFrame.current?.segmentNo === nextSegNo
+        ? lastFrame.current.x
+        : computeBambooX(segSpec, elapsedNow)
     fallingAnimRef.current = {
       active: true,
       x: visualX,
@@ -503,7 +572,9 @@ export function BambooGameView({
         if (!ranked) {
           const delta = Math.abs(visualX - d.x).toFixed(1)
           const latency = Math.round(performance.now() - sentAt)
-          setCalibration(`Đốt ${d.segmentNo} · Lệch hình và server ${delta} px · Xác nhận ${latency} ms`)
+          setCalibration(
+            `Đốt ${d.segmentNo} · Lệch hình và server ${delta} px · Xác nhận ${latency} ms`,
+          )
         }
         audio?.play('bamboo')
         setDrops((prev) => {
@@ -524,9 +595,7 @@ export function BambooGameView({
             : d.techPoints > 0
               ? `Lệch ${Math.round(d.deviationPx)}px · +${d.techPoints} điểm kỹ thuật`
               : 'Lệch quá xa tâm! +0 điểm'
-        setStatusMsg(
-          d.completed ? `${msg} · Cây tre của bạn đã mọc cao!` : msg,
-        )
+        setStatusMsg(d.completed ? `${msg} · Cây tre của bạn đã mọc cao!` : msg)
         triggerFloatingPoints(d.techPoints > 0 ? `+${d.techPoints}` : '+0', d.techPoints === 0)
       } else if (ack.message) {
         setStatusMsg(ack.message)
@@ -638,10 +707,12 @@ export function BambooGameView({
   }, [drops, isCompleted, round])
 
   return (
-    <section id="bambooScreen" className="screen bamboo-screen" style={{ paddingTop: 24 }}>
+    <section id="bambooScreen" className="screen bamboo-screen" style={{ paddingTop: 20 }}>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">TRỒNG TRE HÒA BÌNH{ranked ? ' · CHUNG KẾT TRANH TOP' : ' · LUYỆN TẬP'}</span>
+          <span className="eyebrow">
+            TRỒNG TRE HÒA BÌNH{ranked ? ' · CHUNG KẾT TRANH TOP' : ' · LUYỆN TẬP'}
+          </span>
           <h2>Cây tre Việt Nam</h2>
         </div>
         <p>{round.instructions}</p>
@@ -660,51 +731,76 @@ export function BambooGameView({
           onPointerDown={() => void triggerDrop()}
         />
         <div className="bamboo-side">
-          <div className="b-stat">
-            <small>ĐỐT TRE ĐÃ XẾP</small>
-            <b id="bambooCount">{drops.length}/6</b>
-          </div>
-          <div className="b-stat">
-            <small>ĐIỂM KỸ THUẬT (TỐI ĐA 600)</small>
-            <b id="bambooScore">{totalTech}</b>
-          </div>
-          {ranked ? (
-            <div className="b-stat">
-              <small>ĐIỂM THI ĐẤU QUY ĐỔI (TỐI ĐA 100)</small>
-              <b>+{convertedPreview}</b>
-            </div>
-          ) : (
-            <div className="b-stat">
-              <small>VÒNG LUYỆN TẬP</small>
-              <span>Điểm kỹ thuật dùng để kiểm tra độ trễ. Tổng điểm thi đấu giữ nguyên.</span>
-              {calibration && <span data-testid="bamboo-calibration">{calibration}</span>}
-            </div>
-          )}
-          <div className="b-stat">
-            <small>RỪNG TRE CỦA LỚP</small>
-            <b style={{ color: 'var(--green)' }}>
-              {round.completedTreesCount}/{competingCount} cây
-            </b>
-          </div>
-          <div id="bambooMsg" className="b-msg" aria-live="polite">
-            {statusMsg}
-          </div>
           {!isCompleted ? (
-            <button
-              id="bambooDrop"
-              type="button"
-              className="primary-btn"
-              disabled={dropping}
-              onClick={() => void triggerDrop()}
-            >
-              {dropping ? 'ĐỐT TRE ĐANG RƠI...' : 'THẢ ĐỐT TRE ↓'}
-            </button>
+            <>
+              <button
+                id="bambooDrop"
+                type="button"
+                className="primary-btn"
+                disabled={dropping}
+                onClick={() => void triggerDrop()}
+                style={{ width: '100%', padding: '15px 20px', fontSize: 13 }}
+              >
+                {dropping ? 'ĐỐT TRE ĐANG RƠI...' : 'THẢ ĐỐT TRE ↓'}
+              </button>
+              <div className="desktop-kbd-hint" aria-hidden="true">
+                Mẹo máy tính: nhấn phím <kbd>Space</kbd> hoặc bấm vào khung tre để thả nhanh
+              </div>
+            </>
           ) : (
-            <div className="feedback" style={{ marginTop: 0 }}>
+            <div className="feedback ok" style={{ marginTop: 0 }}>
               <strong>🎋 Bạn đã hoàn thành cây tre!</strong>
               Đang chờ rừng tre của cả lớp hoàn tất để mở bục vinh danh...
             </div>
           )}
+
+          <div id="bambooMsg" className="b-msg" aria-live="polite">
+            {statusMsg}
+          </div>
+
+          <div className="bamboo-stats-grid">
+            <div className="b-stat">
+              <small>ĐỐT TRE ĐÃ XẾP</small>
+              <b id="bambooCount">{drops.length}/6</b>
+            </div>
+            <div className="b-stat">
+              <small>ĐIỂM KỸ THUẬT (600)</small>
+              <b id="bambooScore">{totalTech}</b>
+            </div>
+            {ranked ? (
+              <div className="b-stat">
+                <small>QUY ĐỔI (TỐI ĐA 100)</small>
+                <b>+{convertedPreview}</b>
+              </div>
+            ) : (
+              <div className="b-stat" style={{ gridColumn: '1 / -1' }}>
+                <small>VÒNG LUYỆN TẬP</small>
+                <span style={{ fontSize: 12, color: 'var(--muted)', display: 'block', marginTop: 4 }}>
+                  Điểm kỹ thuật dùng để kiểm tra độ trễ. Tổng điểm thi đấu giữ nguyên.
+                </span>
+                {calibration && (
+                  <span
+                    data-testid="bamboo-calibration"
+                    style={{
+                      display: 'block',
+                      marginTop: 6,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: 'var(--deep)',
+                    }}
+                  >
+                    {calibration}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="b-stat">
+              <small>RỪNG TRE CỦA LỚP</small>
+              <b style={{ color: 'var(--green)' }}>
+                {round.completedTreesCount}/{competingCount} cây
+              </b>
+            </div>
+          </div>
         </div>
       </div>
     </section>

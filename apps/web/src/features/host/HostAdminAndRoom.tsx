@@ -153,12 +153,30 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
           </div>
         </header>
         <main>
-          <section className="screen" style={{ maxWidth: 520, margin: '0 auto' }}>
-            <div className="prep-card" style={{ padding: 28 }}>
-              <span className="eyebrow">QUẢN TRỊ LỚP HỌC</span>
-              <h2 style={{ margin: '8px 0 16px', color: 'var(--deep)', fontSize: 26 }}>
-                Đăng nhập quản trị viên
-              </h2>
+          <section
+            className="screen"
+            style={{
+              maxWidth: 520,
+              margin: '0 auto',
+              padding: '48px 20px',
+              display: 'grid',
+              placeItems: 'center',
+            }}
+          >
+            <div className="admin-login-card" style={{ width: '100%', maxWidth: 460 }}>
+              <div className="admin-login-header">
+                <img
+                  src="/assets/ambassador.svg"
+                  alt=""
+                  className="admin-login-avatar"
+                />
+                <div>
+                  <span className="eyebrow">QUẢN TRỊ LỚP HỌC · HCM202</span>
+                  <h2 style={{ margin: '4px 0 0', color: 'var(--deep)', fontSize: 24 }}>
+                    Đăng nhập quản trị viên
+                  </h2>
+                </div>
+              </div>
               <form onSubmit={handleLogin}>
                 <div className="player-form" style={{ gridTemplateColumns: '1fr', maxWidth: '100%' }}>
                   <label htmlFor="hostUsername">
@@ -167,6 +185,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                       id="hostUsername"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Nhập tài khoản quản trị viên"
                       autoComplete="username"
                     />
                   </label>
@@ -185,7 +204,12 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                 <div className="form-error" role="alert">
                   {loginError}
                 </div>
-                <button id="hostLoginBtn" type="submit" className="primary-btn">
+                <button
+                  id="hostLoginBtn"
+                  type="submit"
+                  className="primary-btn"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
                   ĐĂNG NHẬP BÀN ĐIỀU KHIỂN <span>→</span>
                 </button>
               </form>
@@ -199,18 +223,47 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
   const activeRooms = rooms.filter((r) => r.isActive)
   const historyRooms = rooms.filter((r) => !r.isActive)
 
+  const formatPhaseBadge = (phase: string) => {
+    if (phase === 'lobby') return { label: 'Sảnh chờ', cls: 'ui-pill-gold' }
+    if (phase === 'finished') return { label: 'Đã kết thúc', cls: 'ui-pill-neutral' }
+    return { label: 'Đang diễn ra', cls: 'ui-pill-green' }
+  }
+
   return (
     <div className="studio">
-      <header style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <strong>HCM202 · ADMIN</strong>
-          <span>Xin chào, {host.displayName}</span>
+      <header>
+        <div className="studio-brand">
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-grid',
+              placeItems: 'center',
+              width: 34,
+              height: 34,
+              borderRadius: 10,
+              background: 'linear-gradient(145deg, #fff5db, #f7e4b2)',
+              border: '1px solid rgba(214, 168, 63, 0.5)',
+              color: '#c18b2e',
+              fontSize: 17,
+            }}
+          >
+            ★
+          </span>
+          <div>
+            <strong style={{ display: 'block', lineHeight: 1.2 }}>HCM202 · QUẢN TRỊ</strong>
+            <span>Xin chào, {host.displayName}</span>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="studio-header-actions">
           <button
             type="button"
             className="ghost-btn"
             aria-pressed={adminTab === 'rooms'}
+            style={
+              adminTab === 'rooms'
+                ? { background: 'var(--deep)', color: '#fff', borderColor: 'var(--deep)' }
+                : undefined
+            }
             onClick={() => setAdminTab('rooms')}
           >
             🎛️ Quản lý phòng học
@@ -219,6 +272,11 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
             type="button"
             className="ghost-btn"
             aria-pressed={adminTab === 'rehearsal'}
+            style={
+              adminTab === 'rehearsal'
+                ? { background: 'var(--deep)', color: '#fff', borderColor: 'var(--deep)' }
+                : undefined
+            }
             onClick={() => setAdminTab('rehearsal')}
           >
             👁️ Xem bản diễn tập
@@ -234,79 +292,54 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
       ) : (
         <div style={{ paddingTop: 24, display: 'grid', gap: 24 }}>
           {/* Create Room Form */}
-          <section className="prep-card" style={{ padding: 24 }}>
-            <span className="eyebrow">KHỞI TẠO BUỔI DẠY MỚI</span>
-            <h2 style={{ margin: '6px 0 14px', color: 'var(--deep)' }}>Tạo phòng trực tuyến</h2>
+          <section className="admin-panel" style={{ marginBottom: 0 }}>
+            <span className="eyebrow">KHỞI TẠO PHÒNG HỌC MỚI</span>
+            <h2 style={{ margin: '6px 0 16px', color: 'var(--deep)', fontSize: 24 }}>
+              Tạo phòng trực tuyến
+            </h2>
             <form onSubmit={handleCreateRoom}>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                  gap: 14,
-                  marginBottom: 14,
-                }}
-              >
-                <label style={{ display: 'grid', gap: 5, fontSize: 11, fontWeight: 800 }}>
-                  TÊN BUỔI HỌC
+              <div className="admin-create-grid" style={{ marginBottom: 16 }}>
+                <label>
+                  <span className="ui-label">TÊN PHÒNG HỌC</span>
                   <input
                     id="createRoomTitle"
+                    className="ui-input"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     maxLength={80}
-                    style={{
-                      padding: 11,
-                      borderRadius: 7,
-                      border: '1px solid #eadfce',
-                      fontFamily: 'inherit',
-                    }}
                   />
                 </label>
-                <label style={{ display: 'grid', gap: 5, fontSize: 11, fontWeight: 800 }}>
-                  BỘ NỘI DUNG
+                <label>
+                  <span className="ui-label">BỘ NỘI DUNG</span>
                   <input
+                    className="ui-input"
                     value="hcm202-v1 (15 câu · 5 chặng · 3 minigame)"
                     disabled
-                    style={{
-                      padding: 11,
-                      borderRadius: 7,
-                      border: '1px solid #eadfce',
-                      background: '#f5f0e6',
-                      fontFamily: 'inherit',
-                    }}
+                    style={{ background: 'var(--surface-tint)', color: 'var(--muted)' }}
                   />
                 </label>
-                <label style={{ display: 'grid', gap: 5, fontSize: 11, fontWeight: 800 }}>
-                  SỨC CHỨA TỐI ĐA
+                <label>
+                  <span className="ui-label">SỨC CHỨA</span>
                   <input
                     id="createRoomCapacity"
+                    className="ui-input"
                     type="number"
                     min={1}
                     max={500}
                     value={newCapacity}
                     onChange={(e) => setNewCapacity(Number(e.target.value))}
-                    style={{
-                      padding: 11,
-                      borderRadius: 7,
-                      border: '1px solid #eadfce',
-                      fontFamily: 'inherit',
-                    }}
                   />
                 </label>
-                <label style={{ display: 'grid', gap: 5, fontSize: 11, fontWeight: 800 }}>
-                  THỜI LƯỢNG MỖI CÂU (GIÂY)
+                <label>
+                  <span className="ui-label">GIÂY / CÂU</span>
                   <input
                     id="createRoomDuration"
+                    className="ui-input"
                     type="number"
                     min={5}
                     max={120}
                     value={newDuration}
                     onChange={(e) => setNewDuration(Number(e.target.value))}
-                    style={{
-                      padding: 11,
-                      borderRadius: 7,
-                      border: '1px solid #eadfce',
-                      fontFamily: 'inherit',
-                    }}
                   />
                 </label>
               </div>
@@ -323,77 +356,73 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
           </section>
 
           {/* Active Rooms */}
-          <section className="prep-card">
-            <h3>🟢 Phòng đang điều khiển ({activeRooms.length})</h3>
+          <section className="admin-panel" style={{ marginBottom: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span className="status-dot online" aria-hidden="true" />
+                Phòng đang điều khiển ({activeRooms.length})
+              </h3>
+            </div>
             {activeRooms.length === 0 ? (
-              <p style={{ color: 'var(--muted)' }}>Hiện chưa có phòng nào đang mở.</p>
+              <p style={{ color: 'var(--muted)', margin: 0 }}>
+                Hiện chưa có phòng nào đang mở. Tạo phòng ở khung trên để bắt đầu phiên học mới.
+              </p>
             ) : (
               <div style={{ display: 'grid', gap: 10 }}>
-                {activeRooms.map((r) => (
-                  <div
-                    key={r.roomId}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 12,
-                      padding: 14,
-                      background: '#fffaf0',
-                      border: '1px solid #dfcda9',
-                      borderRadius: 10,
-                    }}
-                  >
-                    <div>
-                      <b style={{ color: 'var(--deep)', fontSize: 16 }}>
-                        PIN {r.pin} · {r.title}
-                      </b>
-                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
-                        Pha hiện tại: <b>{r.phase}</b> · Đã tham gia: {r.joinedCount}
+                {activeRooms.map((r) => {
+                  const badge = formatPhaseBadge(r.phase)
+                  return (
+                    <div key={r.roomId} className="admin-room-row">
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="host-pin-chip">PIN {r.pin}</span>
+                          <b style={{ color: 'var(--deep)', fontSize: 16 }}>{r.title}</b>
+                          <span className={`ui-pill ${badge.cls}`}>{badge.label}</span>
+                        </div>
+                        <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 6 }}>
+                          Đã tham gia: <b>{r.joinedCount}</b> sinh viên
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        className="primary-btn"
+                        onClick={() => onOpenRoom(r.roomId)}
+                      >
+                        Mở bàn điều khiển →
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="primary-btn"
-                      onClick={() => onOpenRoom(r.roomId)}
-                    >
-                      Mở bàn điều khiển →
-                    </button>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </section>
 
           {/* Session History */}
-          <section className="prep-card">
-            <h3>🗂️ Lịch sử các buổi đã kết thúc ({historyRooms.length})</h3>
+          <section className="admin-panel" style={{ marginBottom: 0 }}>
+            <h3 style={{ marginTop: 0 }}>
+              🗂️ Lịch sử các buổi đã kết thúc ({historyRooms.length})
+            </h3>
             {historyRooms.length === 0 ? (
-              <p style={{ color: 'var(--muted)' }}>Chưa có buổi học nào trong lịch sử.</p>
+              <p style={{ color: 'var(--muted)', margin: 0 }}>Chưa có buổi học nào trong lịch sử.</p>
             ) : (
               <div style={{ display: 'grid', gap: 10 }}>
                 {historyRooms.map((r) => (
-                  <div
-                    key={r.roomId}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 12,
-                      padding: 12,
-                      border: '1px solid #eadfce',
-                      borderRadius: 10,
-                    }}
-                  >
+                  <div key={r.roomId} className="admin-room-row">
                     <div>
-                      <b>
-                        {r.title} (PIN cũ: {r.pin})
-                      </b>
-                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <b style={{ color: 'var(--deep)', fontSize: 15 }}>{r.title}</b>
+                        <span className="ui-pill ui-pill-neutral">PIN {r.pin}</span>
+                        <span
+                          className={`ui-pill ${
+                            r.finishReason === 'host_early' ? 'ui-pill-gold' : 'ui-pill-green'
+                          }`}
+                        >
+                          {r.finishReason === 'host_early' ? 'Kết thúc sớm' : 'Hoàn thành'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
                         {new Date(r.createdAt).toLocaleString('vi-VN')} · Sĩ số dự thi:{' '}
-                        {r.competingCount || r.joinedCount} ·{' '}
-                        {r.finishReason === 'host_early' ? 'Kết thúc sớm' : 'Hoàn thành'}
+                        <b>{r.competingCount || r.joinedCount}</b>
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
@@ -595,13 +624,16 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
     <div className="app-shell host-console-shell">
       {/* ZONE 1: Sticky Always-Visible Classroom Status Bar & Distinct End Game Button */}
       <header className="host-status-bar" data-testid="host-status-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="ghost-btn" onClick={onBackToAdmin}>
+        <div className="host-status-metrics">
+          <button
+            type="button"
+            className="ghost-btn"
+            style={{ padding: '6px 10px', fontSize: 12 }}
+            onClick={onBackToAdmin}
+          >
             ← Admin
           </button>
-          <strong style={{ color: 'var(--deep)', fontSize: 14 }}>
-            PIN {snapshot.pin}
-          </strong>
+          <span className="host-pin-chip">PIN {snapshot.pin}</span>
           <span className="status-pill">Phiên {formatDurationClock(sessionElapsedMs)}</span>
           <span className="status-pill">Đã chơi {formatDurationClock(playElapsedMs)}</span>
           <span className="status-pill">
@@ -618,28 +650,31 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             data-testid="host-online-btn"
             onClick={() => setShowOnlinePopover((v) => !v)}
           >
-            🟢 Online: <b>{snapshot.progress.online}</b>
+            <span
+              className={`status-dot ${disconnectedPlayers.length > 0 ? 'offline' : 'online'}`}
+              aria-hidden="true"
+            />
+            Online: <b>{snapshot.progress.online}</b>
             {disconnectedPlayers.length > 0 ? ` (⚠ ${disconnectedPlayers.length} mất kết nối)` : ''}
           </button>
           <span className="status-pill">
             Chặng {snapshot.currentStageIndex + 1}/5 · Câu chốt {snapshot.committedQuizCount}/15
           </span>
           {(snapshot.phase === 'question' || snapshot.phase === 'minigame') && (
-            <span className="status-pill">
-              Hoàn tất vòng: <b>{snapshot.progress.completedRound}</b>/{snapshot.progress.competing}
-
+            <span className="status-pill" style={{ background: 'var(--gold-soft)', borderColor: 'var(--gold-border)' }}>
+              Đã nộp vòng: <b>{snapshot.progress.completedRound}</b>/{snapshot.progress.competing}
             </span>
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="host-status-actions">
           <a
             href={snapshot.screenUrl}
             target="_blank"
             rel="noreferrer"
             className="ghost-btn"
             data-testid="open-projector-link"
-            style={{ textDecoration: 'none', fontWeight: 800 }}
+            style={{ textDecoration: 'none', fontWeight: 800, padding: '8px 12px', fontSize: 12 }}
           >
             🖥️ Mở Màn Chiếu
           </a>
@@ -715,10 +750,18 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
       {/* ZONE 2: Current Phase Content & Classroom Roster */}
       <main className="host-main-zone">
         {snapshot.phase === 'lobby' && (
-          <div className="prep-grid" style={{ alignItems: 'start' }}>
-            <div className="prep-card">
+          <div className="host-lobby-grid">
+            <div className="host-card">
               <span className="eyebrow">SẢNH PHÒNG HỌC · ĐÓN SINH VIÊN VÀO LỚP</span>
-              <h2 style={{ margin: '6px 0 12px', color: 'var(--deep)', fontSize: 32 }}>
+              <h2
+                style={{
+                  margin: '8px 0 14px',
+                  color: 'var(--deep)',
+                  fontSize: 34,
+                  letterSpacing: 1,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
                 PIN: <span data-testid="host-pin">{snapshot.pin}</span>
               </h2>
               <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'center' }}>
@@ -727,12 +770,15 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
 
               <div
                 style={{
-                  padding: 10,
-                  background: '#f5f0e6',
-                  borderRadius: 8,
+                  padding: '10px 12px',
+                  background: 'var(--surface-tint)',
+                  border: '1px solid var(--border-warm)',
+                  borderRadius: 9,
                   fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--deep)',
                   wordBreak: 'break-all',
-                  marginBottom: 12,
+                  marginBottom: 14,
                 }}
               >
                 {snapshot.joinUrl}
@@ -760,16 +806,34 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               </div>
             </div>
 
-            <div className="prep-card">
-              <h3>
-                👥 Danh sách sinh viên đã vào ({snapshot.progress.joined}/{snapshot.capacity}
-                {snapshot.progress.kicked > 0 ? ` · Đã loại: ${snapshot.progress.kicked}` : ''})
-              </h3>
+            <div className="host-card">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  marginBottom: 14,
+                }}
+              >
+                <h3 style={{ margin: 0, color: 'var(--deep)' }}>
+                  👥 Danh sách sinh viên đã vào ({snapshot.progress.joined}/{snapshot.capacity}
+                  {snapshot.progress.kicked > 0 ? ` · Đã loại: ${snapshot.progress.kicked}` : ''})
+                </h3>
+                {snapshot.lobbyLocked && (
+                  <span className="ui-pill ui-pill-red">🔒 Đang khóa sảnh</span>
+                )}
+              </div>
               <div className="host-roster-scroll" data-testid="host-roster-scroll">
                 {snapshot.participants.length === 0 ? (
-                  <p style={{ color: 'var(--muted)' }}>
-                    Chưa có sinh viên nào vào sảnh. Hãy mở tab Màn Chiếu để cả lớp quét QR!
-                  </p>
+                  <div className="host-empty-state">
+                    <span className="empty-title">Chưa có sinh viên nào vào sảnh</span>
+                    <span>
+                      Hãy bấm <b>Mở Màn Chiếu</b> phía trên để chiếu mã QR hoặc đọc mã PIN{' '}
+                      <b>{snapshot.pin}</b> cho cả lớp quét tham gia.
+                    </span>
+                  </div>
                 ) : (
                   <table className="host-table">
                     <thead>
@@ -784,25 +848,32 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     <tbody>
                       {snapshot.participants.map((p) => (
                         <tr key={p.participantId} style={{ opacity: p.kicked ? 0.45 : 1 }}>
-                          <td>{p.joinOrder}</td>
-                          <td>
+                          <td className="host-cell-nowrap">{p.joinOrder}</td>
+                          <td className="host-cell-nowrap">
                             <b>{p.mssv}</b>
                           </td>
                           <td>{p.displayName}</td>
-                          <td>
-                            {p.kicked
-                              ? 'Đã loại'
-                              : p.online
-                                ? '🟢 Online'
-                                : '⚪ Chờ socket'}
+                          <td className="host-cell-nowrap">
+                            {p.kicked ? (
+                              <span className="ui-pill ui-pill-neutral">Đã loại</span>
+                            ) : p.online ? (
+                              <span className="ui-pill ui-pill-green">
+                                <span className="status-dot online" aria-hidden="true" />
+                                Online
+                              </span>
+                            ) : (
+                              <span className="ui-pill ui-pill-neutral">
+                                <span className="status-dot waiting" aria-hidden="true" />
+                                Chờ socket
+                              </span>
+                            )}
                           </td>
-                          <td>
+                          <td className="host-cell-nowrap">
                             {!p.kicked && (
                               <div style={{ display: 'flex', gap: 6 }}>
                                 <button
                                   type="button"
-                                  className="ghost-btn"
-                                  style={{ padding: '5px 8px' }}
+                                  className="ghost-btn host-row-btn"
                                   onClick={() =>
                                     void handleGenerateRecoveryCode(
                                       p.participantId,
@@ -815,8 +886,8 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                                 </button>
                                 <button
                                   type="button"
-                                  className="ghost-btn"
-                                  style={{ padding: '5px 8px', color: '#9d3029' }}
+                                  className="ghost-btn host-row-btn"
+                                  style={{ color: '#9d3029' }}
                                   onClick={() => void sendHostCommand('kick', p.participantId)}
                                 >
                                   ✕ Loại
@@ -839,7 +910,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
           snapshot.phase === 'question' ||
           snapshot.phase === 'minigame' ||
           snapshot.phase === 'reveal') && (
-          <div className="prep-grid" style={{ alignItems: 'start' }}>
+          <div className="host-live-grid">
             <div className="question-panel" style={{ padding: 24 }}>
               {snapshot.phase === 'countdown' && (
                 <div>
@@ -880,11 +951,12 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     deadlineMs={snapshot.activeRound.deadline}
                     durationMs={snapshot.activeRound.durationMs}
                   />
-                  <h2 style={{ fontSize: 20 }}>{snapshot.activeRound.prompt}</h2>
+                  <h2 style={{ fontSize: 20, lineHeight: 1.4 }}>{snapshot.activeRound.prompt}</h2>
                   <AnswerGrid options={snapshot.activeRound.options} readOnly />
-                  <p style={{ marginTop: 12, fontSize: 13, color: 'var(--muted)' }}>
-                    Vòng sẽ tự động chốt khi hết giờ hoặc khi đủ {snapshot.progress.competing}/
-                    {snapshot.progress.competing} sinh viên trả lời đúng.
+                  <p style={{ marginTop: 14, fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>
+                    Vòng sẽ tự động chốt khi hết giờ, khi đủ {snapshot.progress.competing}/
+                    {snapshot.progress.competing} sinh viên đã nộp đáp án, hoặc khi bấm{' '}
+                    <b>Chốt đáp án</b>.
                   </p>
                 </div>
               )}
@@ -915,7 +987,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   <span className="eyebrow">ĐÃ CHỐT ĐIỂM VÒNG · DỪNG THẢO LUẬN LỚP</span>
                   {snapshot.revealedRound.kind === 'question' && (
                     <>
-                      <h2 style={{ fontSize: 20 }}>{snapshot.revealedRound.prompt}</h2>
+                      <h2 style={{ fontSize: 20, lineHeight: 1.4 }}>{snapshot.revealedRound.prompt}</h2>
                       <AnswerGrid
                         options={snapshot.revealedRound.options}
                         correctIndex={snapshot.revealedRound.correctIndex}
@@ -923,10 +995,10 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                         totalCompeting={snapshot.progress.competing}
                         readOnly
                       />
-                      <div className="feedback">
+                      <div className="feedback ok">
                         <strong>
                           ✓ Đúng: {snapshot.revealedRound.correctCount}/
-                          {snapshot.progress.competing} · Bỏ trống: {snapshot.revealedRound.unansweredCount}
+                          {snapshot.progress.competing} · Chưa nộp: {snapshot.revealedRound.unansweredCount}
                         </strong>
                         {snapshot.revealedRound.explanation}
                       </div>
@@ -936,7 +1008,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   {snapshot.revealedRound.kind === 'pairs' && (
                     <>
                       <h2>{snapshot.revealedRound.title}</h2>
-                      <div className="feedback">
+                      <div className="feedback ok">
                         <strong>
                           Ghép đúng cả 4 cặp: {snapshot.revealedRound.perfectCount}/
                           {snapshot.progress.competing} sinh viên
@@ -949,7 +1021,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   {snapshot.revealedRound.kind === 'council' && (
                     <>
                       <h2>{snapshot.revealedRound.title}</h2>
-                      <div className="feedback">
+                      <div className="feedback ok">
                         <strong>
                           Đạt 100 điểm: {snapshot.revealedRound.fullScoreCount} · Đạt 60 điểm:{' '}
                           {snapshot.revealedRound.actionOnlyCount}
@@ -962,7 +1034,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   {snapshot.revealedRound.kind === 'bamboo' && (
                     <>
                       <h2>🎋 Đã chốt vòng Trồng tre hòa bình</h2>
-                      <div className="feedback">
+                      <div className="feedback ok">
                         <strong>
                           Cây tre hoàn thành: {snapshot.revealedRound.completedTreesCount}/
                           {snapshot.progress.competing} · Điểm kỹ thuật TB:{' '}
@@ -977,8 +1049,10 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               )}
             </div>
 
-            <div className="prep-card">
-              <h3>📋 Giám sát lớp trực tiếp ({snapshot.progress.competing} dự thi)</h3>
+            <div className="host-card">
+              <h3 style={{ marginTop: 0, color: 'var(--deep)' }}>
+                📋 Giám sát lớp trực tiếp ({snapshot.progress.competing} dự thi)
+              </h3>
               <div className="host-roster-scroll">
                 <table className="host-table">
                   <thead>
@@ -996,30 +1070,37 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                       .filter((p) => p.isCompeting && !p.kicked)
                       .map((p) => (
                         <tr key={p.participantId}>
-                          <td>{p.rank > 0 ? `#${p.rank}` : '-'}</td>
-                          <td>
+                          <td className="host-cell-nowrap">
+                            <b>{p.rank > 0 ? `#${p.rank}` : '-'}</b>
+                          </td>
+                          <td className="host-cell-nowrap">
                             <b>{p.mssv}</b>
                           </td>
                           <td>
-                            {p.online ? '🟢' : '🔴'} {p.displayName}
+                            <div className="host-name-cell">
+                              <span
+                                className={`status-dot ${p.online ? 'online' : 'offline'}`}
+                                aria-hidden="true"
+                              />
+                              <span>{p.displayName}</span>
+                            </div>
                           </td>
-                          <td>
-                            {p.roundState === 'completed'
-                              ? '✓ Xong'
-                              : p.roundState === 'retrying'
-                                ? '↻ Thử lại'
-                                : p.roundState === 'timeout'
-                                  ? '⏰ Hết giờ'
-                                  : '… Đang làm'}
+                          <td className="host-cell-nowrap">
+                            {p.roundState === 'completed' ? (
+                              <span className="ui-pill ui-pill-green">✓ Đã nộp</span>
+                            ) : p.roundState === 'timeout' ? (
+                              <span className="ui-pill ui-pill-red">⏰ Hết giờ</span>
+                            ) : (
+                              <span className="ui-pill ui-pill-gold">… Đang làm</span>
+                            )}
                           </td>
-                          <td>
+                          <td className="host-cell-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>
                             <b>{p.totalScore}</b>
                           </td>
-                          <td>
+                          <td className="host-cell-nowrap">
                             <button
                               type="button"
-                              className="ghost-btn"
-                              style={{ padding: '4px 8px' }}
+                              className="ghost-btn host-row-btn"
                               onClick={() =>
                                 void handleGenerateRecoveryCode(
                                   p.participantId,
@@ -1028,7 +1109,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                                 )
                               }
                             >
-                              🔑 Mã đổi máy
+                              🔑 Đổi máy
                             </button>
                           </td>
                         </tr>
@@ -1043,7 +1124,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
         {/* FINISHED SESSION REPORT & CSV EXPORT */}
         {snapshot.phase === 'finished' && (
           <div style={{ display: 'grid', gap: 20 }}>
-            <div className="prep-card" style={{ padding: 24 }}>
+            <div className="host-card">
               <div
                 style={{
                   display: 'flex',
@@ -1055,7 +1136,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               >
                 <div>
                   <span className="eyebrow">
-                    BÁO CÁO KẾT THÚC BUỔI DẠY ·{' '}
+                    BÁO CÁO KẾT THÚC PHIÊN HỌC ·{' '}
                     {snapshot.finishReason === 'host_early'
                       ? 'KẾT THÚC SỚM (KẾT QUẢ MỘT PHẦN)'
                       : 'HOÀN THÀNH TRỌN VẸN'}
@@ -1090,9 +1171,15 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               </div>
             </div>
 
-            <div className="prep-card">
-              <h3>📊 Bảng kết quả chi tiết toàn lớp (có MSSV)</h3>
-              {!snapshot.bambooRanked && <p>Trồng tre sử dụng điểm kỹ thuật trong chế độ luyện tập.</p>}
+            <div className="host-card">
+              <h3 style={{ marginTop: 0, color: 'var(--deep)' }}>
+                📊 Bảng kết quả chi tiết toàn lớp (có MSSV)
+              </h3>
+              {!snapshot.bambooRanked && (
+                <p style={{ marginTop: 0, fontSize: 13, color: 'var(--muted)' }}>
+                  Trồng tre sử dụng điểm kỹ thuật trong chế độ luyện tập.
+                </p>
+              )}
               <div className="host-roster-scroll" style={{ maxHeight: 480 }}>
                 <table className="host-table">
                   <thead>
@@ -1112,20 +1199,29 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                       .filter((p) => !p.kicked)
                       .map((p) => (
                         <tr key={p.participantId}>
-                          <td>
+                          <td className="host-cell-nowrap">
                             <b>{snapshot.committedRoundCount > 0 && p.rank > 0 ? `#${p.rank}` : '-'}</b>
                           </td>
-                          <td>
+                          <td className="host-cell-nowrap">
                             <b>{p.mssv}</b>
                           </td>
                           <td>{p.displayName}</td>
-                          <td>{p.quizScore}</td>
-                          <td>{p.pairsScore}</td>
-                          <td>{p.councilScore}</td>
-                          <td>
+                          <td className="host-cell-nowrap">{p.quizScore}</td>
+                          <td className="host-cell-nowrap">{p.pairsScore}</td>
+                          <td className="host-cell-nowrap">{p.councilScore}</td>
+                          <td className="host-cell-nowrap">
                             {p.bambooTechScore} / <b>{p.bambooScore}</b>
                           </td>
-                          <td style={{ color: 'var(--red)', fontWeight: 900 }}>{p.totalScore}</td>
+                          <td
+                            className="host-cell-nowrap"
+                            style={{
+                              color: 'var(--red)',
+                              fontWeight: 900,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {p.totalScore}
+                          </td>
                         </tr>
                       ))}
                   </tbody>
@@ -1134,31 +1230,51 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             </div>
 
             {snapshot.roundReports.length > 0 && (
-              <div className="prep-card">
-                <h3>📈 Thống kê theo từng vòng đã chốt ({snapshot.roundReports.length})</h3>
-                <div className="host-roster-scroll" style={{ maxHeight: 320 }}>
+              <div className="host-card">
+                <h3 style={{ marginTop: 0, color: 'var(--deep)' }}>
+                  📈 Thống kê theo từng vòng đã chốt ({snapshot.roundReports.length})
+                </h3>
+                <div className="host-roster-scroll" style={{ maxHeight: 340 }}>
                   <table className="host-table">
                     <thead>
                       <tr>
                         <th>#</th>
                         <th>Vòng thi</th>
-                        <th>Hoàn tất</th>
+                        <th>Đã nộp</th>
                         <th>Đúng / Tối đa</th>
-                        <th>Thử lại đúng</th>
-                        <th>Hết giờ</th>
+                        <th>Tỉ lệ đạt</th>
+                        <th>Chưa nộp / Hết giờ</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {snapshot.roundReports.map((rr) => (
-                        <tr key={rr.roundId}>
-                          <td>{rr.roundNo}</td>
-                          <td>{rr.title}</td>
-                          <td>{rr.completedCount}</td>
-                          <td>{rr.correctOrFullCount}</td>
-                          <td>{rr.retryCount}</td>
-                          <td>{rr.timeoutCount}</td>
-                        </tr>
-                      ))}
+                      {snapshot.roundReports.map((rr) => {
+                        const denom = Math.max(1, snapshot.progress.competing || rr.completedCount + rr.timeoutCount)
+                        const pct = Math.min(100, Math.round((rr.correctOrFullCount / denom) * 100))
+                        return (
+                          <tr key={rr.roundId}>
+                            <td className="host-cell-nowrap">{rr.roundNo}</td>
+                            <td>{rr.title}</td>
+                            <td className="host-cell-nowrap">{rr.completedCount}</td>
+                            <td className="host-cell-nowrap">
+                              <b>{rr.correctOrFullCount}</b>
+                            </td>
+                            <td className="host-cell-nowrap">
+                              <div className="accuracy-bar-wrap">
+                                <div className="accuracy-bar-track">
+                                  <div
+                                    className="accuracy-bar-fill"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span style={{ fontWeight: 800, fontSize: 12, color: 'var(--deep)' }}>
+                                  {pct}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="host-cell-nowrap">{rr.timeoutCount}</td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1172,9 +1288,11 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
       {snapshot.phase !== 'finished' && (
         <div className="host-action-bar" data-testid="host-action-bar">
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
-            {snapshot.phase === 'question' || snapshot.phase === 'minigame'
-              ? '⏳ Vòng đang mở — tự động đóng khi hết giờ hoặc khi cả lớp hoàn tất.'
-              : 'Sẵn sàng chuyển sang bước tiếp theo theo nhịp giảng dạy của bạn.'}
+            {snapshot.phase === 'question'
+              ? '⏳ Câu hỏi đang mở — tự động chốt khi hết giờ, khi đủ cả lớp nộp bài, hoặc bấm Chốt đáp án.'
+              : snapshot.phase === 'minigame'
+                ? '⏳ Vòng minigame đang mở — tự động đóng khi hết giờ hoặc khi cả lớp hoàn tất.'
+                : 'Sẵn sàng chuyển sang bước tiếp theo theo tiến độ lớp học.'}
           </div>
           {primaryActionLabel && (
             <button
@@ -1183,7 +1301,13 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               className="primary-btn"
               disabled={primaryActionDisabled}
               onClick={() =>
-                void sendHostCommand(snapshot.phase === 'lobby' ? 'start' : snapshot.phase === 'question' ? 'close_question' : 'next')
+                void sendHostCommand(
+                  snapshot.phase === 'lobby'
+                    ? 'start'
+                    : snapshot.phase === 'question'
+                      ? 'close_question'
+                      : 'next',
+                )
               }
             >
               {primaryActionLabel}
@@ -1208,9 +1332,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             {snapshot.earlyFinishScope.discardingOpenRoundTitle && (
               <p
                 style={{
-                  background: '#fff0ed',
-                  border: '1px solid #c85a4c',
-                  borderRadius: 8,
+                  background: 'var(--red-soft)',
+                  border: '1px solid #d88378',
+                  borderRadius: 9,
                   padding: 10,
                   color: '#9d3029',
                   fontSize: 13,
@@ -1227,7 +1351,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                 className="ghost-btn"
                 onClick={() => setShowFinishModal(false)}
               >
-                Hủy, tiếp tục dạy
+                Hủy, tiếp tục phiên học
               </button>
               <button
                 id="confirmFinishBtn"

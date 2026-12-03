@@ -28,16 +28,24 @@ export function AnswerGrid({
   onSelect,
 }: AnswerGridProps) {
   const wrongSet = new Set(lockedWrongOptions)
+  const isRevealed = correctIndex !== null
+  const hasSubmitted = !isRevealed && submittedOption !== null
 
   return (
     <div className="answers" role="group" aria-label="Các phương án trả lời">
       {options.map((text, idx) => {
         const isWrong = wrongSet.has(idx)
-        const isCorrect = correctIndex === idx
-        const isSubmitted = submittedOption === idx
-        const isPending = pendingOption === idx
+        const isCorrect = isRevealed && correctIndex === idx
+        const isSubmitted = !isRevealed && submittedOption === idx
+        const isPending = !isRevealed && pendingOption === idx
+        const isDimmed = hasSubmitted && !isSubmitted
         const isDisabled =
-          readOnly || disabled || isWrong || correctIndex !== null || pendingOption !== null || submittedOption !== null
+          readOnly ||
+          disabled ||
+          isWrong ||
+          isRevealed ||
+          pendingOption !== null ||
+          submittedOption !== null
 
         const count = firstChoiceCounts ? (firstChoiceCounts[idx] ?? 0) : null
         const pct =
@@ -45,72 +53,66 @@ export function AnswerGrid({
             ? Math.round((count / totalCompeting) * 100)
             : null
 
+        const classes = ['answer']
+        if (isCorrect) {
+          classes.push('correct')
+        } else if (isWrong) {
+          classes.push('wrong')
+        } else if (isSubmitted || isPending) {
+          classes.push('submitted')
+        } else if (isDimmed) {
+          classes.push('dimmed')
+        }
+
         return (
           <button
             key={idx}
             type="button"
-            className={`answer${isCorrect ? ' correct' : isWrong ? ' wrong' : ''}`}
+            className={classes.join(' ')}
             disabled={isDisabled}
             aria-busy={isPending || undefined}
+            aria-pressed={isSubmitted ? true : undefined}
             onClick={() => !isDisabled && onSelect?.(idx)}
+            style={
+              count !== null
+                ? { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0 }
+                : undefined
+            }
           >
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-              <span className="letter" style={{ flexShrink: 0, marginRight: 2 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%' }}>
+              <span className="letter" style={{ flexShrink: 0, marginRight: 0 }}>
                 {LETTERS[idx]}
               </span>
-              <span style={{ flex: 1 }}>
-                {text}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', lineHeight: 1.45 }}>{text}</span>
                 {isPending && (
-                  <strong style={{ display: 'block', fontSize: 11, color: '#8a6330', marginTop: 4 }}>
-                    ⏳ Đang gửi đáp án...
-                  </strong>
+                  <span className="answer-subtag submitted">⏳ Đang gửi đáp án...</span>
                 )}
                 {isSubmitted && (
-                  <strong style={{ display: 'block', fontSize: 11, marginTop: 4 }}>
-                    Đáp án đã nộp
-                  </strong>
+                  <span className="answer-subtag submitted">✓ Đáp án đã nộp</span>
                 )}
                 {isWrong && (
-                  <strong style={{ display: 'block', fontSize: 11, color: '#9d3029', marginTop: 4 }}>
-                    ✕ Đáp án bạn chọn chưa đúng
-                  </strong>
+                  <span className="answer-subtag wrong">✕ Đáp án bạn chọn chưa đúng</span>
                 )}
                 {isCorrect && (
-                  <strong style={{ display: 'block', fontSize: 11, color: '#205e3d', marginTop: 4 }}>
-                    ✓ Đáp án chính xác
-                  </strong>
+                  <span className="answer-subtag correct">✓ Đáp án chính xác</span>
                 )}
               </span>
             </div>
             {count !== null && (
-              <div style={{ marginTop: 10 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    marginBottom: 4,
-                  }}
-                >
-                  <span>Lựa chọn đầu: {count} phiếu</span>
-                  {pct !== null && <span>{pct}%</span>}
-                </div>
-                <div
-                  style={{
-                    height: 6,
-                    background: '#eadfce',
-                    borderRadius: 99,
-                    overflow: 'hidden',
-                  }}
-                >
+              <div className="answer-dist">
+                <div className="answer-dist-track">
                   <div
+                    className="answer-dist-fill"
                     style={{
-                      height: '100%',
                       width: `${pct ?? 0}%`,
-                      background: isCorrect ? '#267653' : '#a91f2b',
+                      background: isCorrect ? '#267653' : '#b88424',
                     }}
                   />
+                </div>
+                <div className="answer-dist-meta">
+                  <span>Đã chọn: {count} phiếu</span>
+                  {pct !== null && <span>{pct}%</span>}
                 </div>
               </div>
             )}

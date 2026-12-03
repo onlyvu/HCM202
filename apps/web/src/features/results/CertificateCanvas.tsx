@@ -51,7 +51,11 @@ export function CertificateCanvas({
     const render = async () => {
       try {
         if (document.fonts?.load) {
-          await document.fonts.load('800 40px "Be Vietnam Pro"')
+          await Promise.all([
+            document.fonts.load('500 24px "Be Vietnam Pro"'),
+            document.fonts.load('700 28px "Be Vietnam Pro"'),
+            document.fonts.load('800 46px "Be Vietnam Pro"'),
+          ])
         }
       } catch {
         // Fallback font Arial is always available
@@ -66,14 +70,37 @@ export function CertificateCanvas({
       const H = 850
       const F = "'Be Vietnam Pro', Arial, sans-serif"
 
-      g.fillStyle = '#fffaf0'
+      // Warm sunlit parchment background with subtle radial highlight
+      const bgGrad = g.createRadialGradient(W / 2, H / 2 - 40, 80, W / 2, H / 2, 760)
+      bgGrad.addColorStop(0, '#fffdf7')
+      bgGrad.addColorStop(1, '#fbf3e0')
+      g.fillStyle = bgGrad
       g.fillRect(0, 0, W, H)
+
+      // Signature prototype double frame
       g.strokeStyle = '#a91f2b'
       g.lineWidth = 10
       g.strokeRect(30, 30, W - 60, H - 60)
-      g.strokeStyle = '#f3c65e'
+      g.strokeStyle = '#e5b84c'
       g.lineWidth = 4
       g.strokeRect(52, 52, W - 104, H - 104)
+
+      // Delicate geometric corner accents
+      g.fillStyle = '#e5b84c'
+      for (const [cx, cy] of [
+        [72, 72],
+        [W - 72, 72],
+        [72, H - 72],
+        [W - 72, H - 72],
+      ] as const) {
+        g.beginPath()
+        g.moveTo(cx, cy - 8)
+        g.lineTo(cx + 8, cy)
+        g.lineTo(cx, cy + 8)
+        g.lineTo(cx - 8, cy)
+        g.closePath()
+        g.fill()
+      }
 
       g.textAlign = 'center'
       const drawCentered = (txt: string, y: number, font: string, color: string) => {
@@ -82,13 +109,22 @@ export function CertificateCanvas({
         g.fillText(txt, W / 2, y)
       }
 
-      drawCentered('★', 132, `800 54px ${F}`, '#d6a83f')
-      drawCentered('CHỨNG NHẬN HOÀN THÀNH', 202, `800 46px ${F}`, '#671923')
-      drawCentered('HÀNH TRÌNH KẾT NỐI NĂM CHÂU', 248, `700 22px ${F}`, '#8e7770')
-      drawCentered('Chứng nhận Sứ giả Hòa bình', 318, `500 24px ${F}`, '#28232a')
+      // Emblem medallion
+      g.beginPath()
+      g.arc(W / 2, 114, 34, 0, Math.PI * 2)
+      g.fillStyle = '#fff3d2'
+      g.fill()
+      g.lineWidth = 2.5
+      g.strokeStyle = '#e5b84c'
+      g.stroke()
+
+      drawCentered('★', 130, `800 44px ${F}`, '#c89122')
+      drawCentered('CHỨNG NHẬN HOÀN THÀNH', 198, `800 46px ${F}`, '#671923')
+      drawCentered('HÀNH TRÌNH KẾT NỐI NĂM CHÂU', 242, `700 22px ${F}`, '#7d6359')
+      drawCentered('Chứng nhận Sứ giả Hòa bình', 310, `600 24px ${F}`, '#3a3034')
 
       // Auto-scale & wrap long Vietnamese names with diacritics cleanly
-      let fontSize = 64
+      let fontSize = 62
       g.font = `800 ${fontSize}px ${F}`
       while (fontSize > 38 && g.measureText(displayName).width > W - 220) {
         fontSize -= 2
@@ -97,15 +133,16 @@ export function CertificateCanvas({
       const nameLines = wrapLines(g, displayName, W - 200).slice(0, 2)
       g.fillStyle = '#a91f2b'
       if (nameLines.length === 1) {
-        g.fillText(nameLines[0]!, W / 2, 408)
+        g.fillText(nameLines[0]!, W / 2, 404)
       } else {
         g.font = `800 38px ${F}`
-        g.fillText(nameLines[0]!, W / 2, 382)
-        g.fillText(nameLines[1]!, W / 2, 428)
+        g.fillText(nameLines[0]!, W / 2, 378)
+        g.fillText(nameLines[1]!, W / 2, 426)
       }
 
-      g.fillStyle = '#f3c65e'
-      g.fillRect(W / 2 - 260, 448, 520, 3)
+      // Ornamental gold divider line
+      g.fillStyle = '#e5b84c'
+      g.fillRect(W / 2 - 270, 448, 540, 3)
 
       const rankSuffix = rank !== null ? ` · Hạng #${rank}` : ''
       drawCentered(`MSSV: ${mssv}${rankSuffix}`, 496, `700 28px ${F}`, '#28232a')
@@ -114,12 +151,12 @@ export function CertificateCanvas({
         finishReason === 'host_early'
           ? `đã tham gia phiên học (${committedQuizCount}/15 câu · ${earnedBadgesCount}/5 huy hiệu) với tổng điểm`
           : 'đã hoàn thành 5 chặng và các thử thách đoàn kết với tổng điểm'
-      drawCentered(achievementLine, 562, `500 23px ${F}`, '#28232a')
+      drawCentered(achievementLine, 558, `600 23px ${F}`, '#3f3538')
 
-      drawCentered(`${totalScore} điểm`, 648, `800 72px ${F}`, '#a91f2b')
-      drawCentered('Chúc bạn đã giữ được hòa bình!', 728, `800 32px ${F}`, '#267653')
-      drawCentered('Hòa bình bắt đầu từ đoàn kết.', 768, `500 20px ${F}`, '#766d6a')
-      drawCentered(new Date().toLocaleDateString('vi-VN'), 808, `500 16px ${F}`, '#8e7770')
+      drawCentered(`${totalScore} điểm`, 646, `800 74px ${F}`, '#a91f2b')
+      drawCentered('Chúc bạn đã giữ được hòa bình!', 724, `800 32px ${F}`, '#206848')
+      drawCentered('Hòa bình bắt đầu từ đoàn kết.', 764, `600 21px ${F}`, '#5e534f')
+      drawCentered(new Date().toLocaleDateString('vi-VN'), 804, `600 18px ${F}`, '#756660')
     }
 
     void render()

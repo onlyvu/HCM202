@@ -139,56 +139,49 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
       <main>
         {/* 1. PROJECTOR LOBBY */}
         {snapshot.phase === 'lobby' && (
-          <section className="screen" style={{ paddingTop: 28 }}>
+          <section className="screen" style={{ paddingTop: 24, width: '100%' }}>
             <div className="projector-lobby-grid">
               <div
+                className="host-card"
                 style={{
-                  background: '#fffdf8',
-                  border: '2px solid #eadfce',
-                  borderRadius: 18,
-                  padding: 28,
+                  padding: 30,
                   textAlign: 'center',
+                  borderWidth: 2,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <span className="eyebrow" style={{ fontSize: 13 }}>
-                  QUÉT QR HOẶC TRUY CẬP ĐỂ VÀO LỚP
+                  QUÉT QR HOẶC NHẬP MÃ PIN ĐỂ VÀO LỚP
                 </span>
-                <div
-                  data-testid="projector-pin"
-                  style={{
-                    fontSize: 'clamp(52px, 6.2vw, 92px)',
-                    fontWeight: 900,
-                    letterSpacing: 6,
-                    color: 'var(--red)',
-                    margin: '8px 0 14px',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
+                <div data-testid="projector-pin" className="projector-pin-box">
                   {snapshot.pin}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
                   <QrCodeCard url={snapshot.joinUrl} pin={snapshot.pin} size={270} />
                 </div>
                 <div
+                  className="projector-join-url"
                   style={{
-                    fontSize: 'clamp(15px, 1.4vw, 21px)',
+                    fontSize: 'clamp(13px, 1.15vw, 19px)',
                     fontWeight: 800,
                     color: 'var(--deep)',
-                    wordBreak: 'break-all',
+                    overflowWrap: 'anywhere',
+                    maxWidth: '100%',
+                    padding: '8px 14px',
+                    background: 'var(--surface-tint)',
+                    borderRadius: 10,
+                    border: '1px solid var(--border-warm)',
                   }}
                 >
                   {snapshot.joinUrl}
                 </div>
                 {snapshot.lobbyLocked && (
                   <div
-                    style={{
-                      marginTop: 12,
-                      padding: '8px 14px',
-                      background: '#fff0ed',
-                      color: '#9d3029',
-                      borderRadius: 8,
-                      fontWeight: 800,
-                    }}
+                    className="ui-pill ui-pill-red"
+                    style={{ marginTop: 14, padding: '8px 16px', fontSize: 14 }}
                   >
                     🔒 Sảnh đang tạm khóa
                   </div>
@@ -196,11 +189,9 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
               </div>
 
               <div
+                className="host-card"
                 style={{
-                  background: '#fffdf8',
-                  border: '1px solid #eadfce',
-                  borderRadius: 18,
-                  padding: 28,
+                  padding: 30,
                   display: 'flex',
                   flexDirection: 'column',
                 }}
@@ -209,30 +200,58 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                    marginBottom: 16,
+                    alignItems: 'center',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    paddingBottom: 16,
+                    borderBottom: '1px solid var(--border-warm)',
+                    marginBottom: 18,
                   }}
                 >
                   <h2 style={{ margin: 0, color: 'var(--deep)', fontSize: 28 }}>
                     Sứ giả Hòa bình đã sẵn sàng ({snapshot.lobbyParticipants.length}/
                     {snapshot.capacity})
                   </h2>
-                  <span style={{ fontWeight: 700, color: 'var(--green)' }}>
+                  <span className="ui-pill ui-pill-green" style={{ fontSize: 13.5, padding: '6px 12px' }}>
+                    <span className="status-dot online" aria-hidden="true" />
                     {snapshot.progress.online} đang online
                   </span>
                 </div>
 
                 {snapshot.lobbyParticipants.length === 0 ? (
-                  <div
-                    style={{
-                      flex: 1,
-                      display: 'grid',
-                      placeItems: 'center',
-                      color: 'var(--muted)',
-                      fontSize: 18,
-                    }}
-                  >
-                    Quét mã QR bên trái và nhập Họ tên + MSSV trên điện thoại để xuất hiện tại đây!
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                    <div className="projector-empty-guide">
+                      <img src="/assets/ambassador.svg" alt="Sứ giả hòa bình" />
+                      <div>
+                        <span className="eyebrow" style={{ fontSize: 12 }}>
+                          HƯỚNG DẪN THAM GIA NHANH TRÊN ĐIỆN THOẠI
+                        </span>
+                        <h3 style={{ margin: '6px 0 0', fontSize: 22, color: 'var(--deep)' }}>
+                          Chờ các Sứ giả đầu tiên bước vào hành trình
+                        </h3>
+                        <ol className="projector-steps">
+                          <li>
+                            <span className="projector-step-num">1</span>
+                            <span>
+                              Mở camera điện thoại quét mã QR bên trái hoặc vào đường dẫn phía dưới
+                            </span>
+                          </li>
+                          <li>
+                            <span className="projector-step-num">2</span>
+                            <span>
+                              Nhập <b>Họ và tên</b> cùng <b>MSSV</b> của bạn để nhận vai Sứ giả
+                            </span>
+                          </li>
+                          <li>
+                            <span className="projector-step-num">3</span>
+                            <span>
+                              Theo dõi màn chiếu lớp học — khi quản trị viên bắt đầu, trận đấu mở
+                              ngay!
+                            </span>
+                          </li>
+                        </ol>
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <div
@@ -242,7 +261,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                       flexWrap: 'wrap',
                       gap: 10,
                       alignContent: 'flex-start',
-                      maxHeight: 460,
+                      maxHeight: 480,
                       overflowY: 'auto',
                     }}
                   >
@@ -250,16 +269,24 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                       <span
                         key={p.participantId}
                         style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 8,
                           padding: '10px 16px',
                           borderRadius: 99,
-                          background: p.online ? '#fff3d6' : '#f2eadc',
-                          border: '1px solid #d6a83f',
+                          background: p.online ? 'var(--gold-soft)' : 'var(--surface-tint)',
+                          border: `1.5px solid ${p.online ? 'var(--gold-border)' : 'var(--border-warm)'}`,
                           fontWeight: 800,
                           fontSize: 16,
                           color: 'var(--deep)',
+                          boxShadow: 'var(--shadow-sm)',
                         }}
                       >
-                        🕊️ {p.displayName}
+                        <span
+                          className={`status-dot ${p.online ? 'online' : 'waiting'}`}
+                          aria-hidden="true"
+                        />
+                        {p.displayName}
                       </span>
                     ))}
                   </div>
@@ -286,10 +313,10 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
 
         {/* 3. STAGE INTRO OR STAGE MILESTONE */}
         {snapshot.phase === 'stage' && (
-          <section className="screen map-screen" style={{ paddingTop: 28 }}>
+          <section className="screen map-screen" style={{ paddingTop: 24, width: '100%' }}>
             {snapshot.stageMode === 'milestone' ? (
-              <div className="projector-lobby-grid">
-                <div className="prep-card" style={{ padding: 28 }}>
+              <div className="projector-lobby-grid" style={{ alignItems: 'start' }}>
+                <div className="prep-card" style={{ padding: 28, alignSelf: 'start' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 }}>
                     <div className="badge-ring" style={{ margin: 0, width: 84, height: 84, fontSize: 42 }}>
                       {currentStage.token}
@@ -345,33 +372,27 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
 
         {/* 4. QUESTION OPEN ON PROJECTOR (Large Back-Row Typography, No Answer Leaked!) */}
         {snapshot.phase === 'question' && snapshot.activeRound?.kind === 'question' && (
-          <section className="screen quiz-screen" style={{ paddingTop: 24 }}>
-            <div
-              style={{
-                maxWidth: 1520,
-                margin: '0 auto',
-                background: '#fffdf8',
-                border: '2px solid #eadfce',
-                borderRadius: 18,
-                padding: '28px 36px',
-              }}
-            >
+          <section className="screen quiz-screen" style={{ paddingTop: 20, width: '100%' }}>
+            <div className="question-panel projector-question-card">
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  marginBottom: 14,
-                  fontSize: 18,
-                  fontWeight: 900,
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  marginBottom: 16,
                 }}
               >
-                <span style={{ color: 'var(--red)' }}>
+                <span className="ui-pill ui-pill-red" style={{ fontSize: 15, padding: '7px 14px' }}>
                   CHẶNG {snapshot.activeRound.stageIndex + 1} · {currentStage.name.toUpperCase()} ·
                   CÂU {snapshot.activeRound.questionInStage + 1}/3
                 </span>
-                <span style={{ color: 'var(--green)', fontVariantNumeric: 'tabular-nums' }}>
-                  ✓ Đã hoàn tất: {snapshot.progress.completedRound}/{snapshot.progress.competing}
+                <span
+                  className="ui-pill ui-pill-green"
+                  style={{ fontSize: 16, padding: '7px 14px', fontVariantNumeric: 'tabular-nums' }}
+                >
+                  ✓ Đã nộp: {snapshot.progress.completedRound}/{snapshot.progress.competing}
                 </span>
               </div>
 
@@ -381,14 +402,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                 onTickSecond={playRoundTick}
               />
 
-              <h2
-                style={{
-                  fontSize: 'clamp(26px, 2.5vw, 42px)',
-                  lineHeight: 1.35,
-                  color: 'var(--deep)',
-                  margin: '18px 0 26px',
-                }}
-              >
+              <h2 className="question" style={{ color: 'var(--deep)' }}>
                 {snapshot.activeRound.prompt}
               </h2>
 
@@ -398,21 +412,17 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     key={idx}
                     className="answer"
                     style={{
-                      fontSize: 'clamp(18px, 1.5vw, 26px)',
-                      padding: '20px 24px',
-                      minHeight: 88,
+                      minHeight: 94,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 14,
+                      gap: 16,
+                      cursor: 'default',
                     }}
                   >
-                    <span
-                      className="letter"
-                      style={{ width: 38, height: 38, fontSize: 16, flexShrink: 0 }}
-                    >
+                    <span className="letter" style={{ flexShrink: 0, marginRight: 0 }}>
                       {'ABCD'[idx]}
                     </span>
-                    <span>{opt}</span>
+                    <span style={{ lineHeight: 1.4 }}>{opt}</span>
                   </div>
                 ))}
               </div>
@@ -544,15 +554,15 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
 
         {/* 6. PROJECTOR REVEAL */}
         {snapshot.phase === 'reveal' && snapshot.revealedRound && (
-          <section className="screen quiz-screen" style={{ paddingTop: 22 }}>
-            <div className="projector-lobby-grid">
+          <section className="screen quiz-screen" style={{ paddingTop: 22, width: '100%' }}>
+            <div className="projector-reveal-grid">
               <div className="question-panel" style={{ padding: 28 }}>
                 {snapshot.revealedRound.kind === 'question' && (
                   <>
                     <span className="eyebrow" style={{ fontSize: 12 }}>
-                      PHÂN BỐ LỰA CHỌN ĐẦU TIÊN &amp; LỜI GIẢI HỌC THUẬT
+                      PHÂN BỐ LỰA CHỌN CỦA LỚP &amp; LỜI GIẢI HỌC THUẬT
                     </span>
-                    <h2 style={{ fontSize: 26, margin: '10px 0 18px' }}>
+                    <h2 style={{ fontSize: 26, margin: '10px 0 18px', lineHeight: 1.35 }}>
                       {snapshot.revealedRound.prompt}
                     </h2>
                     <AnswerGrid
@@ -565,19 +575,21 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     <div
                       style={{
                         display: 'flex',
-                        gap: 20,
-                        marginTop: 14,
-                        fontSize: 14,
-                        fontWeight: 800,
-                        color: 'var(--muted)',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        marginTop: 16,
                       }}
                     >
-                      <span>✓ Đúng: {snapshot.revealedRound.correctCount}</span>
-                      <span>⏰ Bỏ trống / Chưa chọn: {snapshot.revealedRound.unansweredCount}</span>
+                      <span className="ui-pill ui-pill-green" style={{ fontSize: 13.5, padding: '6px 12px' }}>
+                        ✓ Trả lời đúng: {snapshot.revealedRound.correctCount}
+                      </span>
+                      <span className="ui-pill ui-pill-neutral" style={{ fontSize: 13.5, padding: '6px 12px' }}>
+                        ⏰ Chưa nộp / Hết giờ: {snapshot.revealedRound.unansweredCount}
+                      </span>
                     </div>
                     <div
                       id="feedback"
-                      className="feedback"
+                      className="feedback ok"
                       style={{ fontSize: 16, padding: '16px 20px' }}
                     >
                       <strong>Giải thích học thuật:</strong>
@@ -710,7 +722,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                 )}
               </div>
 
-              <div className="prep-card" style={{ padding: 24 }}>
+              <div className="prep-card" style={{ padding: 24, alignSelf: 'start' }}>
                 {snapshot.revealedRound.kind === 'bamboo' ? (
                   <div style={{ textAlign: 'center', padding: '40px 16px' }}>
                     <img src="/assets/podium.svg" alt="" style={{ width: 120, height: 120 }} />
@@ -721,7 +733,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                   </div>
                 ) : (
                   <>
-                    <h3 style={{ fontSize: 22 }}>🏆 Top 5 hiện tại</h3>
+                    <h3 style={{ fontSize: 22, marginTop: 0 }}>🏆 Top 5 hiện tại</h3>
                     <RankList entries={snapshot.top5} largeText />
                   </>
                 )}
@@ -732,19 +744,24 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
 
         {/* 7. PROJECTOR FINISHED PODIUM (3 -> 2 -> 1 with Full Tie Handling) */}
         {snapshot.phase === 'finished' && (
-          <section className="screen complete-screen" style={{ paddingTop: 24 }}>
-            <img src="/assets/podium.svg" alt="Bục trao giải" style={{ width: 92, height: 92 }} />
-            <span className="eyebrow" style={{ fontSize: 13, marginTop: 8 }}>
+          <section className="screen complete-screen projector-podium-screen" style={{ paddingTop: 18, width: '100%' }}>
+            <img
+              src="/assets/podium.svg"
+              alt="Bục trao giải"
+              className="podium-emblem"
+              style={{ width: 'clamp(52px, 7.5vh, 86px)', height: 'auto' }}
+            />
+            <span className="eyebrow" style={{ fontSize: 12.5, marginTop: 8 }}>
               {snapshot.finishReason === 'host_early'
                 ? `TỔNG KẾT PHIÊN HỌC (ĐÃ CHỐT ${snapshot.committedQuizCount}/15 CÂU)`
                 : 'VINH DANH SỨ GIẢ HÒA BÌNH XUẤT SẮC NHẤT'}
             </span>
-            <h1 style={{ fontSize: 'clamp(36px, 4.5vw, 62px)', margin: '10px 0 22px' }}>
+            <h1 className="podium-title">
               BẢNG VÀNG <em>ĐOÀN KẾT NĂM CHÂU</em>
             </h1>
 
             {snapshot.committedRoundCount === 0 ? (
-              <div className="prep-card" style={{ maxWidth: 640 }}>
+              <div className="prep-card" style={{ maxWidth: 640, marginTop: 16 }}>
                 <h3>Buổi học kết thúc tại sảnh chờ</h3>
                 <p>
                   Đã ghi nhận {snapshot.progress.joined} sinh viên tham gia điểm danh (chưa mở vòng
@@ -764,19 +781,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                   </button>
                 )}
 
-                <div
-                  data-testid="projector-podium"
-                  className="podium-stage"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, minmax(200px, 320px))',
-                    gap: 18,
-                    alignItems: 'end',
-                    justifyContent: 'center',
-                    width: 'min(100%, 1080px)',
-                    margin: '10px auto 26px',
-                  }}
-                >
+                <div data-testid="projector-podium" className="podium-stage">
                   {/* Order visually: Rank 2 (left) | Rank 1 (center tallest) | Rank 3 (right) */}
                   {([2, 1, 3] as const).map((targetRank) => {
                     const group = snapshot.podium.find((g) => g.rank === targetRank)
@@ -784,33 +789,21 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                       (targetRank === 3 && podiumStep >= 1) ||
                       (targetRank === 2 && podiumStep >= 2) ||
                       (targetRank === 1 && podiumStep >= 3)
-                    const pedestalHeight =
-                      targetRank === 1 ? 190 : targetRank === 2 ? 145 : 115
-                    const medal = targetRank === 1 ? '🥇' : targetRank === 2 ? '🥈' : '🥉'
 
                     return (
                       <div
                         key={targetRank}
                         data-testid={`podium-rank-${targetRank}`}
+                        className="podium-col"
                         style={{
                           opacity: revealed ? 1 : 0.12,
-                          transition: 'opacity 0.35s ease',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
+                          transform: revealed ? 'translateY(0)' : 'translateY(14px)',
                         }}
                       >
-                        <div
-                          style={{
-                            width: '100%',
-                            background: '#fffdf8',
-                            border: targetRank === 1 ? '3px solid #d6a83f' : '1px solid #eadfce',
-                            borderRadius: '14px 14px 0 0',
-                            padding: '16px 14px',
-                            minHeight: 110,
-                          }}
-                        >
-                          <div style={{ fontSize: 34 }}>{medal}</div>
+                        <div className={`podium-card rank-${targetRank}`}>
+                          <div className={`podium-medallion rank-${targetRank}`} aria-hidden="true">
+                            {targetRank === 1 ? '★' : targetRank}
+                          </div>
                           {group && group.entries.length > 0 ? (
                             <div
                               className="podium-winners"
@@ -825,6 +818,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                                       fontWeight: 900,
                                       fontSize: targetRank === 1 ? 22 : 18,
                                       color: 'var(--deep)',
+                                      lineHeight: 1.3,
                                     }}
                                   >
                                     {winner.displayName}
@@ -834,6 +828,8 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                                       fontWeight: 800,
                                       color: 'var(--red)',
                                       fontSize: 16,
+                                      marginTop: 2,
+                                      fontVariantNumeric: 'tabular-nums',
                                     }}
                                   >
                                     {winner.totalScore} điểm
@@ -849,24 +845,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                             </div>
                           )}
                         </div>
-                        <div
-                          style={{
-                            width: '100%',
-                            height: pedestalHeight,
-                            background:
-                              targetRank === 1
-                                ? 'linear-gradient(180deg, #a91f2b, #671923)'
-                                : targetRank === 2
-                                  ? 'linear-gradient(180deg, #c18b2e, #8a6330)'
-                                  : 'linear-gradient(180deg, #b8aa95, #775f4e)',
-                            color: '#fff',
-                            display: 'grid',
-                            placeItems: 'center',
-                            fontWeight: 900,
-                            fontSize: 32,
-                            borderRadius: '0 0 12px 12px',
-                          }}
-                        >
+                        <div className={`podium-pedestal rank-${targetRank}`}>
                           HẠNG {targetRank}
                         </div>
                       </div>

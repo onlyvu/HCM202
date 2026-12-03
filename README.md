@@ -1,6 +1,6 @@
 # HCM202 · Hành trình kết nối năm châu
 
-Trò chơi trực tuyến dành cho lớp học môn Tư tưởng Hồ Chí Minh, do nhóm sinh viên vận hành. Quản trị viên tạo và điều khiển phòng, sinh viên tham gia bằng điện thoại, còn máy chiếu hiển thị tiến độ, câu hỏi và kết quả chung của lớp.
+Trò chơi trực tuyến dành cho lớp học môn Tư tưởng Hồ Chí Minh, do nhóm sinh viên vận hành. Quản trị viên tạo và điều khiển phòng, sinh viên tham gia bằng điện thoại hoặc máy tính, còn máy chiếu hiển thị tiến độ, câu hỏi và kết quả chung của lớp. Giao diện giữ nguyên bản sắc của prototype gốc và tối ưu responsive từ điện thoại nhỏ (`320px`), màn ngang, tablet, laptop `720p` đến máy chiếu Full HD/2K.
 
 [Mở production](https://hcm202.fpt.ovh) · [Mở staging](https://hcm202-staging.fpt.ovh) · [Kế hoạch dự án](PLAN.md) · [Checklist nghiệm thu](tasks.md)
 
@@ -20,7 +20,7 @@ Trò chơi trực tuyến dành cho lớp học môn Tư tưởng Hồ Chí Minh
 | Sảnh tham gia | [/join](https://hcm202.fpt.ovh/join) | Nhập PIN hoặc mở từ QR |
 | Điều khiển trực tiếp | `/host/:roomId` | Theo dõi lượt nộp, chốt câu, chuyển vòng hoặc kết thúc sớm |
 | Máy chiếu | `/screen/:roomId` | Mở từ phòng quản trị viên bằng liên kết chỉ xem |
-| Điện thoại sinh viên | `/play/:roomId` | Tự mở sau khi tham gia phòng |
+| Giao diện sinh viên | `/play/:roomId` | Tự mở sau khi tham gia phòng (tối ưu cho cả điện thoại và máy tính) |
 
 ## Giao diện thực tế
 
@@ -30,11 +30,11 @@ Trò chơi trực tuyến dành cho lớp học môn Tư tưởng Hồ Chí Minh
 
 | Dashboard quản trị viên | Sảnh QR trên máy chiếu |
 |---|---|
-| ![Dashboard quản trị viên với phần tạo phòng và lịch sử](docs/screenshots/admin.webp) | ![Máy chiếu hiển thị QR, PIN và danh sách tham gia](docs/screenshots/projector-lobby.webp) |
+| ![Dashboard quản trị viên với phần tạo phòng và lịch sử](docs/screenshots/admin.webp) | ![Máy chiếu hiển thị QR, PIN và hướng dẫn tham gia 3 bước](docs/screenshots/projector-lobby.webp) |
 
 | Bàn điều khiển phòng | Công bố đáp án và phân bố lựa chọn |
 |---|---|
-| ![Sảnh quản trị viên và các nút điều khiển](docs/screenshots/host-lobby.webp) | ![Máy chiếu hiển thị lời giải và kết quả của lớp](docs/screenshots/projector-reveal.webp) |
+| ![Sảnh quản trị viên và các nút điều khiển](docs/screenshots/host-lobby.webp) | ![Máy chiếu hiển thị phân bố lựa chọn của lớp, lời giải và Top 5](docs/screenshots/projector-reveal.webp) |
 
 ![Bàn điều khiển câu hỏi đang mở, đếm số người đã nộp và có nút Chốt đáp án](docs/screenshots/host-close-question.webp)
 
@@ -42,17 +42,17 @@ Trò chơi trực tuyến dành cho lớp học môn Tư tưởng Hồ Chí Minh
 
 | Tham gia phòng | Câu hỏi trực tiếp | Đã nộp đáp án |
 |---|---|---|
-| <img src="docs/screenshots/student-join.webp" alt="Màn hình nhập PIN, tên và MSSV" width="240"> | <img src="docs/screenshots/student-quiz.webp" alt="Câu hỏi và bốn phương án trên điện thoại" width="240"> | <img src="docs/screenshots/student-submitted.webp" alt="Đáp án đã nộp, bốn phương án đã khóa" width="240"> |
+| <img src="docs/screenshots/student-join.webp" alt="Màn hình nhập PIN, tên và MSSV" width="240"> | <img src="docs/screenshots/student-quiz.webp" alt="Câu hỏi và bốn phương án gọn trong một màn hình điện thoại" width="240"> | <img src="docs/screenshots/student-submitted.webp" alt="Đáp án đã nộp được làm nổi bật, bốn phương án đã khóa" width="240"> |
 
 | Ghép nhịp đoàn kết | Bàn tròn sứ giả | Trồng tre hòa bình |
 |---|---|---|
-| <img src="docs/screenshots/minigame-pairs.webp" alt="Ghép nguyên tắc với tình huống" width="240"> | <img src="docs/screenshots/minigame-council.webp" alt="Chọn hành động và lý giải" width="240"> | <img src="docs/screenshots/minigame-bamboo.webp" alt="Điện thoại hiển thị canvas trồng tre" width="240"> |
+| <img src="docs/screenshots/minigame-pairs.webp" alt="Ghép 4 cặp nguyên tắc với tình huống phân màu trực quan" width="240"> | <img src="docs/screenshots/minigame-council.webp" alt="Chọn hành động và lý giải với thẻ trạng thái từng bước" width="240"> | <img src="docs/screenshots/minigame-bamboo.webp" alt="Điện thoại hiển thị canvas trồng tre, nút thả đốt tre và lưới chỉ số 2x2" width="240"> |
 
 ### Tổng kết
 
 | Bục vinh danh | Báo cáo quản trị viên |
 |---|---|
-| ![Bục vinh danh trên máy chiếu](docs/screenshots/podium.webp) | ![Báo cáo kết thúc và nút tải CSV](docs/screenshots/host-report.webp) |
+| ![Bục vinh danh và danh hiệu đặc biệt trên máy chiếu](docs/screenshots/podium.webp) | ![Báo cáo kết thúc với bảng điểm, tỉ lệ đạt từng vòng và nút tải CSV](docs/screenshots/host-report.webp) |
 
 <img src="docs/screenshots/student-certificate.webp" alt="Trang kết quả cá nhân và chứng nhận PNG" width="320">
 
@@ -110,7 +110,7 @@ npx playwright test
 npm run benchmark
 ```
 
-Kiểm thử tự động bao phủ ba cách chốt câu, tải lại trang sau khi nộp, hành trình 18 vòng từ QR đến chứng nhận, và kết thúc sớm với 50 người tham gia thử nghiệm. Trước buổi học thật vẫn cần giảng viên duyệt nội dung minigame, thử thiết bị vật lý, đo Wi-Fi lớp và chốt thời hạn lưu MSSV.
+Kiểm thử tự động bao phủ ba cách chốt câu, tải lại trang sau khi nộp, hành trình 18 vòng từ QR đến chứng nhận, kết thúc sớm với 50 người tham gia thử nghiệm và đối chiếu hiển thị không tràn ngang trên nhiều độ phân giải màn hình (`320px`–`2560px`). Trước buổi học thật vẫn cần giảng viên duyệt nội dung minigame, thử thiết bị vật lý, đo Wi-Fi lớp và chốt thời hạn lưu MSSV.
 
 [GitHub Actions](https://github.com/onlyvu/HCM202/actions) · [Phiếu nghiệm thu lớp học](docs/classroom-acceptance.md) · [Nguồn tài sản](docs/assets.md)
 

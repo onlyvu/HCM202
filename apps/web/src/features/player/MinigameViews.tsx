@@ -14,10 +14,11 @@ import { globalServerClock } from '../../realtime/clock.ts'
 import { createCommandId } from '../../realtime/client.ts'
 import { TimerBar } from '../../ui/TimerBar.tsx'
 import type { AudioController } from '../../ui/AudioController.ts'
-import { triggerFloatingPoints } from '../../ui/effects.ts'
+import { GameIcon } from '../../ui/GameIcons.tsx'
+import { prefersReducedMotion, triggerFloatingPoints } from '../../ui/effects.ts'
 
 // =============================================================================
-// E1 · Ghép nhịp đoàn kết (Pairs Matching, 30s)
+// E1 · Ghép nhịp đoàn kết (Pairs Matching with SVG Bézier Wires, 30s)
 // =============================================================================
 
 export interface PairsGameViewProps {
@@ -34,12 +35,25 @@ export interface PairsGameViewProps {
 
 const PAIR_BADGE_COLORS = ['#a91f2b', '#267653', '#b98236', '#2b4d8a'] as const
 
+interface WireLine {
+  id: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  color: string
+}
+
 export function PairsGameView({ round, initialState, onSendDraft }: PairsGameViewProps) {
   const [pairs, setPairs] = useState<Record<string, string>>(() => initialState?.pairs ?? {})
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState<boolean>(initialState?.submitted ?? false)
   const [saving, setSaving] = useState<boolean>(false)
+  const [wires, setWires] = useState<WireLine[]>([])
   const draftVerRef = useRef<number>(initialState?.draftVersion ?? 0)
+  const boardRef = useRef<HTMLDivElement | null>(null)
+  const leftBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const rightBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({})
 
   useEffect(() => {
     if (initialState && initialState.draftVersion > draftVerRef.current) {
@@ -50,6 +64,48 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
       setSubmitted(true)
     }
   }, [initialState])
+
+  const computeWires = useCallback(() => {
+    const board = boardRef.current
+    if (!board) return
+    const boardRect = board.getBoundingClientRect()
+    const nextWires: WireLine[] = []
+    round.leftItems.forEach((left, idx) => {
+      const rightId = pairs[left.id]
+      if (!rightId) return
+      const lEl = leftBtnRefs.current[left.id]
+      const rEl = rightBtnRefs.current[rightId]
+      if (!lEl || !rEl) return
+      const lRect = lEl.getBoundingClientRect()
+      const rRect = rEl.getBoundingClientRect()
+      // Only draw Bézier wires when columns are side-by-side
+      if (rRect.left <= lRect.right - 6) return
+      nextWires.push({
+        id: `${left.id}-${rightId}`,
+        x1: lRect.right - boardRect.left,
+        y1: lRect.top - boardRect.top + lRect.height / 2,
+        x2: rRect.left - boardRect.left,
+        y2: rRect.top - boardRect.top + rRect.height / 2,
+        color: PAIR_BADGE_COLORS[idx % PAIR_BADGE_COLORS.length]!,
+      })
+    })
+    setWires(nextWires)
+  }, [pairs, round.leftItems])
+
+  useEffect(() => {
+    computeWires()
+    const onResize = () => computeWires()
+    window.addEventListener('resize', onResize)
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && boardRef.current) {
+      ro = new ResizeObserver(() => computeWires())
+      ro.observe(boardRef.current)
+    }
+    return () => {
+      window.removeEventListener('resize', onResize)
+      ro?.disconnect()
+    }
+  }, [computeWires])
 
   const syncDraft = async (nextPairs: Record<string, string>, submitNow: boolean) => {
     draftVerRef.current += 1
@@ -115,17 +171,8 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
 
   return (
     <section className="screen" style={{ paddingTop: 20 }}>
-      <div className="question-panel" style={{ maxWidth: 980, margin: '0 auto' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-            marginBottom: 10,
-          }}
-        >
+      <div className="question-panel" style={{ maxWidth: 1000, margin: '0 auto' }}>
+        <div className="ui-row-between" style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img src="/assets/pairs.svg" alt="" style={{ width: 48, height: 48 }} />
             <div>
@@ -146,8 +193,7 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
         {!submitted && selectedLeftIndex >= 0 && (
           <div className="pairs-sticky-hint" role="status" aria-live="polite">
             <span>
-              Đang chọn Nguyên tắc #{selectedLeftIndex + 1} — hãy chạm vào tình huống tương ứng bên
-              dưới
+              Đang chọn Nguyên tắc #{selectedLeftIndex + 1} — hãy chạm vào tình huống tương ứng
             </span>
             <button
               type="button"
@@ -168,100 +214,121 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
           </div>
         )}
 
-        <div className="prep-grid" style={{ marginTop: 12 }}>
-          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
-              1. CHỌN NGUYÊN TẮC (CỘT TRÁI)
-            </small>
-            {round.leftItems.map((left, idx) => {
-              const matchedRight = pairs[left.id]
-              const isSelected = selectedLeft === left.id
-              const badgeColor = PAIR_BADGE_COLORS[idx % PAIR_BADGE_COLORS.length]!
-              return (
-                <button
-                  key={left.id}
-                  type="button"
-                  data-testid={`pair-left-${left.id}`}
-                  className="answer"
-                  disabled={submitted}
-                  aria-pressed={isSelected}
-                  onClick={() => handleLeftClick(left.id)}
-                  style={{
-                    borderColor: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
-                    borderWidth: isSelected || matchedRight ? 2 : 1.5,
-                    background: isSelected ? '#fff3d6' : matchedRight ? '#faf6ed' : '#fff',
-                  }}
-                >
-                  <span
-                    className="letter"
-                    style={{
-                      background: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
-                      color: isSelected || matchedRight ? '#fff' : undefined,
-                    }}
-                  >
-                    {idx + 1}
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', lineHeight: 1.45 }}>{left.text}</span>
-                    {matchedRight && (
-                      <span className={`pairs-chip pairs-chip-${idx % 4}`}>
-                        ✓ Đã nối với mục {matchedRight} (chạm để đổi)
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+        <div className="pairs-board-wrap" ref={boardRef}>
+          {wires.length > 0 && (
+            <svg className="pairs-wires-svg" aria-hidden="true">
+              {wires.map((w) => {
+                const dx = Math.max(24, (w.x2 - w.x1) * 0.5)
+                const d = `M ${w.x1} ${w.y1} C ${w.x1 + dx} ${w.y1}, ${w.x2 - dx} ${w.y2}, ${w.x2} ${w.y2}`
+                return (
+                  <g key={w.id}>
+                    <path d={d} fill="none" stroke="#fffdf8" strokeWidth="6" strokeLinecap="round" />
+                    <path d={d} fill="none" stroke={w.color} strokeWidth="3" strokeLinecap="round" />
+                    <circle cx={w.x1} cy={w.y1} r="4.5" fill={w.color} stroke="#fffdf8" strokeWidth="1.5" />
+                    <circle cx={w.x2} cy={w.y2} r="4.5" fill={w.color} stroke="#fffdf8" strokeWidth="1.5" />
+                  </g>
+                )
+              })}
+            </svg>
+          )}
 
-          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
-              2. CHỌN TÌNH HUỐNG TƯƠNG ỨNG (CỘT PHẢI)
-            </small>
-            {round.rightItems.map((right) => {
-              const ownerEntry = Object.entries(pairs).find(([, rId]) => rId === right.id)
-              const ownerLeftIdx = ownerEntry
-                ? round.leftItems.findIndex((l) => l.id === ownerEntry[0])
-                : -1
-              const badgeColor =
-                ownerLeftIdx >= 0
-                  ? PAIR_BADGE_COLORS[ownerLeftIdx % PAIR_BADGE_COLORS.length]!
-                  : '#8a6330'
-              return (
-                <button
-                  key={right.id}
-                  type="button"
-                  data-testid={`pair-right-${right.id}`}
-                  className="answer"
-                  disabled={submitted}
-                  onClick={() => handleRightClick(right.id)}
-                  style={{
-                    borderColor:
-                      ownerLeftIdx >= 0 ? badgeColor : selectedLeft ? '#d6a83f' : undefined,
-                    borderWidth: ownerLeftIdx >= 0 || selectedLeft ? 2 : 1.5,
-                    background: ownerLeftIdx >= 0 ? '#faf6ed' : '#fff',
-                  }}
-                >
-                  <span
-                    className="letter"
+          <div className="pairs-columns">
+            <div className="pairs-col">
+              <small className="pairs-col-label">1. CHỌN NGUYÊN TẮC (CỘT TRÁI)</small>
+              {round.leftItems.map((left, idx) => {
+                const matchedRight = pairs[left.id]
+                const isSelected = selectedLeft === left.id
+                const badgeColor = PAIR_BADGE_COLORS[idx % PAIR_BADGE_COLORS.length]!
+                return (
+                  <button
+                    key={left.id}
+                    ref={(el) => {
+                      leftBtnRefs.current[left.id] = el
+                    }}
+                    type="button"
+                    data-testid={`pair-left-${left.id}`}
+                    className="answer"
+                    disabled={submitted}
+                    aria-pressed={isSelected}
+                    onClick={() => handleLeftClick(left.id)}
                     style={{
-                      background: ownerLeftIdx >= 0 ? badgeColor : undefined,
-                      color: ownerLeftIdx >= 0 ? '#fff' : undefined,
+                      borderColor: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
+                      background: isSelected ? '#fff3d6' : matchedRight ? '#faf6ed' : undefined,
                     }}
                   >
-                    {right.id}
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', lineHeight: 1.45 }}>{right.text}</span>
-                    {ownerLeftIdx >= 0 && (
-                      <span className={`pairs-chip pairs-chip-${ownerLeftIdx % 4}`}>
-                        ↔ Đang ghép với Nguyên tắc #{ownerLeftIdx + 1}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-            })}
+                    <span
+                      className="letter"
+                      style={{
+                        background: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
+                        color: isSelected || matchedRight ? '#fff' : undefined,
+                        borderColor: isSelected ? '#a91f2b' : matchedRight ? badgeColor : undefined,
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', lineHeight: 1.45 }}>{left.text}</span>
+                      {matchedRight && (
+                        <span className={`pairs-chip pairs-chip-${idx % 4}`}>
+                          ✓ Đã nối với mục {matchedRight} (chạm để đổi)
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="pairs-col">
+              <small className="pairs-col-label">2. CHỌN TÌNH HUỐNG TƯƠNG ỨNG (CỘT PHẢI)</small>
+              {round.rightItems.map((right) => {
+                const ownerEntry = Object.entries(pairs).find(([, rId]) => rId === right.id)
+                const ownerLeftIdx = ownerEntry
+                  ? round.leftItems.findIndex((l) => l.id === ownerEntry[0])
+                  : -1
+                const badgeColor =
+                  ownerLeftIdx >= 0
+                    ? PAIR_BADGE_COLORS[ownerLeftIdx % PAIR_BADGE_COLORS.length]!
+                    : '#8a6330'
+                return (
+                  <button
+                    key={right.id}
+                    ref={(el) => {
+                      rightBtnRefs.current[right.id] = el
+                    }}
+                    type="button"
+                    data-testid={`pair-right-${right.id}`}
+                    className="answer"
+                    disabled={submitted}
+                    onClick={() => handleRightClick(right.id)}
+                    style={{
+                      borderColor:
+                        ownerLeftIdx >= 0 ? badgeColor : selectedLeft ? '#d6a83f' : undefined,
+                      background: ownerLeftIdx >= 0 ? '#faf6ed' : undefined,
+                    }}
+                  >
+                    <span
+                      className="letter"
+                      style={{
+                        background: ownerLeftIdx >= 0 ? badgeColor : undefined,
+                        color: ownerLeftIdx >= 0 ? '#fff' : undefined,
+                        borderColor: ownerLeftIdx >= 0 ? badgeColor : undefined,
+                      }}
+                    >
+                      {right.id}
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', lineHeight: 1.45 }}>{right.text}</span>
+                      {ownerLeftIdx >= 0 && (
+                        <span className={`pairs-chip pairs-chip-${ownerLeftIdx % 4}`}>
+                          Đang ghép với Nguyên tắc #{ownerLeftIdx + 1}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
 
@@ -293,7 +360,7 @@ export function PairsGameView({ round, initialState, onSendDraft }: PairsGameVie
 }
 
 // =============================================================================
-// E2 · Bàn tròn sứ giả (Council Scenario + Justification, 35s)
+// E2 · Bàn tròn sứ giả (Diplomatic Council Scroll + Justification, 35s)
 // =============================================================================
 
 export interface CouncilGameViewProps {
@@ -355,16 +422,7 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
   return (
     <section className="screen" style={{ paddingTop: 20 }}>
       <div className="question-panel" style={{ maxWidth: 980, margin: '0 auto' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
-            marginBottom: 10,
-          }}
-        >
+        <div className="ui-row-between" style={{ marginBottom: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img src="/assets/council.svg" alt="" style={{ width: 48, height: 48 }} />
             <div>
@@ -384,16 +442,17 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
 
         <TimerBar deadlineMs={round.deadline} durationMs={round.durationMs} />
 
-        <div className="mission-card" style={{ marginTop: 8, marginBottom: 18 }}>
-          <span className="eyebrow">🕊️ TÌNH HUỐNG HỢP TÁC QUỐC TẾ</span>
+        <div className="council-scroll-card">
+          <div className="council-scroll-head">
+            <GameIcon name="scroll" size={15} />
+            <span>Hồ sơ tình huống hợp tác quốc tế</span>
+          </div>
           <p>{round.scenario}</p>
         </div>
 
         <div className="prep-grid">
-          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
-              BƯỚC 1 · CHỌN HÀNH ĐỘNG CỦA SỨ GIẢ (+60 ĐIỂM)
-            </small>
+          <div className="pairs-col">
+            <small className="pairs-col-label">BƯỚC 1 · CHỌN HÀNH ĐỘNG CỦA SỨ GIẢ (+60 ĐIỂM)</small>
             {round.actions.map((act) => {
               const active = actionId === act.id
               return (
@@ -416,10 +475,8 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
             })}
           </div>
 
-          <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-            <small style={{ fontWeight: 800, letterSpacing: 1.4, color: 'var(--deep)' }}>
-              BƯỚC 2 · CHỌN LÝ GIẢI NGUYÊN TẮC (+40 ĐIỂM)
-            </small>
+          <div className="pairs-col">
+            <small className="pairs-col-label">BƯỚC 2 · CHỌN LÝ GIẢI NGUYÊN TẮC (+40 ĐIỂM)</small>
             {round.reasons.map((rsn) => {
               const active = reasonId === rsn.id
               return (
@@ -427,28 +484,15 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
                   key={rsn.id}
                   type="button"
                   data-testid={`council-reason-${rsn.id}`}
-                  className="answer"
+                  className={`answer${active ? ' council-reason-active' : ''}`}
                   disabled={submitted}
                   aria-pressed={active}
                   onClick={() => {
                     setReasonId(rsn.id)
                     void syncCouncil(actionId, rsn.id, false)
                   }}
-                  style={{
-                    borderColor: active ? '#267653' : undefined,
-                    borderWidth: active ? 2 : 1.5,
-                    background: active ? 'var(--green-soft)' : '#fff',
-                  }}
                 >
-                  <span
-                    className="letter"
-                    style={{
-                      background: active ? '#267653' : undefined,
-                      color: active ? '#fff' : undefined,
-                    }}
-                  >
-                    {rsn.id}
-                  </span>
+                  <span className="letter">{rsn.id}</span>
                   <span style={{ flex: 1, minWidth: 0, lineHeight: 1.45 }}>{rsn.text}</span>
                 </button>
               )
@@ -479,7 +523,7 @@ export function CouncilGameView({ round, initialState, onSendDraft }: CouncilGam
 }
 
 // =============================================================================
-// E3 · Trồng tre hòa bình (Time-Based 6-Segment Bamboo Canvas, 60s)
+// E3 · Trồng tre hòa bình (Enhanced 2D Illustrated 6-Segment Bamboo Canvas, 60s)
 // =============================================================================
 
 export interface BambooGameViewProps {
@@ -505,6 +549,16 @@ export interface BambooGameViewProps {
   >
 }
 
+interface ImpactParticle {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  color: string
+  life: number
+  size: number
+}
+
 export function BambooGameView({
   round,
   ranked,
@@ -521,6 +575,7 @@ export function BambooGameView({
   const [dropping, setDropping] = useState<boolean>(false)
   const [calibration, setCalibration] = useState<string | null>(null)
   const lastFrame = useRef<{ segmentNo: number; x: number } | null>(null)
+  const particlesRef = useRef<ImpactParticle[]>([])
 
   const fallingAnimRef = useRef<{
     active: boolean
@@ -540,6 +595,25 @@ export function BambooGameView({
   const convertedPreview = Math.round(totalTech / 6)
   const isCompleted = drops.length >= BAMBOO_CONSTANTS.segments
 
+  const spawnBurst = (cx: number, cy: number, perfect: boolean) => {
+    if (prefersReducedMotion()) return
+    const count = perfect ? 14 : 7
+    const palette = perfect ? ['#f3c65e', '#4cb372', '#ffe69c'] : ['#6fc08a', '#9c6e4b']
+    for (let i = 0; i < count; i++) {
+      const angle = -Math.PI * Math.random()
+      const speed = 1.6 + Math.random() * 2.8
+      particlesRef.current.push({
+        x: cx + (Math.random() - 0.5) * 34,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.8,
+        color: palette[i % palette.length]!,
+        life: 28 + Math.random() * 16,
+        size: 3 + Math.random() * 3.5,
+      })
+    }
+  }
+
   const triggerDrop = useCallback(async () => {
     if (isCompleted || dropping || fallingAnimRef.current.active) return
     const nextSegNo = drops.length + 1
@@ -551,12 +625,13 @@ export function BambooGameView({
       lastFrame.current?.segmentNo === nextSegNo
         ? lastFrame.current.x
         : computeBambooX(segSpec, elapsedNow)
+    const targetY = BAMBOO_CONSTANTS.ground - nextSegNo * BAMBOO_CONSTANTS.segHeight
     fallingAnimRef.current = {
       active: true,
       x: visualX,
       y: BAMBOO_CONSTANTS.top,
       vy: 4,
-      targetY: BAMBOO_CONSTANTS.ground - nextSegNo * BAMBOO_CONSTANTS.segHeight,
+      targetY,
     }
     setDropping(true)
 
@@ -577,6 +652,7 @@ export function BambooGameView({
           )
         }
         audio?.play('bamboo')
+        spawnBurst(d.x, BAMBOO_CONSTANTS.ground - (d.segmentNo - 1) * BAMBOO_CONSTANTS.segHeight, d.techPoints >= 90)
         setDrops((prev) => {
           if (prev.some((item) => item.segmentNo === d.segmentNo)) return prev
           return [
@@ -623,45 +699,117 @@ export function BambooGameView({
 
   useEffect(() => {
     let rafId = 0
-    const draw = () => {
+    const reduced = prefersReducedMotion()
+
+    const draw = (nowMs: number) => {
       const canvas = canvasRef.current
       const g = canvas?.getContext('2d')
       if (g) {
         const { canvasWidth: W, canvasHeight: H, cx, ground, segWidth, segHeight, top } =
           BAMBOO_CONSTANTS
+        const t = reduced ? 0 : nowMs / 1000
 
+        // Illustrated sky & warm sun
         const sky = g.createLinearGradient(0, 0, 0, H)
-        sky.addColorStop(0, '#e9f5e1')
-        sky.addColorStop(1, '#fff8e9')
+        sky.addColorStop(0, '#e3f3e6')
+        sky.addColorStop(0.65, '#fff9eb')
+        sky.addColorStop(1, '#f5ebd6')
         g.fillStyle = sky
         g.fillRect(0, 0, W, H)
 
+        // Subtle drifting clouds
+        const cloudX = ((70 + t * 11) % (W + 100)) - 50
+        g.fillStyle = 'rgba(255, 253, 248, 0.85)'
+        g.beginPath()
+        g.arc(cloudX, 74, 15, 0, Math.PI * 2)
+        g.arc(cloudX + 18, 70, 18, 0, Math.PI * 2)
+        g.arc(cloudX + 36, 74, 14, 0, Math.PI * 2)
+        g.fill()
+
+        // Distant soft hill
+        g.fillStyle = '#cbe0ca'
+        g.beginPath()
+        g.moveTo(0, ground - 26)
+        g.quadraticCurveTo(110, ground - 78, 220, ground - 40)
+        g.quadraticCurveTo(300, ground - 64, W, ground - 28)
+        g.lineTo(W, ground)
+        g.lineTo(0, ground)
+        g.closePath()
+        g.fill()
+
+        // Compute live moving X early so center guide can react to perfect alignment
+        let liveX: number | null = null
+        if (!isCompleted && !fallingAnimRef.current.active) {
+          const nextSpec = round.schedule[drops.length]
+          if (nextSpec) {
+            const elapsed = Math.max(0, globalServerClock.now() - round.opensAt)
+            liveX = computeBambooX(nextSpec, elapsed)
+            lastFrame.current = { segmentNo: drops.length + 1, x: liveX }
+          }
+        }
+
+        const inSweetSpot = liveX !== null && Math.abs(liveX - cx) <= 6
+        if (inSweetSpot) {
+          g.fillStyle = 'rgba(243, 198, 94, 0.24)'
+          g.fillRect(cx - 12, 0, 24, ground)
+        }
+
         // Center alignment dashed guide
-        g.strokeStyle = '#a91f2b88'
+        g.strokeStyle = inSweetSpot ? '#267653' : '#a91f2b88'
+        g.lineWidth = inSweetSpot ? 2.5 : 1.5
         g.setLineDash([6, 6])
         g.beginPath()
         g.moveTo(cx, 0)
         g.lineTo(cx, ground)
         g.stroke()
         g.setLineDash([])
+        g.lineWidth = 1
 
-        // Soil & grass
+        // Rich soil & grass tufts
         g.fillStyle = '#8a5a3b'
         g.fillRect(0, ground, W, 40)
-        g.fillStyle = '#6b8f3a'
-        g.fillRect(0, ground, W, 8)
+        g.fillStyle = '#5f8f43'
+        g.fillRect(0, ground, W, 9)
+        g.fillStyle = '#7bb055'
+        g.fillRect(0, ground, W, 3)
 
-        const drawSeg = (x: number, y: number) => {
-          g.fillStyle = '#3f9a5d'
-          g.fillRect(x - segWidth / 2, y, segWidth, segHeight - 2)
-          g.fillStyle = '#6fc08a'
-          g.fillRect(x - segWidth / 2 + 8, y, 8, segHeight - 2)
-          g.fillStyle = '#245f3b'
-          g.fillRect(x - segWidth / 2 - 3, y + segHeight - 9, segWidth + 6, 7)
+        const drawSeg = (x: number, y: number, idx: number, highlight = false) => {
+          const left = x - segWidth / 2
+          const bodyH = segHeight - 2
+          const grad = g.createLinearGradient(left, y, left + segWidth, y)
+          grad.addColorStop(0, '#276b43')
+          grad.addColorStop(0.28, '#46a868')
+          grad.addColorStop(0.55, '#6ec58a')
+          grad.addColorStop(1, '#266941')
+          g.fillStyle = grad
+          g.fillRect(left, y, segWidth, bodyH)
+
+          // Crisp highlight specular line
+          g.fillStyle = highlight ? 'rgba(255, 246, 194, 0.72)' : 'rgba(255, 255, 255, 0.26)'
+          g.fillRect(left + 10, y + 2, 7, bodyH - 8)
+
+          // Bamboo node collar
+          g.fillStyle = '#1e5435'
+          g.fillRect(left - 3, y + segHeight - 9, segWidth + 6, 7)
+          g.fillStyle = '#89d4a0'
+          g.fillRect(left - 2, y + segHeight - 9, segWidth + 4, 2)
+
+          // Small decorative side leaf on placed segments
+          if (idx >= 2) {
+            const dir = idx % 2 === 0 ? 1 : -1
+            g.save()
+            g.translate(x + dir * (segWidth / 2), y + 8)
+            g.rotate(dir * 0.45)
+            g.fillStyle = '#48aa69'
+            g.beginPath()
+            g.ellipse(dir * 10, 0, 11, 4, 0, 0, Math.PI * 2)
+            g.fill()
+            g.restore()
+          }
         }
 
         for (const d of drops) {
-          drawSeg(d.x, ground - d.segmentNo * segHeight)
+          drawSeg(d.x, ground - d.segmentNo * segHeight, d.segmentNo)
         }
 
         if (!isCompleted) {
@@ -669,15 +817,9 @@ export function BambooGameView({
           if (anim.active) {
             anim.vy += 1.4
             anim.y = Math.min(anim.targetY, anim.y + anim.vy)
-            drawSeg(anim.x, anim.y)
-          } else {
-            const nextSpec = round.schedule[drops.length]
-            if (nextSpec) {
-              const elapsed = Math.max(0, globalServerClock.now() - round.opensAt)
-              const liveX = computeBambooX(nextSpec, elapsed)
-              lastFrame.current = { segmentNo: drops.length + 1, x: liveX }
-              drawSeg(liveX, top)
-            }
+            drawSeg(anim.x, anim.y, drops.length + 1)
+          } else if (liveX !== null) {
+            drawSeg(liveX, top, drops.length + 1, inSweetSpot)
           }
         } else if (drops.length > 0) {
           const topDrop = drops[drops.length - 1]!
@@ -698,6 +840,25 @@ export function BambooGameView({
             g.restore()
           }
         }
+
+        // Impact burst particles
+        const nextParticles: ImpactParticle[] = []
+        for (const p of particlesRef.current) {
+          p.life -= 1
+          if (p.life <= 0) continue
+          p.x += p.vx
+          p.y += p.vy
+          p.vy += 0.14
+          g.save()
+          g.globalAlpha = Math.min(1, p.life / 20)
+          g.fillStyle = p.color
+          g.beginPath()
+          g.ellipse(p.x, p.y, p.size, p.size * 0.55, p.vx, 0, Math.PI * 2)
+          g.fill()
+          g.restore()
+          nextParticles.push(p)
+        }
+        particlesRef.current = nextParticles
       }
       rafId = window.requestAnimationFrame(draw)
     }
@@ -749,7 +910,10 @@ export function BambooGameView({
             </>
           ) : (
             <div className="feedback ok" style={{ marginTop: 0 }}>
-              <strong>🎋 Bạn đã hoàn thành cây tre!</strong>
+              <strong className="ui-inline-icon-text">
+                <GameIcon name="bamboo" size={16} />
+                <span>Bạn đã hoàn thành cây tre!</span>
+              </strong>
               Đang chờ rừng tre của cả lớp hoàn tất để mở bục vinh danh...
             </div>
           )}

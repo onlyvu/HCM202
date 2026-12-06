@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { FinishReason } from '../../../../../packages/contracts/index.ts'
+import { GameIcon } from '../../ui/GameIcons.tsx'
 
 export interface CertificateCanvasProps {
   displayName: string
@@ -194,7 +195,8 @@ export function CertificateCanvas({
       </p>
       <div className="cert-actions">
         <button id="certBtn" type="button" className="primary-btn" onClick={handleDownload}>
-          ⬇ TẢI CHỨNG NHẬN PNG
+          <GameIcon name="download" size={15} />
+          TẢI CHỨNG NHẬN PNG
         </button>
       </div>
     </div>

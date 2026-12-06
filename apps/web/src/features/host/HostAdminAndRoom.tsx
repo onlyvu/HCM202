@@ -16,6 +16,7 @@ import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
 import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
+import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
 import { RehearsalStudio } from './RehearsalStudio.tsx'
 
 export function formatDurationClock(ms: number): string {
@@ -145,7 +146,9 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
       <div className="app-shell">
         <header className="topbar">
           <div className="brand">
-            <span className="brand-star">★</span>
+            <span className="brand-medallion" aria-hidden="true">
+              <GameIcon name="star" size={18} />
+            </span>
             <div>
               <b>HÀNH TRÌNH KẾT NỐI NĂM CHÂU</b>
               <small>ĐĂNG NHẬP BÀN ĐIỀU KHIỂN QUẢN TRỊ VIÊN</small>
@@ -153,23 +156,10 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
           </div>
         </header>
         <main>
-          <section
-            className="screen"
-            style={{
-              maxWidth: 520,
-              margin: '0 auto',
-              padding: '48px 20px',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <div className="admin-login-card" style={{ width: '100%', maxWidth: 460 }}>
+          <section className="screen admin-login-shell">
+            <div className="admin-login-card">
               <div className="admin-login-header">
-                <img
-                  src="/assets/ambassador.svg"
-                  alt=""
-                  className="admin-login-avatar"
-                />
+                <img src="/assets/ambassador.svg" alt="" className="admin-login-avatar" />
                 <div>
                   <span className="eyebrow">QUẢN TRỊ LỚP HỌC · HCM202</span>
                   <h2 style={{ margin: '4px 0 0', color: 'var(--deep)', fontSize: 24 }}>
@@ -208,7 +198,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                   id="hostLoginBtn"
                   type="submit"
                   className="primary-btn"
-                  style={{ width: '100%', justifyContent: 'center' }}
+                  style={{ width: '100%' }}
                 >
                   ĐĂNG NHẬP BÀN ĐIỀU KHIỂN <span>→</span>
                 </button>
@@ -233,21 +223,8 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
     <div className="studio">
       <header>
         <div className="studio-brand">
-          <span
-            aria-hidden="true"
-            style={{
-              display: 'inline-grid',
-              placeItems: 'center',
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              background: 'linear-gradient(145deg, #fff5db, #f7e4b2)',
-              border: '1px solid rgba(214, 168, 63, 0.5)',
-              color: '#c18b2e',
-              fontSize: 17,
-            }}
-          >
-            ★
+          <span className="brand-medallion" aria-hidden="true">
+            <GameIcon name="star" size={18} />
           </span>
           <div>
             <strong style={{ display: 'block', lineHeight: 1.2 }}>HCM202 · QUẢN TRỊ</strong>
@@ -266,7 +243,8 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
             }
             onClick={() => setAdminTab('rooms')}
           >
-            🎛️ Quản lý phòng học
+            <GameIcon name="console" size={15} />
+            Quản lý phòng học
           </button>
           <button
             type="button"
@@ -279,7 +257,8 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
             }
             onClick={() => setAdminTab('rehearsal')}
           >
-            👁️ Xem bản diễn tập
+            <GameIcon name="eye" size={15} />
+            Xem bản diễn tập
           </button>
           <button type="button" className="ghost-btn" onClick={() => void handleLogout()}>
             Đăng xuất
@@ -350,17 +329,18 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                 className="primary-btn"
                 disabled={creating}
               >
-                {creating ? 'ĐANG TẠO PHÒNG...' : '＋ TẠO PHÒNG & MỞ SẢNH'} <span>→</span>
+                <GameIcon name="plus" size={15} />
+                {creating ? 'ĐANG TẠO PHÒNG...' : 'TẠO PHÒNG & MỞ SẢNH'} <span>→</span>
               </button>
             </form>
           </section>
 
           {/* Active Rooms */}
           <section className="admin-panel" style={{ marginBottom: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="ui-row-between" style={{ marginBottom: 14 }}>
+              <h3 className="ui-inline-icon-text" style={{ margin: 0 }}>
                 <span className="status-dot online" aria-hidden="true" />
-                Phòng đang điều khiển ({activeRooms.length})
+                <span>Phòng đang điều khiển ({activeRooms.length})</span>
               </h3>
             </div>
             {activeRooms.length === 0 ? (
@@ -399,8 +379,9 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
 
           {/* Session History */}
           <section className="admin-panel" style={{ marginBottom: 0 }}>
-            <h3 style={{ marginTop: 0 }}>
-              🗂️ Lịch sử các buổi đã kết thúc ({historyRooms.length})
+            <h3 className="ui-inline-icon-text" style={{ marginTop: 0 }}>
+              <GameIcon name="history" size={18} />
+              <span>Lịch sử các buổi đã kết thúc ({historyRooms.length})</span>
             </h3>
             {historyRooms.length === 0 ? (
               <p style={{ color: 'var(--muted)', margin: 0 }}>Chưa có buổi học nào trong lịch sử.</p>
@@ -431,7 +412,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                         className="ghost-btn"
                         style={{ textDecoration: 'none' }}
                       >
-                        ⬇ Tải CSV
+                        <GameIcon name="download" size={14} /> Tải CSV
                       </a>
                       <button
                         type="button"
@@ -583,7 +564,6 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
     (p) => !p.kicked && !p.online && (snapshot.phase === 'lobby' || p.isCompeting),
   )
 
-  // Determine Primary Phase Action CTA (Zone 3)
   let primaryActionLabel: string | null = null
   let primaryActionDisabled = Boolean(busyAction)
   if (snapshot.phase === 'lobby') {
@@ -607,7 +587,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
     primaryActionLabel = 'Chốt đáp án'
   } else if (snapshot.phase === 'reveal') {
     if (snapshot.revealedRound?.kind === 'bamboo') {
-      primaryActionLabel = '🏆 CÔNG BỐ BỤC TRAO GIẢI CHUNG CUỘC →'
+      primaryActionLabel = 'CÔNG BỐ BỤC TRAO GIẢI CHUNG CUỘC →'
     } else if (
       snapshot.revealedRound?.kind === 'question' &&
       snapshot.revealedRound.questionInStage === 2
@@ -622,7 +602,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
 
   return (
     <div className="app-shell host-console-shell">
-      {/* ZONE 1: Sticky Always-Visible Classroom Status Bar & Distinct End Game Button */}
+      {/* ZONE 1: Sticky Always-Visible Classroom Status Bar */}
       <header className="host-status-bar" data-testid="host-status-bar">
         <div className="host-status-metrics">
           <button
@@ -637,7 +617,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
           <span className="status-pill">Phiên {formatDurationClock(sessionElapsedMs)}</span>
           <span className="status-pill">Đã chơi {formatDurationClock(playElapsedMs)}</span>
           <span className="status-pill">
-            Đã tham gia: <b>{snapshot.progress.joined}</b>/{snapshot.capacity}
+            <span>
+              Đã tham gia: <b>{snapshot.progress.joined}</b>/{snapshot.capacity}
+            </span>
           </span>
           {snapshot.startedAt !== null && (
             <span className="status-pill">
@@ -655,14 +637,16 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               aria-hidden="true"
             />
             Online: <b>{snapshot.progress.online}</b>
-            {disconnectedPlayers.length > 0 ? ` (⚠ ${disconnectedPlayers.length} mất kết nối)` : ''}
+            {disconnectedPlayers.length > 0 ? ` (${disconnectedPlayers.length} mất kết nối)` : ''}
           </button>
           <span className="status-pill">
             Chặng {snapshot.currentStageIndex + 1}/5 · Câu chốt {snapshot.committedQuizCount}/15
           </span>
           {(snapshot.phase === 'question' || snapshot.phase === 'minigame') && (
             <span className="status-pill" style={{ background: 'var(--gold-soft)', borderColor: 'var(--gold-border)' }}>
-              Đã nộp vòng: <b>{snapshot.progress.completedRound}</b>/{snapshot.progress.competing}
+              <span>
+                Đã nộp vòng: <b>{snapshot.progress.completedRound}</b>/{snapshot.progress.competing}
+              </span>
             </span>
           )}
         </div>
@@ -676,7 +660,8 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             data-testid="open-projector-link"
             style={{ textDecoration: 'none', fontWeight: 800, padding: '8px 12px', fontSize: 12 }}
           >
-            🖥️ Mở Màn Chiếu
+            <GameIcon name="projector" size={15} />
+            Mở Màn Chiếu
           </a>
 
           {snapshot.phase !== 'finished' && (
@@ -686,7 +671,10 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               className="danger-finish-btn"
               onClick={() => setShowFinishModal(true)}
             >
-              ⏹ Kết thúc game
+              <span className="ui-inline-icon-text">
+                <GameIcon name="stop" size={14} />
+                <span>Kết thúc game</span>
+              </span>
             </button>
           )}
         </div>
@@ -708,7 +696,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             fontSize: 13,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="ui-row-between">
             <b>
               Trạng thái kết nối sinh viên ({snapshot.progress.online} online /{' '}
               {disconnectedPlayers.length} mất kết nối)
@@ -733,7 +721,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   style={{
                     padding: '5px 10px',
                     borderRadius: 6,
-                    background: '#fff0ed',
+                    background: 'var(--red-soft)',
                     border: '1px solid #c85a4c',
                     color: '#9d3029',
                     fontWeight: 700,
@@ -791,7 +779,8 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   style={{ padding: '11px 15px' }}
                   onClick={() => void handleCopyJoinUrl()}
                 >
-                  {copiedLink ? '✓ ĐÃ SAO CHÉP LINK!' : '📋 SAO CHÉP LINK THAM GIA'}
+                  <GameIcon name={copiedLink ? 'check' : 'copy'} size={15} />
+                  {copiedLink ? 'ĐÃ SAO CHÉP LINK!' : 'SAO CHÉP LINK THAM GIA'}
                 </button>
                 <button
                   type="button"
@@ -801,28 +790,25 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     void sendHostCommand(snapshot.lobbyLocked ? 'unlock_lobby' : 'lock_lobby')
                   }
                 >
-                  {snapshot.lobbyLocked ? '🔓 Mở khóa sảnh' : '🔒 Khóa sảnh'}
+                  <GameIcon name={snapshot.lobbyLocked ? 'unlock' : 'lock'} size={15} />
+                  {snapshot.lobbyLocked ? 'Mở khóa sảnh' : 'Khóa sảnh'}
                 </button>
               </div>
             </div>
 
             <div className="host-card">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  marginBottom: 14,
-                }}
-              >
-                <h3 style={{ margin: 0, color: 'var(--deep)' }}>
-                  👥 Danh sách sinh viên đã vào ({snapshot.progress.joined}/{snapshot.capacity}
-                  {snapshot.progress.kicked > 0 ? ` · Đã loại: ${snapshot.progress.kicked}` : ''})
+              <div className="ui-row-between" style={{ marginBottom: 14 }}>
+                <h3 className="ui-inline-icon-text" style={{ margin: 0, color: 'var(--deep)' }}>
+                  <GameIcon name="users" size={18} />
+                  <span>
+                    Danh sách sinh viên đã vào ({snapshot.progress.joined}/{snapshot.capacity}
+                    {snapshot.progress.kicked > 0 ? ` · Đã loại: ${snapshot.progress.kicked}` : ''})
+                  </span>
                 </h3>
                 {snapshot.lobbyLocked && (
-                  <span className="ui-pill ui-pill-red">🔒 Đang khóa sảnh</span>
+                  <span className="ui-pill ui-pill-red">
+                    <GameIcon name="lock" size={13} /> Đang khóa sảnh
+                  </span>
                 )}
               </div>
               <div className="host-roster-scroll" data-testid="host-roster-scroll">
@@ -882,7 +868,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                                     )
                                   }
                                 >
-                                  🔑 Đổi máy
+                                  <GameIcon name="key" size={13} /> Đổi máy
                                 </button>
                                 <button
                                   type="button"
@@ -927,10 +913,12 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                       ? `TỔNG KẾT CHẶNG ${snapshot.currentStageIndex + 1}/5`
                       : `GIỚI THIỆU CHẶNG ${snapshot.currentStageIndex + 1}/5`}
                   </span>
-                  <h2>
-                    {snapshot.stages[snapshot.currentStageIndex]?.emoji}{' '}
-                    {snapshot.stages[snapshot.currentStageIndex]?.name} —{' '}
-                    {snapshot.stages[snapshot.currentStageIndex]?.title}
+                  <h2 className="ui-inline-icon-text" style={{ marginTop: 8 }}>
+                    <StageBadge index={snapshot.currentStageIndex} size={36} active />
+                    <span>
+                      {snapshot.stages[snapshot.currentStageIndex]?.name} —{' '}
+                      {snapshot.stages[snapshot.currentStageIndex]?.title}
+                    </span>
                   </h2>
                   <p>{snapshot.stages[snapshot.currentStageIndex]?.desc}</p>
                   {snapshot.stageMode === 'milestone' && (
@@ -1033,7 +1021,10 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
 
                   {snapshot.revealedRound.kind === 'bamboo' && (
                     <>
-                      <h2>🎋 Đã chốt vòng Trồng tre hòa bình</h2>
+                      <h2 className="ui-inline-icon-text">
+                        <GameIcon name="bamboo" size={24} />
+                        <span>Đã chốt vòng Trồng tre hòa bình</span>
+                      </h2>
                       <div className="feedback ok">
                         <strong>
                           Cây tre hoàn thành: {snapshot.revealedRound.completedTreesCount}/
@@ -1050,8 +1041,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             </div>
 
             <div className="host-card">
-              <h3 style={{ marginTop: 0, color: 'var(--deep)' }}>
-                📋 Giám sát lớp trực tiếp ({snapshot.progress.competing} dự thi)
+              <h3 className="ui-inline-icon-text" style={{ marginTop: 0, color: 'var(--deep)' }}>
+                <GameIcon name="console" size={18} />
+                <span>Giám sát lớp trực tiếp ({snapshot.progress.competing} dự thi)</span>
               </h3>
               <div className="host-roster-scroll">
                 <table className="host-table">
@@ -1089,7 +1081,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                             {p.roundState === 'completed' ? (
                               <span className="ui-pill ui-pill-green">✓ Đã nộp</span>
                             ) : p.roundState === 'timeout' ? (
-                              <span className="ui-pill ui-pill-red">⏰ Hết giờ</span>
+                              <span className="ui-pill ui-pill-red">
+                                <GameIcon name="clock" size={12} /> Hết giờ
+                              </span>
                             ) : (
                               <span className="ui-pill ui-pill-gold">… Đang làm</span>
                             )}
@@ -1109,7 +1103,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                                 )
                               }
                             >
-                              🔑 Đổi máy
+                              <GameIcon name="key" size={13} /> Đổi máy
                             </button>
                           </td>
                         </tr>
@@ -1125,15 +1119,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
         {snapshot.phase === 'finished' && (
           <div style={{ display: 'grid', gap: 20 }}>
             <div className="host-card">
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 14,
-                }}
-              >
+              <div className="ui-row-between">
                 <div>
                   <span className="eyebrow">
                     BÁO CÁO KẾT THÚC PHIÊN HỌC ·{' '}
@@ -1162,18 +1148,20 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     className="primary-btn"
                     style={{ textDecoration: 'none' }}
                   >
-                    ⬇ TẢI BÁO CÁO CSV (UTF-8)
+                    <GameIcon name="download" size={15} />
+                    TẢI BÁO CÁO CSV (UTF-8)
                   </a>
                   <button type="button" className="ghost-btn" onClick={onBackToAdmin}>
-                    ＋ Tạo phòng mới (chơi lại)
+                    <GameIcon name="plus" size={14} /> Tạo phòng mới (chơi lại)
                   </button>
                 </div>
               </div>
             </div>
 
             <div className="host-card">
-              <h3 style={{ marginTop: 0, color: 'var(--deep)' }}>
-                📊 Bảng kết quả chi tiết toàn lớp (có MSSV)
+              <h3 className="ui-inline-icon-text" style={{ marginTop: 0, color: 'var(--deep)' }}>
+                <GameIcon name="chart" size={18} />
+                <span>Bảng kết quả chi tiết toàn lớp (có MSSV)</span>
               </h3>
               {!snapshot.bambooRanked && (
                 <p style={{ marginTop: 0, fontSize: 13, color: 'var(--muted)' }}>
@@ -1231,8 +1219,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
 
             {snapshot.roundReports.length > 0 && (
               <div className="host-card">
-                <h3 style={{ marginTop: 0, color: 'var(--deep)' }}>
-                  📈 Thống kê theo từng vòng đã chốt ({snapshot.roundReports.length})
+                <h3 className="ui-inline-icon-text" style={{ marginTop: 0, color: 'var(--deep)' }}>
+                  <GameIcon name="rocket-climb" size={18} />
+                  <span>Thống kê theo từng vòng đã chốt ({snapshot.roundReports.length})</span>
                 </h3>
                 <div className="host-roster-scroll" style={{ maxHeight: 340 }}>
                   <table className="host-table">
@@ -1287,12 +1276,17 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
       {/* ZONE 3: Fixed Bottom Phase Control Action Bar */}
       {snapshot.phase !== 'finished' && (
         <div className="host-action-bar" data-testid="host-action-bar">
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
-            {snapshot.phase === 'question'
-              ? '⏳ Câu hỏi đang mở — tự động chốt khi hết giờ, khi đủ cả lớp nộp bài, hoặc bấm Chốt đáp án.'
-              : snapshot.phase === 'minigame'
-                ? '⏳ Vòng minigame đang mở — tự động đóng khi hết giờ hoặc khi cả lớp hoàn tất.'
-                : 'Sẵn sàng chuyển sang bước tiếp theo theo tiến độ lớp học.'}
+          <div className="ui-inline-icon-text" style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
+            {(snapshot.phase === 'question' || snapshot.phase === 'minigame') && (
+              <GameIcon name="clock" size={15} />
+            )}
+            <span>
+              {snapshot.phase === 'question'
+                ? 'Câu hỏi đang mở — tự động chốt khi hết giờ, khi đủ cả lớp nộp bài, hoặc bấm Chốt đáp án.'
+                : snapshot.phase === 'minigame'
+                  ? 'Vòng minigame đang mở — tự động đóng khi hết giờ hoặc khi cả lớp hoàn tất.'
+                  : 'Sẵn sàng chuyển sang bước tiếp theo theo tiến độ lớp học.'}
+            </span>
           </div>
           {primaryActionLabel && (
             <button
@@ -1316,7 +1310,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
         </div>
       )}
 
-      {/* Early Finish Confirmation Modal per PLAN §9 & C4 */}
+      {/* Early Finish Confirmation Modal */}
       {showFinishModal && (
         <div className="modal" role="dialog" aria-modal="true" aria-label="Xác nhận kết thúc sớm">
           <div className="modal-card" style={{ maxWidth: 480 }}>
@@ -1341,7 +1335,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                   fontWeight: 700,
                 }}
               >
-                ⚠ Vòng đang mở ({snapshot.earlyFinishScope.discardingOpenRoundTitle}) sẽ bị hủy bỏ
+                Vòng đang mở ({snapshot.earlyFinishScope.discardingOpenRoundTitle}) sẽ bị hủy bỏ
                 cho toàn lớp (kể cả các bạn vừa bấm nộp tạm tính).
               </p>
             )}

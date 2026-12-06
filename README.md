@@ -15,7 +15,7 @@ Trò chơi trực tuyến dành cho lớp học môn Tư tưởng Hồ Chí Minh
 
 | Màn hình | Điểm vào | Chức năng |
 |---|---|---|
-| Diễn tập | [/](https://hcm202.fpt.ovh/) | Xem hành trình và các minigame |
+| Diễn tập | [/](https://hcm202.fpt.ovh/) | Sân khấu xem trước trực quan 2D (Live Preview), bản đồ hành trình và 3 minigame |
 | Dashboard quản trị viên | [/admin](https://hcm202.fpt.ovh/admin) | Đăng nhập, tạo phòng và mở lịch sử |
 | Sảnh tham gia | [/join](https://hcm202.fpt.ovh/join) | Nhập PIN hoặc mở từ QR |
 | Điều khiển trực tiếp | `/host/:roomId` | Theo dõi lượt nộp, chốt câu, chuyển vòng hoặc kết thúc sớm |

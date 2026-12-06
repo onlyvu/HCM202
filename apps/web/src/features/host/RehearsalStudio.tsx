@@ -1,18 +1,35 @@
 import React, { useState } from 'react'
+import { GameIcon } from '../../ui/GameIcons.tsx'
+import { LiveStagePreview, type PreviewSceneId } from './LiveStagePreview.tsx'
 
-const REHEARSAL_GAMES: ReadonlyArray<[string, string, string]> = [
-  ['pairs', 'Ghép nhịp đoàn kết', 'Tối đa 100 điểm · Nối 4 nguyên tắc với tình huống thực tiễn'],
-  ['council', 'Bàn tròn sứ giả', 'Tối đa 100 điểm · Chọn hành động ứng xử và lý giải tư tưởng'],
-  ['bamboo', 'Trồng tre hòa bình', 'Tối đa 100 điểm · Xếp 6 đốt tre thẳng tâm giữ nhịp chung'],
+const REHEARSAL_GAMES: ReadonlyArray<[string, string, string, PreviewSceneId]> = [
+  [
+    'pairs',
+    'Ghép nhịp đoàn kết',
+    'Tối đa 100 điểm · Nối 4 nguyên tắc đoàn kết với tình huống vận dụng bằng dây nối trực quan',
+    'quiz',
+  ],
+  [
+    'council',
+    'Bàn tròn sứ giả',
+    'Tối đa 100 điểm · Chọn phương án ứng xử (+60) và lý giải nguyên tắc (+40) trên cuộn thư hội nghị',
+    'quiz',
+  ],
+  [
+    'bamboo',
+    'Trồng tre hòa bình',
+    'Tối đa 100 điểm · Xếp 6 đốt tre thẳng tâm và cùng cả lớp tạo nên cánh rừng tre 2D trên máy chiếu',
+    'bamboo',
+  ],
 ]
 
-const REHEARSAL_STAGES = [
-  'Việt Nam',
-  'Châu Á – Châu Phi',
-  'Châu Âu',
-  'Châu Mỹ',
-  'Toàn thế giới',
-] as const
+const REHEARSAL_STAGES: ReadonlyArray<{ name: string; subtitle: string }> = [
+  { name: 'Việt Nam', subtitle: 'Khởi nguồn đoàn kết · 3 câu hỏi' },
+  { name: 'Châu Á – Châu Phi', subtitle: 'Chung một khát vọng · 3 câu hỏi' },
+  { name: 'Châu Âu', subtitle: 'Kết nối những người bạn · 3 câu hỏi' },
+  { name: 'Châu Mỹ', subtitle: 'Chung tay vì chính nghĩa · 3 câu hỏi' },
+  { name: 'Toàn thế giới', subtitle: 'Sức mạnh hợp tác · 3 câu hỏi' },
+]
 
 export interface RehearsalStudioProps {
   onOpenAdmin?: () => void
@@ -21,27 +38,28 @@ export interface RehearsalStudioProps {
 
 export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProps) {
   const [tab, setTab] = useState<'journey' | 'games'>('journey')
+  const [previewScene, setPreviewScene] = useState<PreviewSceneId>('lobby')
+  const [previewStageIndex, setPreviewStageIndex] = useState<number>(0)
+
+  const jumpToPreview = (scene: PreviewSceneId, stageIdx?: number) => {
+    setPreviewScene(scene)
+    if (typeof stageIdx === 'number') {
+      setPreviewStageIndex(stageIdx)
+    }
+    const el = document.getElementById('livePreviewTheater')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
 
   return (
     <main className="studio">
       <header>
         <div className="studio-brand">
-          <span className="star" aria-hidden="true" style={{
-            display: 'inline-grid',
-            placeItems: 'center',
-            width: 34,
-            height: 34,
-            borderRadius: 10,
-            background: 'linear-gradient(145deg, #fff5db, #f7e4b2)',
-            border: '1px solid rgba(214, 168, 63, 0.5)',
-            color: '#c18b2e',
-            fontSize: 17,
-          }}>
-            ★
+          <span className="brand-medallion" aria-hidden="true">
+            <GameIcon name="star" size={18} />
           </span>
           <div>
             <strong style={{ display: 'block', lineHeight: 1.2 }}>HCM202</strong>
-            <span>Bàn điều khiển quản trị viên</span>
+            <span>Trò chơi lớp học tương tác 2D</span>
           </div>
         </div>
         {(onOpenAdmin || onOpenJoin) && (
@@ -62,33 +80,42 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
 
       <section className="hero">
         <div>
-          <span className="eyebrow">PHÒNG DIỄN TẬP · TƯ TƯỞNG HỒ CHÍ MINH</span>
+          <span className="eyebrow">TƯ TƯỞNG HỒ CHÍ MINH · PHÒNG DIỄN TẬP &amp; TRÌNH CHIẾU</span>
           <h1>
             Hành trình kết nối
             <br />
             <em>năm châu</em>
           </h1>
           <p>
-            Xem trước lộ trình 5 chặng, bộ huy hiệu bảo vệ hòa bình và 3 minigame tranh top trước
-            giờ lên lớp.
+            Trải nghiệm trực tiếp 5 chặng bản đồ 2D, sân khấu máy chiếu gameshow và 3 minigame
+            tranh top dành cho lớp học tới 50 sinh viên.
           </p>
+          <div className="studio-hero-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={() => jumpToPreview('map', 0)}
+            >
+              <GameIcon name="compass" size={15} />
+              Thử bản đồ &amp; màn chiếu
+            </button>
+            {onOpenJoin && (
+              <button type="button" className="ghost-btn" onClick={onOpenJoin}>
+                <GameIcon name="phone" size={15} />
+                Nhập mã PIN lớp học
+              </button>
+            )}
+          </div>
         </div>
         <img src="/assets/ambassador.svg" alt="Sứ giả hòa bình" />
       </section>
 
-      <section className="metrics" aria-label="Thông tin phiên">
-        {[
-          ['Thời gian phiên', '00:00'],
-          ['Đã tham gia', '0 / 50'],
-          ['Đang online', '0'],
-          ['Câu đã chốt', '0 / 15'],
-        ].map(([k, v]) => (
-          <article key={k}>
-            <span>{k}</span>
-            <b>{v}</b>
-          </article>
-        ))}
-      </section>
+      <LiveStagePreview
+        scene={previewScene}
+        onSceneChange={setPreviewScene}
+        previewStageIndex={previewStageIndex}
+        onPreviewStageChange={setPreviewStageIndex}
+      />
 
       <nav aria-label="Xem trước nội dung">
         {(
@@ -107,26 +134,43 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
         <section className="board">
           <img src="/assets/journey.svg" alt="Lộ trình minh họa năm chặng" />
           <ol>
-            {REHEARSAL_STAGES.map((n, i) => (
-              <li key={n}>
+            {REHEARSAL_STAGES.map((stage, i) => (
+              <li key={stage.name}>
                 <img src={`/assets/badge-${i + 1}.svg`} alt="" />
                 <div>
                   <span style={{ display: 'block', fontSize: 10.5, letterSpacing: 1.2, color: 'var(--muted)', textTransform: 'uppercase' }}>
-                    Chặng {i + 1}
+                    Chặng {i + 1} · {stage.subtitle}
                   </span>
-                  <span>{n}</span>
+                  <span>{stage.name}</span>
                 </div>
+                <button
+                  type="button"
+                  className="ghost-btn board-stage-jump"
+                  onClick={() => jumpToPreview('map', i)}
+                >
+                  Xem chặng
+                </button>
               </li>
             ))}
           </ol>
         </section>
       ) : (
         <section className="cards">
-          {REHEARSAL_GAMES.map(([id, name, desc]) => (
+          {REHEARSAL_GAMES.map(([id, name, desc, targetScene]) => (
             <article key={id}>
               <img src={`/assets/${id}.svg`} alt="" />
               <h2>{name}</h2>
               <p>{desc}</p>
+              <div className="card-preview-btn">
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  style={{ padding: '7px 12px', fontSize: 11.5 }}
+                  onClick={() => jumpToPreview(targetScene)}
+                >
+                  <GameIcon name="eye" size={14} /> Xem trên sân khấu
+                </button>
+              </div>
             </article>
           ))}
         </section>

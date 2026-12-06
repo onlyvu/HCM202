@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { PlayerRoomSnapshot } from '../../../../../packages/contracts/index.ts'
 import { apiFetch, HttpApiError } from '../../realtime/client.ts'
 import { HeaderStats } from '../../ui/HeaderStats.tsx'
+import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
 
 export interface JoinScreenProps {
   initialPin?: string
@@ -279,10 +280,18 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
           <div className="globe-art" aria-hidden="true">
             <div className="orbit orbit-one" />
             <div className="orbit orbit-two" />
-            <div className="globe">🌍</div>
-            <span className="float-flag f1 orbit-flag">VN</span>
-            <span className="float-flag f2">🕊️</span>
-            <span className="float-flag f3">🤝</span>
+            <div className="globe-vector-shell">
+              <GameIcon name="globe-meridian" size={126} />
+            </div>
+            <span className="float-medallion f1">
+              <StageBadge index={0} size={42} />
+            </span>
+            <span className="float-medallion f2">
+              <GameIcon name="dove" size={26} />
+            </span>
+            <span className="float-medallion f3">
+              <GameIcon name="handshake" size={26} />
+            </span>
           </div>
         </section>
       </main>

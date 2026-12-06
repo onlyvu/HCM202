@@ -1,4 +1,5 @@
 import React from 'react'
+import { GameIcon } from './GameIcons.tsx'
 
 export interface AnswerGridProps {
   options: [string, string, string, string]
@@ -86,7 +87,9 @@ export function AnswerGrid({
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', lineHeight: 1.45 }}>{text}</span>
                 {isPending && (
-                  <span className="answer-subtag submitted">⏳ Đang gửi đáp án...</span>
+                  <span className="answer-subtag submitted">
+                    <GameIcon name="clock" size={13} /> Đang gửi đáp án...
+                  </span>
                 )}
                 {isSubmitted && (
                   <span className="answer-subtag submitted">✓ Đáp án đã nộp</span>

@@ -1,4 +1,5 @@
 import React from 'react'
+import { GameIcon, type GameIconName } from './GameIcons.tsx'
 
 export type ConnectionState = 'connected' | 'connecting' | 'reconnecting' | 'offline'
 
@@ -19,49 +20,40 @@ export function ConnectionBanner({
     return null
   }
 
-  let bg = '#fff4d7'
-  let border = '#d6a83f'
+  let variant = ''
+  let icon: GameIconName = 'clock'
   let text = 'Đang kết nối máy chủ...'
 
   if (state === 'offline' || state === 'reconnecting') {
-    bg = '#fff0ed'
-    border = '#c85a4c'
+    variant = 'is-alert'
+    icon = 'wifi-off'
     text =
       state === 'reconnecting'
-        ? '⚠ Mất kết nối mạng · Đang tự động nối lại và đồng bộ vòng thi...'
-        : '⚠ Đang ngoại tuyến · Kiểm tra Wi-Fi/4G để tiếp tục.'
+        ? 'Mất kết nối mạng · Đang tự động nối lại và đồng bộ vòng thi...'
+        : 'Đang ngoại tuyến · Kiểm tra Wi-Fi/4G để tiếp tục.'
   } else if (errorMessage) {
-    bg = '#fff0ed'
-    border = '#c85a4c'
-    text = `⚠ ${errorMessage}`
+    variant = 'is-alert'
+    icon = 'alert'
+    text = errorMessage
   } else if (waitingForHost) {
-    bg = '#fff8e9'
-    border = '#d6a83f'
-    text = '⏳ Đang chờ quản trị viên điều khiển bước tiếp theo...'
+    variant = 'is-wait'
+    icon = 'clock'
+    text = 'Đang chờ quản trị viên điều khiển bước tiếp theo...'
   }
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="connection-banner"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        padding: '10px 5.5%',
-        background: bg,
-        borderBottom: `1px solid ${border}`,
-        color: 'var(--ink)',
-        fontSize: 13,
-        fontWeight: 700,
-      }}
+      className={`connection-banner${variant ? ` ${variant}` : ''}`}
     >
-      <span>{text}</span>
+      <span className="ui-inline-icon-text">
+        <GameIcon name={icon} size={16} />
+        <span>{text}</span>
+      </span>
       {onRetry && (state === 'offline' || state === 'reconnecting' || Boolean(errorMessage)) && (
         <button type="button" className="ghost-btn" onClick={onRetry}>
-          ↻ Kết nối lại
+          <GameIcon name="refresh" size={14} /> Kết nối lại
         </button>
       )}
     </div>

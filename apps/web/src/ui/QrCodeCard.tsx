@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
+import { GameIcon } from './GameIcons.tsx'
 
 export interface QrCodeCardProps {
   url: string
@@ -42,21 +43,7 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
 
   return (
     <>
-      <div
-        className="qr-card-frame"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 10,
-          background: '#fffdf8',
-          border: '2px solid #eadfce',
-          borderRadius: 14,
-          padding: 14,
-          boxShadow: '0 8px 24px #533a1712',
-          maxWidth: '100%',
-        }}
-      >
+      <div className="qr-card-frame">
         <div
           data-testid="room-qr-svg"
           className="room-qr"
@@ -65,7 +52,8 @@ export function QrCodeCard({ url, pin, size = 210, allowZoom = true }: QrCodeCar
         />
         {allowZoom && (
           <button type="button" className="ghost-btn" ref={zoomButton} onClick={() => setZoomed(true)}>
-            🔍 Phóng lớn QR cho cuối lớp
+            <GameIcon name="qr-zoom" size={15} />
+            Phóng lớn QR cho cuối lớp
           </button>
         )}
       </div>

@@ -12,9 +12,44 @@ import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
 import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList, formatRankDeltaLabel } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
-import { triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
+import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
+import { prefersReducedMotion, triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
 import { BambooGameView, CouncilGameView, PairsGameView } from './MinigameViews.tsx'
 import { CertificateCanvas } from '../results/CertificateCanvas.tsx'
+
+function useRollingNumber(target: number): number {
+  const [display, setDisplay] = useState<number>(target)
+  const currentRef = useRef<number>(target)
+
+  useEffect(() => {
+    if (prefersReducedMotion() || currentRef.current === target) {
+      currentRef.current = target
+      setDisplay(target)
+      return
+    }
+    const start = currentRef.current
+    const diff = target - start
+    const durationMs = 380
+    const startAt = performance.now()
+    let rafId = 0
+
+    const step = (now: number) => {
+      const p = Math.min(1, (now - startAt) / durationMs)
+      const eased = 1 - Math.pow(1 - p, 3)
+      const val = Math.round(start + diff * eased)
+      currentRef.current = val
+      setDisplay(val)
+      if (p < 1) {
+        rafId = window.requestAnimationFrame(step)
+      }
+    }
+
+    rafId = window.requestAnimationFrame(step)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [target])
+
+  return display
+}
 
 export interface PlayerScreenProps {
   roomId: string
@@ -53,12 +88,12 @@ export function PlayerScreen({
     onKicked: (msg) => setKickedMsg(msg),
   })
 
-  // Clear pending option whenever round changes
+  const animatedHudScore = useRollingNumber(snapshot?.self.totalScore ?? 0)
+
   useEffect(() => {
     setPendingOption(null)
   }, [snapshot?.activeRound?.roundId, snapshot?.phase])
 
-  // Countdown ticker
   useEffect(() => {
     if (snapshot?.phase !== 'countdown' || !snapshot.countdownEndsAt) return
     const update = () => {
@@ -70,7 +105,6 @@ export function PlayerScreen({
     return () => window.clearInterval(id)
   }, [snapshot?.phase, snapshot?.countdownEndsAt])
 
-  // Confetti on stage milestone & completion
   useEffect(() => {
     if (!snapshot) return
     if (
@@ -79,12 +113,12 @@ export function PlayerScreen({
       celebratedStageRef.current !== snapshot.currentStageIndex
     ) {
       celebratedStageRef.current = snapshot.currentStageIndex
-      triggerConfetti(24)
+      triggerConfetti(28)
     }
     if (snapshot.phase === 'finished' && !celebratedFinishRef.current) {
       celebratedFinishRef.current = true
       if (snapshot.committedRoundCount > 0) {
-        triggerConfetti(45)
+        triggerConfetti(48)
       }
     }
   }, [snapshot])
@@ -100,16 +134,25 @@ export function PlayerScreen({
 
   const questionState = snapshot?.myRoundState?.kind === 'question' ? snapshot.myRoundState : null
   const activeQuestionId = snapshot?.activeRound?.kind === 'question' ? snapshot.activeRound.roundId : null
-  const submittedOption = questionState?.submittedOptionIndex ??
+  const submittedOption =
+    questionState?.submittedOptionIndex ??
     (activeQuestionId && submitted?.roundId === activeQuestionId ? submitted.optionIndex : null)
 
   useEffect(() => {
-    if (snapshot?.phase !== 'reveal' || snapshot.revealedRound?.kind !== 'question' ||
-      !questionState || questionState.roundId === lastQuizFeedback.current) return
+    if (
+      snapshot?.phase !== 'reveal' ||
+      snapshot.revealedRound?.kind !== 'question' ||
+      !questionState ||
+      questionState.roundId === lastQuizFeedback.current
+    ) {
+      return
+    }
     lastQuizFeedback.current = questionState.roundId
     if (questionState.submittedOptionIndex === null) return
     audio.play(questionState.answeredCorrect ? 'correct' : 'wrong')
-    if (questionState.answeredCorrect) triggerFloatingPoints('+' + (questionState.awardedPoints ?? 0))
+    if (questionState.answeredCorrect) {
+      triggerFloatingPoints('+' + (questionState.awardedPoints ?? 0))
+    }
   }, [audio, questionState, snapshot?.phase, snapshot?.revealedRound?.kind])
 
   const handleSelectAnswer = async (optionIndex: number) => {
@@ -138,7 +181,9 @@ export function PlayerScreen({
         <HeaderStats stats={[{ label: 'TRẠNG THÁI', value: 'ĐÃ RỜI PHÒNG' }]} />
         <main>
           <section className="screen complete-screen">
-            <div className="complete-icon">🚪</div>
+            <div className="brand-medallion" style={{ width: 68, height: 68, marginBottom: 14 }}>
+              <GameIcon name="exit-door" size={34} />
+            </div>
             <h2 style={{ color: 'var(--deep)' }}>{kickedMsg}</h2>
             <button type="button" className="primary-btn" onClick={onExitToJoin}>
               Quay lại trang tham gia
@@ -182,8 +227,8 @@ export function PlayerScreen({
       <HeaderStats
         subtitle={`PHÒNG ${snapshot.pin} · ${self.displayName}`}
         stats={[
-          { label: 'ĐIỂM SỐ', value: String(self.totalScore).padStart(4, '0') },
-          { label: 'COMBO', value: `x${self.combo}` },
+          { label: 'ĐIỂM SỐ', value: String(animatedHudScore).padStart(4, '0') },
+          { label: 'COMBO', value: `x${self.combo}`, hot: self.combo >= 2 },
           { label: 'TIẾN ĐỘ', value: `${snapshot.committedQuizCount}/15` },
         ]}
         muted={muted}
@@ -201,15 +246,7 @@ export function PlayerScreen({
         {snapshot.phase === 'lobby' && (
           <section className="screen" style={{ paddingTop: 20 }}>
             <div data-testid="player-lobby-banner" className="player-lobby-card">
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                }}
-              >
+              <div className="ui-row-between">
                 <div style={{ minWidth: 0, flex: '1 1 260px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span className="ui-pill ui-pill-green">
@@ -229,9 +266,15 @@ export function PlayerScreen({
                   >
                     {snapshot.title}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}>
-                    ⏳ Đang chờ quản trị viên bắt đầu trận ({snapshot.progress.joined} bạn trong
-                    sảnh). Tới giờ màn hình sẽ tự chuyển ngay!
+                  <div
+                    className="ui-inline-helper"
+                    style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.5 }}
+                  >
+                    <GameIcon name="clock" size={14} />
+                    <span>
+                      Đang chờ quản trị viên bắt đầu trận ({snapshot.progress.joined} bạn trong
+                      sảnh). Tới giờ màn hình sẽ tự chuyển ngay.
+                    </span>
                   </div>
                 </div>
                 <div className="player-lobby-tabs" aria-label="Chế độ sảnh chờ">
@@ -241,7 +284,10 @@ export function PlayerScreen({
                     className={`player-lobby-tab${lobbyTab === 'role' ? ' active' : ''}`}
                     onClick={() => setLobbyTab('role')}
                   >
-                    🕊️ Vai sứ giả
+                    <span className="ui-inline-icon-text">
+                      <GameIcon name="dove" size={14} />
+                      <span>Vai sứ giả</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -249,7 +295,10 @@ export function PlayerScreen({
                     className={`player-lobby-tab${lobbyTab === 'prep' ? ' active' : ''}`}
                     onClick={() => setLobbyTab('prep')}
                   >
-                    📚 Ôn tập nhanh
+                    <span className="ui-inline-icon-text">
+                      <GameIcon name="book" size={14} />
+                      <span>Ôn tập nhanh</span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -281,8 +330,11 @@ export function PlayerScreen({
               </div>
             ) : (
               <div style={{ maxWidth: 980, margin: '0 auto' }}>
-                <div className="mission-card" style={{ marginTop: 0 }}>
-                  <span className="eyebrow">🎯 NHIỆM VỤ CỦA SỨ GIẢ HÒA BÌNH</span>
+                <div className="council-scroll-card" style={{ marginTop: 0 }}>
+                  <div className="council-scroll-head">
+                    <GameIcon name="target" size={15} />
+                    <span>Nhiệm vụ của Sứ giả Hòa bình</span>
+                  </div>
                   <p>
                     Vượt qua 5 chặng câu hỏi và 3 minigame tranh top, thu thập{' '}
                     <b>5 biểu tượng đoàn kết</b> và mở khóa thông điệp cuối cùng:{' '}
@@ -291,10 +343,14 @@ export function PlayerScreen({
                 </div>
                 <div className="prep-grid">
                   <div className="prep-card">
-                    <h3>🎮 Luật thi đấu trực tiếp</h3>
+                    <h3 className="ui-inline-icon-text">
+                      <GameIcon name="gamepad" size={18} />
+                      <span>Luật thi đấu trực tiếp</span>
+                    </h3>
                     <ol>
                       <li>
-                        Cả lớp cùng trả lời <b>15 câu hỏi</b> qua 5 chặng theo hiệu lệnh của quản trị viên ({snapshot.questionDurationSec} giây/câu).
+                        Cả lớp cùng trả lời <b>15 câu hỏi</b> qua 5 chặng theo hiệu lệnh của quản
+                        trị viên ({snapshot.questionDurationSec} giây/câu).
                       </li>
                       <li>
                         Trả lời đúng nhận <b>50–100 điểm</b> theo tốc độ, cộng thưởng{' '}
@@ -314,7 +370,10 @@ export function PlayerScreen({
                     </ol>
                   </div>
                   <div className="prep-card">
-                    <h3>📚 Ôn tập nhanh: đoàn kết quốc tế</h3>
+                    <h3 className="ui-inline-icon-text">
+                      <GameIcon name="book" size={18} />
+                      <span>Ôn tập nhanh: đoàn kết quốc tế</span>
+                    </h3>
                     <ul>
                       <li>
                         <b>Vai trò:</b> kết hợp sức mạnh dân tộc với sức mạnh thời đại. Cách mạng
@@ -351,9 +410,11 @@ export function PlayerScreen({
         {snapshot.phase === 'countdown' && (
           <section className="screen complete-screen">
             <span className="eyebrow">CHUẨN BỊ XUẤT PHÁT</span>
-            <h1 style={{ fontSize: 'clamp(80px, 18vw, 150px)', margin: '12px 0' }}>
-              {countdownSec}
-            </h1>
+            <div className="countdown-stage">
+              <div className="countdown-ring" aria-hidden="true" />
+              <div className="countdown-ring-inner" aria-hidden="true" />
+              <h1 className="countdown-num">{countdownSec}</h1>
+            </div>
             <p className="final-quote">Hành trình kết nối năm châu sắp bắt đầu!</p>
           </section>
         )}
@@ -367,24 +428,35 @@ export function PlayerScreen({
                   className="modal-card"
                   style={{ maxWidth: '100%', marginBottom: 24, border: '2px solid #f3c65e' }}
                 >
-                  <div className="badge-ring">{currentStage.token}</div>
-                  <span className="eyebrow">🎉 HOÀN THÀNH CHẶNG {currentStage.index + 1}/5</span>
+                  <div className="badge-ring">
+                    <StageBadge index={currentStage.index} size={84} active />
+                  </div>
+                  <span className="eyebrow">HOÀN THÀNH CHẶNG {currentStage.index + 1}/5</span>
                   <h2>Huy hiệu Bảo vệ Hòa bình · {currentStage.name}</h2>
                   <p>
                     Chúc mừng bạn đã hoàn thành chặng {currentStage.name}! Đã thu thập{' '}
                     <b>{self.earnedBadges.length}/5</b> huy hiệu.
                   </p>
                   {snapshot.stageClimber && (
-                    <p style={{ fontWeight: 800, color: 'var(--green)' }}>
-                      🚀 Bứt phá nổi bật: {snapshot.stageClimber.displayName} (↑
-                      {snapshot.stageClimber.climbed} bậc)
+                    <p
+                      className="ui-inline-icon-text"
+                      style={{ fontWeight: 800, color: 'var(--green)', justifyContent: 'center' }}
+                    >
+                      <GameIcon name="rocket-climb" size={16} />
+                      <span>
+                        Bứt phá nổi bật: {snapshot.stageClimber.displayName} (↑
+                        {snapshot.stageClimber.climbed} bậc)
+                      </span>
                     </p>
                   )}
                 </div>
 
                 <div className="prep-grid">
                   <div className="prep-card">
-                    <h3>🏆 Top 5 sau Chặng {currentStage.index + 1}</h3>
+                    <h3 className="ui-inline-icon-text">
+                      <GameIcon name="trophy" size={18} />
+                      <span>Top 5 sau Chặng {currentStage.index + 1}</span>
+                    </h3>
                     <RankList
                       entries={snapshot.top5}
                       highlightParticipantId={self.participantId}
@@ -399,18 +471,22 @@ export function PlayerScreen({
                     />
                   </div>
                 </div>
-                <p className="cert-msg" style={{ marginTop: 16 }}>
-                  ⏳ Đang chờ quản trị viên mở thử thách tiếp theo...
+                <p className="cert-msg ui-inline-icon-text" style={{ marginTop: 16, justifyContent: 'center', display: 'flex' }}>
+                  <GameIcon name="clock" size={14} />
+                  <span>Đang chờ quản trị viên mở thử thách tiếp theo...</span>
                 </p>
               </div>
             ) : (
               <>
                 <div className="section-heading">
-                  <div>
-                    <span className="eyebrow">
-                      CHẶNG {currentStage.index + 1}/5 · {currentStage.name.toUpperCase()}
-                    </span>
-                    <h2>{currentStage.title}</h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <StageBadge index={currentStage.index} size={52} active />
+                    <div>
+                      <span className="eyebrow">
+                        CHẶNG {currentStage.index + 1}/5 · {currentStage.name.toUpperCase()}
+                      </span>
+                      <h2>{currentStage.title}</h2>
+                    </div>
                   </div>
                   <p>{currentStage.desc}</p>
                 </div>
@@ -419,8 +495,9 @@ export function PlayerScreen({
                   currentStageIndex={currentStage.index}
                   earnedBadges={self.earnedBadges}
                   footerActions={
-                    <span style={{ fontWeight: 800, color: 'var(--deep)', fontSize: 13 }}>
-                      ⏳ Chờ quản trị viên mở câu hỏi...
+                    <span className="ui-inline-icon-text" style={{ fontWeight: 800, color: 'var(--deep)', fontSize: 13 }}>
+                      <GameIcon name="clock" size={15} />
+                      <span>Chờ quản trị viên mở câu hỏi...</span>
                     </span>
                   }
                 />
@@ -454,16 +531,27 @@ export function PlayerScreen({
               <div className="quiz-layout">
                 <aside className="quiz-aside">
                   <div className="quiz-aside-main">
-                    <div className="stage-emoji stage-emblem" id="stageEmoji">
-                      {currentStage.emoji}
+                    <div className="stage-emblem" id="stageEmoji">
+                      <StageBadge index={currentStage.index} size={46} active />
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <span className="eyebrow">THỬ THÁCH ĐANG DIỄN RA</span>
+                      <span className="eyebrow">CHẶNG HIỆN TẠI</span>
                       <h2 id="stageTitle">{currentStage.title}</h2>
                     </div>
                   </div>
                   <div className="quiz-aside-extra">
                     <p id="stageDescription">{currentStage.desc}</p>
+                    <div className="ambassador-companion">
+                      <img src="/assets/ambassador.svg" alt="" aria-hidden="true" />
+                      <div className="ambassador-companion-copy">
+                        <b>{submittedOption !== null ? 'Đã khóa lựa chọn' : 'Nhịp đồng hành'}</b>
+                        {submittedOption !== null
+                          ? 'Giữ vững tâm thế chờ cả lớp mở đáp án!'
+                          : self.combo >= 2
+                            ? `Đang giữ chuỗi x${self.combo} — trả lời chuẩn để nhận thưởng combo.`
+                            : 'Đọc kỹ câu hỏi rồi chốt phương án chắc tay nhất.'}
+                      </div>
+                    </div>
                     <div className="aside-tip">
                       ✦ Đã hoàn tất: {snapshot.progress.completedRound}/{snapshot.progress.competing}{' '}
                       bạn trong lớp.
@@ -554,7 +642,7 @@ export function PlayerScreen({
           <section className="screen quiz-screen">
             <div className="prep-grid" style={{ maxWidth: 1050, margin: '0 auto' }}>
               <div className="question-panel">
-                <span className="eyebrow">KẾT QUẢ VÒNG VỪA ĐÓNG</span>
+                <span className="eyebrow">KẾT QUẢ VÒNG VỪA CHỐT</span>
 
                 {snapshot.revealedRound.kind === 'question' && (
                   <>
@@ -590,12 +678,17 @@ export function PlayerScreen({
                       >
                         {snapshot.myRoundState?.kind === 'question'
                           ? snapshot.myRoundState.timedOut
-                            ? '⏰ Chưa nộp đáp án · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
+                            ? 'Chưa nộp đáp án · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
                             : !snapshot.myRoundState.answeredCorrect
                               ? '✕ Trả lời sai · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
-                              : '✓ Chính xác! +' + (snapshot.myRoundState.awardedPoints ?? 0) +
-                                ' điểm (Cơ bản: +' + (snapshot.myRoundState.basePoints ?? 0) +
-                                (snapshot.myRoundState.bonusPoints ? ' · Combo: +' + snapshot.myRoundState.bonusPoints : '') + ')'
+                              : '✓ Chính xác! +' +
+                                (snapshot.myRoundState.awardedPoints ?? 0) +
+                                ' điểm (Cơ bản: +' +
+                                (snapshot.myRoundState.basePoints ?? 0) +
+                                (snapshot.myRoundState.bonusPoints
+                                  ? ' · Combo: +' + snapshot.myRoundState.bonusPoints
+                                  : '') +
+                                ')'
                           : 'Kết quả câu hỏi'}
                       </strong>
                       {snapshot.revealedRound.explanation}
@@ -606,33 +699,39 @@ export function PlayerScreen({
                 {snapshot.revealedRound.kind === 'pairs' && (
                   <>
                     <h2>{snapshot.revealedRound.title}</h2>
-                    <div className="feedback" style={{ marginBottom: 14 }}>
+                    <div className="feedback ok" style={{ marginBottom: 14 }}>
                       <strong>
-                        Bạn đạt +{snapshot.myRoundState?.kind === 'pairs' ? (snapshot.myRoundState.awardedPoints ?? 0) : 0}/100 điểm
+                        Bạn đạt +
+                        {snapshot.myRoundState?.kind === 'pairs'
+                          ? (snapshot.myRoundState.awardedPoints ?? 0)
+                          : 0}
+                        /100 điểm
                       </strong>
                       {snapshot.revealedRound.highlightNote}
                     </div>
                     <div style={{ display: 'grid', gap: 8 }}>
                       {snapshot.revealedRound.correctPairs.map((cp, idx) => {
-                        const lTxt = snapshot.revealedRound?.kind === 'pairs'
-                          ? snapshot.revealedRound.leftItems.find((l) => l.id === cp.leftId)?.text
-                          : ''
-                        const rTxt = snapshot.revealedRound?.kind === 'pairs'
-                          ? snapshot.revealedRound.rightItems.find((r) => r.id === cp.rightId)?.text
-                          : ''
+                        const lTxt =
+                          snapshot.revealedRound?.kind === 'pairs'
+                            ? snapshot.revealedRound.leftItems.find((l) => l.id === cp.leftId)?.text
+                            : ''
+                        const rTxt =
+                          snapshot.revealedRound?.kind === 'pairs'
+                            ? snapshot.revealedRound.rightItems.find((r) => r.id === cp.rightId)?.text
+                            : ''
                         return (
                           <div
                             key={cp.leftId}
                             style={{
                               padding: 10,
-                              borderRadius: 8,
-                              background: '#eaf5ed',
-                              border: '1px solid #3c9867',
+                              borderRadius: 10,
+                              background: 'var(--green-soft)',
+                              border: '1.5px solid var(--green-border)',
                               fontSize: 12.5,
                             }}
                           >
                             <b>
-                              Cặp {idx + 1}: {lTxt} ↔ {rTxt}
+                              Cặp {idx + 1}: {lTxt} → {rTxt}
                             </b>
                             <div style={{ color: '#205e3d', marginTop: 3 }}>{cp.explanation}</div>
                           </div>
@@ -645,7 +744,7 @@ export function PlayerScreen({
                 {snapshot.revealedRound.kind === 'council' && (
                   <>
                     <h2>{snapshot.revealedRound.title}</h2>
-                    <div className="feedback">
+                    <div className="feedback ok">
                       <strong>
                         Bạn đạt +
                         {snapshot.myRoundState?.kind === 'council'
@@ -660,11 +759,16 @@ export function PlayerScreen({
 
                 {snapshot.revealedRound.kind === 'bamboo' && (
                   <>
-                    <h2>🎋 Hoàn tất Trồng tre hòa bình!</h2>
-                    <div className="feedback">
+                    <h2 className="ui-inline-icon-text">
+                      <GameIcon name="bamboo" size={24} />
+                      <span>Hoàn tất Trồng tre hòa bình!</span>
+                    </h2>
+                    <div className="feedback ok">
                       <strong>
                         Điểm kỹ thuật: {self.bambooTechScore}/600 ·{' '}
-                        {snapshot.bambooRanked ? `Quy đổi thi đấu: +${self.bambooScore}/100 điểm` : 'Vòng luyện tập'}
+                        {snapshot.bambooRanked
+                          ? `Quy đổi thi đấu: +${self.bambooScore}/100 điểm`
+                          : 'Vòng luyện tập'}
                       </strong>
                       Cả lớp đã trồng xong {snapshot.revealedRound.completedTreesCount} cây tre.
                       Quản trị viên sắp mở bục trao giải chung cuộc!
@@ -674,14 +778,17 @@ export function PlayerScreen({
               </div>
 
               <div className="prep-card">
-                <h3>📊 Thứ hạng của bạn</h3>
+                <h3 className="ui-inline-icon-text">
+                  <GameIcon name="chart" size={18} />
+                  <span>Thứ hạng của bạn</span>
+                </h3>
                 {self.rank !== null && snapshot.revealedRound.kind !== 'bamboo' ? (
                   <>
                     <div
                       style={{
-                        background: '#fff3d6',
-                        border: '1px solid #d6a83f',
-                        borderRadius: 10,
+                        background: 'var(--gold-soft)',
+                        border: '1.5px solid var(--gold-border)',
+                        borderRadius: 12,
                         padding: 14,
                         marginBottom: 14,
                       }}
@@ -706,13 +813,15 @@ export function PlayerScreen({
                     />
                   </>
                 ) : (
-                  <p style={{ color: 'var(--muted)' }}>
-                    🔒 Giữ kín thứ hạng chung cuộc cho tới khoảnh khắc mở bục vinh danh!
+                  <p className="ui-inline-icon-text" style={{ color: 'var(--muted)' }}>
+                    <GameIcon name="lock" size={16} />
+                    <span>Giữ kín thứ hạng chung cuộc cho tới khoảnh khắc mở bục vinh danh!</span>
                   </p>
                 )}
                 <div style={{ textAlign: 'center', marginTop: 14 }}>
                   <span className="ui-pill ui-pill-neutral">
-                    ⏳ Chờ quản trị viên chuyển bước tiếp theo...
+                    <GameIcon name="clock" size={13} />
+                    Chờ quản trị viên chuyển bước tiếp theo...
                   </span>
                 </div>
               </div>
@@ -723,7 +832,9 @@ export function PlayerScreen({
         {/* 7. FINISHED: Final Summary, Score Breakdown & Personal PNG Certificate */}
         {snapshot.phase === 'finished' && (
           <section id="completeScreen" className="screen complete-screen">
-            <div className="complete-icon">🌏</div>
+            <div className="brand-medallion" style={{ width: 72, height: 72, marginBottom: 12, borderRadius: '50%' }}>
+              <GameIcon name="globe-meridian" size={40} />
+            </div>
             <span className="eyebrow">
               {snapshot.finishReason === 'host_early'
                 ? 'PHIÊN HỌC ĐÃ KẾT THÚC SỚM · KẾT QUẢ CHỐT TỚI VÒNG HOÀN TẤT'
@@ -741,7 +852,7 @@ export function PlayerScreen({
                 const earned = self.earnedBadges.includes(s.index)
                 return (
                   <i key={s.index} className={earned ? 'earned' : ''}>
-                    {earned ? s.token : '?'}
+                    {earned ? <img src={`/assets/badge-${(s.index % 5) + 1}.svg`} alt="" /> : '?'}
                   </i>
                 )
               })}
@@ -753,8 +864,8 @@ export function PlayerScreen({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 10,
-                  background: '#eaf5ed',
-                  border: '1px solid #3c9867',
+                  background: 'var(--green-soft)',
+                  border: '1.5px solid var(--green-border)',
                   borderRadius: 99,
                   padding: '6px 16px',
                   marginBottom: 14,

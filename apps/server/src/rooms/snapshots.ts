@@ -1064,7 +1064,8 @@ export async function buildRoomSnapshots(
         const step: 1 | 2 | 3 = clue1Unlocked ? (clue2Unlocked ? 3 : 2) : 1
         const caughtSpies = committedRes ? committedRes.outcome === 'flight_clear' : null
         const penaltyPercent =
-          committedRes && committedRes.outcome !== 'flight_clear'
+          committedRes &&
+          (committedRes.outcome === 'flight_wrong' || committedRes.outcome === 'flight_timeout')
             ? computeFlightPenaltyPercent(room.id, targetRound.id, pRow.id)
             : null
         const fState: PlayerFlightRoundState = {

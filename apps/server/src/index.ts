@@ -25,7 +25,7 @@ await seedDatabase(db)
 const engine = new GameEngine({
   db,
   publicOrigin: process.env.PUBLIC_ORIGIN,
-  bambooRanked: (process.env.BAMBOO_RANKED ?? (production ? '0' : '1')) === '1',
+  bambooRanked: (process.env.BAMBOO_RANKED ?? '1') === '1',
 })
 await engine.recoverActiveRooms()
 

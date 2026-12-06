@@ -64,7 +64,7 @@ export interface Command {
 }
 
 export interface HostCommand extends Command {
-  action: 'start' | 'next' | 'lock_lobby' | 'unlock_lobby' | 'kick' | 'close_question' | 'finish'
+  action: 'start' | 'next' | 'lock_lobby' | 'unlock_lobby' | 'kick' | 'close_question' | 'close_round' | 'finish'
   targetParticipantId?: string
 }
 

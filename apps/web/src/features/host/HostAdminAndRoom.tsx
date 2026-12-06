@@ -66,7 +66,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
   const [rooms, setRooms] = useState<HostRoomListItem[]>([])
   const [newTitle, setNewTitle] = useState<string>('Lớp HCM202 · Hành trình kết nối năm châu')
   const [newCapacity, setNewCapacity] = useState<number>(50)
-  const [newDuration, setNewDuration] = useState<number>(15)
+  const [newDuration, setNewDuration] = useState<number>(25)
   const [creating, setCreating] = useState<boolean>(false)
   const [createError, setCreateError] = useState<string>('')
 
@@ -293,7 +293,7 @@ export function HostAdminScreen({ onOpenRoom }: HostAdminScreenProps) {
                   <span className="ui-label">BỘ NỘI DUNG</span>
                   <input
                     className="ui-input"
-                    value="hcm202-v1 (15 câu · 5 chặng · 3 minigame)"
+                    value="hcm202-v2 (15 câu · 5 chặng · 4 minigame)"
                     disabled
                     style={{ background: 'var(--surface-tint)', color: 'var(--muted)' }}
                   />
@@ -585,6 +585,8 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
     }
   } else if (snapshot.phase === 'question') {
     primaryActionLabel = 'Chốt đáp án'
+  } else if (snapshot.phase === 'minigame') {
+    primaryActionLabel = 'Chốt vòng minigame'
   } else if (snapshot.phase === 'reveal') {
     if (snapshot.revealedRound?.kind === 'bamboo') {
       primaryActionLabel = 'CÔNG BỐ BỤC TRAO GIẢI CHUNG CUỘC →'
@@ -1314,7 +1316,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               {snapshot.phase === 'question'
                 ? 'Câu hỏi đang mở — tự động chốt khi hết giờ, khi đủ cả lớp nộp bài, hoặc bấm Chốt đáp án.'
                 : snapshot.phase === 'minigame'
-                  ? 'Vòng minigame đang mở — tự động đóng khi hết giờ hoặc khi cả lớp hoàn tất.'
+                  ? 'Vòng minigame đang mở — tự động đóng khi hết giờ, khi cả lớp nộp đủ, hoặc bấm Chốt vòng minigame.'
                   : 'Sẵn sàng chuyển sang bước tiếp theo theo tiến độ lớp học.'}
             </span>
           </div>
@@ -1330,7 +1332,9 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     ? 'start'
                     : snapshot.phase === 'question'
                       ? 'close_question'
-                      : 'next',
+                      : snapshot.phase === 'minigame'
+                        ? 'close_round'
+                        : 'next',
                 )
               }
             >
@@ -1369,7 +1373,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                 cho toàn lớp (kể cả các bạn vừa bấm nộp tạm tính).
               </p>
             )}
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 18 }}>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 18 }}>
               <button
                 type="button"
                 className="ghost-btn"
@@ -1377,6 +1381,20 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               >
                 Hủy, tiếp tục phiên học
               </button>
+              {(snapshot.phase === 'question' || snapshot.phase === 'minigame') && (
+                <button
+                  type="button"
+                  data-testid="close-round-before-finish-btn"
+                  className="ghost-btn"
+                  style={{ borderColor: '#247353', color: '#1b5e40', fontWeight: 800 }}
+                  onClick={() => {
+                    setShowFinishModal(false)
+                    void sendHostCommand('close_round')
+                  }}
+                >
+                  Chốt &amp; chấm điểm vòng hiện tại
+                </button>
+              )}
               <button
                 id="confirmFinishBtn"
                 type="button"

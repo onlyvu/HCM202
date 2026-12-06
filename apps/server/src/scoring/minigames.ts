@@ -287,15 +287,15 @@ export function verifyFlightUnscramble(
   return assembled.join(' ').trim() === targetSentence.trim()
 }
 
+export const FLIGHT_TURBULENCE_PENALTY_PERCENT = 10
+export const MAX_FLIGHT_TURBULENCE_DEDUCTION = 100
+
 export function computeFlightPenaltyPercent(
-  roomId: string,
-  roundId: string,
-  participantId: string,
+  _roomId: string,
+  _roundId: string,
+  _participantId: string,
 ): number {
-  const byte = createHash('sha256')
-    .update(`${roomId}:${roundId}:${participantId}`)
-    .digest()[0]!
-  return 10 + (byte % 11) // Deterministic integer in [10, 20]
+  return FLIGHT_TURBULENCE_PENALTY_PERCENT
 }
 
 export function scoreFlightSubmission(input: {
@@ -305,45 +305,87 @@ export function scoreFlightSubmission(input: {
   submittedSuspectIds: ReadonlyArray<string> | null | undefined
   spyIds: [string, string]
   cluesCompleted: boolean
+  clue1Unlocked?: boolean
+  clue2Unlocked?: boolean
   currentTotalScore: number
 }): {
   caughtSpies: boolean
+  matchedSpyCount: number
+  outcomeKind: 'flight_clear' | 'flight_partial' | 'flight_turbulence'
   penaltyPercent: number
   penaltyPoints: number
   awardedPoints: number
   newTotalScore: number
 } {
+  const safeTotal = Math.max(0, Math.round(input.currentTotalScore))
   const safeSuspects = Array.isArray(input.submittedSuspectIds)
     ? Array.from(new Set(input.submittedSuspectIds.filter((s) => typeof s === 'string' && s.length > 0)))
     : []
-  const caughtSpies =
-    input.cluesCompleted &&
-    safeSuspects.length === 2 &&
-    safeSuspects.includes(input.spyIds[0]) &&
-    safeSuspects.includes(input.spyIds[1])
+  const matchedSpyCount = safeSuspects.filter(
+    (sid) => sid === input.spyIds[0] || sid === input.spyIds[1],
+  ).length
+  const clue1 = Boolean(input.clue1Unlocked || input.cluesCompleted)
+  const clue2 = Boolean(input.clue2Unlocked || input.cluesCompleted)
+  const bothClues = Boolean(input.cluesCompleted || (clue1 && clue2))
 
-  if (caughtSpies) {
+  // 1. Caught both spies (2/2) after unlocking clues -> +100
+  if (bothClues && safeSuspects.length === 2 && matchedSpyCount === 2) {
     return {
       caughtSpies: true,
+      matchedSpyCount: 2,
+      outcomeKind: 'flight_clear',
       penaltyPercent: 0,
       penaltyPoints: 0,
       awardedPoints: MAX_MINIGAME_POINTS,
-      newTotalScore: input.currentTotalScore + MAX_MINIGAME_POINTS,
+      newTotalScore: safeTotal + MAX_MINIGAME_POINTS,
     }
   }
 
+  // 2. Caught 1 of 2 spies after unlocking both clues -> +40 partial detective credit
+  if (bothClues && safeSuspects.length === 2 && matchedSpyCount === 1) {
+    return {
+      caughtSpies: false,
+      matchedSpyCount: 1,
+      outcomeKind: 'flight_partial',
+      penaltyPercent: 0,
+      penaltyPoints: 0,
+      awardedPoints: 40,
+      newTotalScore: safeTotal + 40,
+    }
+  }
+
+  // 3. Actively decoded clues but time expired before locking 2 suspects -> +20 (2 clues) / +10 (1 clue)
+  if ((clue1 || clue2) && safeSuspects.length < 2) {
+    const partialBonus = bothClues ? 20 : 10
+    return {
+      caughtSpies: false,
+      matchedSpyCount,
+      outcomeKind: 'flight_partial',
+      penaltyPercent: 0,
+      penaltyPoints: 0,
+      awardedPoints: partialBonus,
+      newTotalScore: safeTotal + partialBonus,
+    }
+  }
+
+  // 4. Accused 2 innocent passengers (0/2 spies) or timed out with 0 clues -> fair -10% (capped at -100)
   const penaltyPercent = computeFlightPenaltyPercent(
     input.roomId,
     input.roundId,
     input.participantId,
   )
-  const rawDeduction = Math.round((input.currentTotalScore * penaltyPercent) / 100)
-  const actualPenalty = Math.max(0, Math.min(input.currentTotalScore, rawDeduction))
+  const rawDeduction = Math.round((safeTotal * penaltyPercent) / 100)
+  const actualPenalty = Math.max(
+    0,
+    Math.min(safeTotal, MAX_FLIGHT_TURBULENCE_DEDUCTION, rawDeduction),
+  )
   return {
     caughtSpies: false,
+    matchedSpyCount,
+    outcomeKind: 'flight_turbulence',
     penaltyPercent,
     penaltyPoints: actualPenalty,
     awardedPoints: actualPenalty === 0 ? 0 : -actualPenalty,
-    newTotalScore: input.currentTotalScore - actualPenalty,
+    newTotalScore: safeTotal - actualPenalty,
   }
 }

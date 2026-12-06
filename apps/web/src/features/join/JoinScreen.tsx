@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import type { PlayerRoomSnapshot } from '../../../../../packages/contracts/index.ts'
-import { apiFetch, HttpApiError } from '../../realtime/client.ts'
+import { apiFetch, HttpApiError, saveTabPlayerToken } from '../../realtime/client.ts'
 import { GameIcon } from '../../ui/GameIcons.tsx'
 
 export interface JoinScreenProps {
@@ -86,6 +86,7 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
       const res = await apiFetch<{
         ok: true
         roomId: string
+        playerToken?: string
         snapshot: PlayerRoomSnapshot
       }>('/api/join', {
         method: 'POST',
@@ -96,6 +97,9 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
           recoveryCode: recoveryCode.trim() ? recoveryCode.trim().toUpperCase() : undefined,
         }),
       })
+      if (res.playerToken) {
+        saveTabPlayerToken(res.roomId, res.playerToken)
+      }
       onJoined(res.roomId, res.snapshot)
     } catch (err) {
       if (err instanceof HttpApiError) {
@@ -117,7 +121,7 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
 
   return (
     <div className="crimson-join-stage">
-      {/* Subtle geometric concentric drum watermark & neutral golden dove (AGENTS.md Rule 3) */}
+      {/* Subtle geometric concentric drum watermark (AGENTS.md Rule 3) */}
       <svg className="crimson-stage-watermark" viewBox="0 0 600 600" aria-hidden="true">
         <circle cx="300" cy="300" r="270" fill="none" stroke="#fff3c4" strokeWidth="2" strokeDasharray="6 10" />
         <circle cx="300" cy="300" r="220" fill="none" stroke="#fff3c4" strokeWidth="3" />
@@ -132,13 +136,6 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
           const y2 = 300 + Math.sin(angle) * 165
           return <line key={idx} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff3c4" strokeWidth="2" />
         })}
-      </svg>
-
-      <svg className="crimson-stage-dove" viewBox="0 0 120 96" aria-hidden="true">
-        <path
-          d="M16 64c14-14 30-16 44-8-2-18 6-34 22-46-2 16 4 28 16 36-10 4-18 10-22 18 12 2 22 0 32-6-6 14-18 24-36 26-18 2-36-4-56-20z"
-          fill="#f5c95d"
-        />
       </svg>
 
       <main className="crimson-join-inner" id="introScreen">
@@ -163,8 +160,8 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
                   <GameIcon name="clock" size={18} />
                 </span>
                 <div>
-                  <strong>15 CÂU · 15 GIÂY MỖI CÂU</strong>
-                  <span>Vượt 5 chặng bản đồ năm châu và tích lũy 5 huy hiệu.</span>
+                  <strong>15 CÂU TÌNH HUỐNG · 5 CHẶNG</strong>
+                  <span>Phân tích Nội lực × Ngoại lực, độc lập tự chủ và hợp tác quốc tế.</span>
                 </div>
               </div>
 
@@ -183,8 +180,8 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
                   <GameIcon name="plane" size={18} />
                 </span>
                 <div>
-                  <strong>CHUYẾN BAY HÒA BÌNH &amp; 3 MINIGAME</strong>
-                  <span>Truy tìm 2 gián điệp ở Chặng 2, Ghép nhịp, Bàn tròn và Trồng tre.</span>
+                  <strong>4 MINIGAME TƯƠNG TÁC</strong>
+                  <span>Săn gián điệp chuyến bay 2D, ghép cặp, bàn tròn &amp; trồng tre. Trả lời sai chỉ trừ nhẹ, không âm điểm Quiz!</span>
                 </div>
               </div>
             </div>

@@ -29,18 +29,73 @@ export class HttpApiError extends Error {
   }
 }
 
+const TAB_PLAYER_TOKEN_PREFIX = 'hcm202.playerToken.'
+const PLAYER_ROOM_API_RE = /^\/api\/rooms\/([^/?#]+)\/(?:player|answer|minigame|bamboo|flight|emote)(?:[?#]|$)/
+
+export function saveTabPlayerToken(roomId: string, token: string): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage && roomId && token) {
+      window.sessionStorage.setItem(`${TAB_PLAYER_TOKEN_PREFIX}${roomId}`, token)
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function loadTabPlayerToken(roomId: string): string | null {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage && roomId) {
+      return window.sessionStorage.getItem(`${TAB_PLAYER_TOKEN_PREFIX}${roomId}`)
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+  return null
+}
+
+export function clearTabPlayerToken(roomId: string): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage && roomId) {
+      window.sessionStorage.removeItem(`${TAB_PLAYER_TOKEN_PREFIX}${roomId}`)
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export async function apiFetch<T = Record<string, unknown>>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
   const started = Date.now()
+  const mergedHeaders: Record<string, string> = {
+    ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+  }
+  if (init.headers) {
+    if (init.headers instanceof Headers) {
+      init.headers.forEach((v, k) => {
+        mergedHeaders[k] = v
+      })
+    } else if (Array.isArray(init.headers)) {
+      for (const [k, v] of init.headers) mergedHeaders[k] = v
+    } else {
+      Object.assign(mergedHeaders, init.headers)
+    }
+  }
+  const hasAuthHeader = Object.keys(mergedHeaders).some((k) => k.toLowerCase() === 'authorization')
+  if (!hasAuthHeader) {
+    const m = path.match(PLAYER_ROOM_API_RE)
+    if (m?.[1]) {
+      const tabToken = loadTabPlayerToken(decodeURIComponent(m[1]))
+      if (tabToken) {
+        mergedHeaders.Authorization = `Bearer ${tabToken}`
+      }
+    }
+  }
   const res = await fetch(path, {
     credentials: 'include',
     ...init,
-    headers: {
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(init.headers ?? {}),
-    },
+    headers: mergedHeaders,
   })
   const rtt = Date.now() - started
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
@@ -61,6 +116,7 @@ export interface UseRoomRealtimeOptions<TSnap extends AnyRoomSnapshot> {
   role: Role
   roomId: string
   screenToken?: string | null
+  playerToken?: string | null
   audio?: AudioController
   onKicked?: (message: string) => void
   initialSnapshot?: TSnap | null
@@ -70,6 +126,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
   role,
   roomId,
   screenToken,
+  playerToken,
   audio,
   onKicked,
   initialSnapshot = null,
@@ -106,6 +163,9 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
       return res.snapshot
     } catch (err) {
       if (err instanceof HttpApiError) {
+        if (role === 'player' && err.status === 401) {
+          clearTabPlayerToken(roomId)
+        }
         if (err.code === 'KICKED') {
           onKickedRef.current?.(err.message)
         }
@@ -115,12 +175,15 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
       }
       return null
     }
-  }, [snapshotEndpoint])
+  }, [role, roomId, snapshotEndpoint])
 
   useEffect(() => {
     let active = true
     audio?.preload()
     void fetchLatestSnapshot()
+
+    const effectivePlayerToken =
+      role === 'player' ? (playerToken ?? loadTabPlayerToken(roomId) ?? undefined) : undefined
 
     const sock = io({
       path: '/socket.io',
@@ -130,6 +193,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
         role,
         roomId,
         screenToken: screenToken ?? undefined,
+        playerToken: effectivePlayerToken,
       },
     })
     socketRef.current = sock
@@ -283,7 +347,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
       sock.disconnect()
       socketRef.current = null
     }
-  }, [role, roomId, screenToken, audio, fetchLatestSnapshot])
+  }, [role, roomId, screenToken, playerToken, audio, fetchLatestSnapshot])
 
   const emitSocketWithFallback = useCallback(
     async <TRes>(

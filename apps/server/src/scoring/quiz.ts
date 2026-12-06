@@ -1,7 +1,8 @@
 export const MAX_QUIZ_COMBO_BONUS = 20
 export const MAX_QUIZ_TOTAL_POINTS = 1770
 export const QUIZ_RETRY_POINTS = 30
-export const QUIZ_TIMEOUT_PENALTY = 30
+export const QUIZ_WRONG_PENALTY = 10
+export const QUIZ_TIMEOUT_PENALTY = 15
 
 export interface QuizScoreResult {
   basePoints: number
@@ -55,18 +56,47 @@ export function scoreQuizRetry(currentTotalScore: number): QuizScoreResult {
 }
 
 /**
- * Scores a question without a correct answer per PLAN §4:
- * -30 points, total score floored at 0, combo resets to 0.
+ * Scores a wrong quiz submission:
+ * Gentle -10 penalty bounded by both currentTotalScore and currentQuizScore
+ * so quizScore never goes negative and minigame points are never wiped out.
  */
-export function scoreQuizTimeout(currentTotalScore: number): QuizScoreResult {
-  const nextTotal = Math.max(0, currentTotalScore - QUIZ_TIMEOUT_PENALTY)
-  const appliedPenalty = nextTotal - currentTotalScore // <= 0
+export function scoreQuizWrongAttempt(
+  currentTotalScore: number,
+  currentQuizScore: number = currentTotalScore,
+): QuizScoreResult {
+  const safeTotal = Math.max(0, Math.round(currentTotalScore))
+  const safeQuiz = Math.max(0, Math.round(currentQuizScore))
+  const deducted = Math.min(safeTotal, safeQuiz, QUIZ_WRONG_PENALTY)
+  const appliedPenalty = deducted === 0 ? 0 : -deducted
   return {
     basePoints: 0,
     bonusPoints: 0,
     penaltyPoints: appliedPenalty,
     awardedPoints: appliedPenalty,
     newCombo: 0,
-    newTotalScore: nextTotal,
+    newTotalScore: safeTotal - deducted,
+  }
+}
+
+/**
+ * Scores an unanswered quiz timeout:
+ * -15 penalty bounded by both currentTotalScore and currentQuizScore
+ * so quizScore never goes negative and minigame points are never wiped out.
+ */
+export function scoreQuizTimeout(
+  currentTotalScore: number,
+  currentQuizScore: number = currentTotalScore,
+): QuizScoreResult {
+  const safeTotal = Math.max(0, Math.round(currentTotalScore))
+  const safeQuiz = Math.max(0, Math.round(currentQuizScore))
+  const deducted = Math.min(safeTotal, safeQuiz, QUIZ_TIMEOUT_PENALTY)
+  const appliedPenalty = deducted === 0 ? 0 : -deducted
+  return {
+    basePoints: 0,
+    bonusPoints: 0,
+    penaltyPoints: appliedPenalty,
+    awardedPoints: appliedPenalty,
+    newCombo: 0,
+    newTotalScore: safeTotal - deducted,
   }
 }

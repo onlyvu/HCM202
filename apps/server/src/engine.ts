@@ -13,6 +13,7 @@ import {
   type ProjectorRoomSnapshot,
 } from '../../../packages/contracts/index.ts'
 import type { DatabaseAdapter, Queryable } from './storage/db.ts'
+import { loadBundledContent } from './storage/seed.ts'
 import {
   assignUniqueDisplayName,
   generateOpaqueToken,
@@ -36,7 +37,12 @@ import {
   type RoundRow,
 } from './rooms/snapshots.ts'
 import { buildCanonicalRoundPlan } from './rounds/plan.ts'
-import { scoreQuizFirstTry, scoreQuizRetry, scoreQuizTimeout } from './scoring/quiz.ts'
+import {
+  scoreQuizFirstTry,
+  scoreQuizRetry,
+  scoreQuizTimeout,
+  scoreQuizWrongAttempt,
+} from './scoring/quiz.ts'
 import {
   buildFlightRoundSchedule,
   convertBambooTechPoints,
@@ -179,6 +185,28 @@ export class GameEngine {
     return loaded
   }
 
+  private async getRoomContent(room: RoomRow, queryable: Queryable = this.db): Promise<CachedContentVersion> {
+    if (room.game_version === 'hcm202-v2') {
+      // Rooms created before the v2 refresh reference v1 question IDs.
+      const firstRound = await queryable.query<{ question_id: string }>(
+        'SELECT question_id FROM rounds WHERE room_id = $1 AND round_no = 1',
+        [room.id],
+      )
+      if (firstRound.rows[0]?.question_id?.startsWith('hcm202-v1:')) {
+        const cached = this.contentCache.get('hcm202-v2-legacy')
+        if (cached) return cached
+        const legacy = {
+          ...(await this.getContent('hcm202-v1', queryable)),
+          version: room.game_version,
+          minigames: loadBundledContent('hcm202-v2-legacy').minigames,
+        }
+        this.contentCache.set('hcm202-v2-legacy', legacy)
+        return legacy
+      }
+    }
+    return this.getContent(room.game_version, queryable)
+  }
+
   private async withRoomLock<T>(roomId: string, fn: () => Promise<T>): Promise<T> {
     const prev = this.roomLocks.get(roomId) ?? Promise.resolve()
     let release!: () => void
@@ -225,7 +253,7 @@ export class GameEngine {
       const roomRes = await this.db.query<RoomRow>('SELECT * FROM rooms WHERE id = $1', [roomId])
       if (roomRes.rows.length === 0) return
       const room = roomRes.rows[0]!
-      const content = await this.getContent(room.game_version)
+      const content = await this.getRoomContent(room)
       const bundle = await buildRoomSnapshots(
         this.db,
         room,
@@ -252,7 +280,7 @@ export class GameEngine {
       throw new EngineError('NOT_FOUND', 'Không tìm thấy phòng học.', 404)
     }
     const room = roomRes.rows[0]!
-    const content = await this.getContent(room.game_version)
+    const content = await this.getRoomContent(room)
     const bundle = await buildRoomSnapshots(
       this.db,
       room,
@@ -991,7 +1019,7 @@ export class GameEngine {
     if (room.host_id !== hostId) {
       throw new EngineError('FORBIDDEN', 'Bạn không sở hữu phòng học này.', 403)
     }
-    const content = await this.getContent(room.game_version)
+    const content = await this.getRoomContent(room)
     const bundle = await buildRoomSnapshots(
       this.db,
       room,
@@ -1015,7 +1043,7 @@ export class GameEngine {
     const roomRes = await this.db.query<RoomRow>('SELECT * FROM rooms WHERE id = $1', [roomId])
     const room = roomRes.rows[0]
     if (!room) throw new EngineError('NOT_FOUND', 'Không tìm thấy phòng học.', 404)
-    const content = await this.getContent(room.game_version)
+    const content = await this.getRoomContent(room)
     const bundle = await buildRoomSnapshots(
       this.db,
       room,
@@ -1035,7 +1063,7 @@ export class GameEngine {
     const roomRes = await this.db.query<RoomRow>('SELECT * FROM rooms WHERE id = $1', [roomId])
     const room = roomRes.rows[0]
     if (!room) throw new EngineError('NOT_FOUND', 'Không tìm thấy phòng học.', 404)
-    const content = await this.getContent(room.game_version)
+    const content = await this.getRoomContent(room)
     const bundle = await buildRoomSnapshots(
       this.db,
       room,
@@ -1167,14 +1195,24 @@ export class GameEngine {
           return
         }
 
-        if (cmd.action === 'close_question') {
-          if (room.phase !== 'question' || !room.active_round_id ||
-            !(await this.closeOpenRoundLocked(room.id, room.active_round_id, nowMs, tx))) {
+        if (cmd.action === 'close_question' || cmd.action === 'close_round') {
+          const validPhase =
+            cmd.action === 'close_question'
+              ? room.phase === 'question'
+              : room.phase === 'question' || room.phase === 'minigame'
+          if (
+            !validPhase ||
+            !room.active_round_id ||
+            !(await this.closeOpenRoundLocked(room.id, room.active_round_id, nowMs, tx))
+          ) {
             ackOut = {
               ok: false,
               commandId: cmd.commandId,
               code: 'WRONG_PHASE',
-              message: 'Chỉ chốt đáp án khi câu hỏi đang mở.',
+              message:
+                cmd.action === 'close_question'
+                  ? 'Chỉ chốt đáp án khi câu hỏi đang mở.'
+                  : 'Chỉ chốt vòng khi câu hỏi hoặc minigame đang mở.',
               roomVersion: curVersion,
               serverTime: nowMs,
             }
@@ -1325,7 +1363,7 @@ export class GameEngine {
             const newVersion = curVersion + 1
 
             if (round.kind === 'flight') {
-              const content = await this.getContent(room.game_version, tx)
+              const content = await this.getRoomContent(room, tx)
               if (!content.minigames.flight) {
                 throw new EngineError('INTERNAL_ERROR', 'Thiếu cấu hình minigame Chuyến bay Hòa bình.', 500)
               }
@@ -1642,7 +1680,7 @@ export class GameEngine {
       const round = rdRes.rows[0]
       if (!round || round.status !== 'open') return
 
-      const content = await this.getContent(room.game_version, tx)
+      const content = await this.getRoomContent(room, tx)
       const pRes = await tx.query<ParticipantRow>(
         'SELECT * FROM participants WHERE room_id = $1 AND is_competing = TRUE AND kicked = FALSE ORDER BY join_order ASC FOR UPDATE',
         [roomId],
@@ -1746,7 +1784,10 @@ export class GameEngine {
             }
           } else {
             if (atts.length === 0) timeoutCount += 1
-            const sc = scoreQuizTimeout(curTotal)
+            const sc =
+              atts.length > 0
+                ? scoreQuizWrongAttempt(curTotal, curQuiz)
+                : scoreQuizTimeout(curTotal, curQuiz)
             outcome = atts.length > 0 ? 'incorrect' : 'timeout'
             penaltyPts = sc.penaltyPoints
             awardedPts = sc.awardedPoints
@@ -1920,27 +1961,32 @@ export class GameEngine {
             submittedSuspectIds: entry?.suspectIds,
             spyIds: sched.spyIds,
             cluesCompleted: Boolean(entry?.clue1Unlocked && entry?.clue2Unlocked),
+            clue1Unlocked: Boolean(entry?.clue1Unlocked),
+            clue2Unlocked: Boolean(entry?.clue2Unlocked),
             currentTotalScore: curTotal,
           })
 
-          if (sc.caughtSpies) {
+          if (sc.outcomeKind === 'flight_clear') {
             caughtCount += 1
-          } else {
+          } else if (sc.outcomeKind === 'flight_turbulence') {
             turbulenceCount += 1
           }
 
-          const outcome = sc.caughtSpies
-            ? 'flight_clear'
-            : entry?.submitted
-              ? 'flight_wrong'
-              : 'flight_timeout'
+          const outcome =
+            sc.outcomeKind === 'flight_clear'
+              ? 'flight_clear'
+              : sc.outcomeKind === 'flight_partial'
+                ? 'flight_partial'
+                : entry?.submitted
+                  ? 'flight_wrong'
+                  : 'flight_timeout'
 
           roundResultRows.push([
             roundId,
             p.id,
             roomId,
             outcome,
-            sc.caughtSpies ? sc.awardedPoints : 0,
+            sc.awardedPoints > 0 ? sc.awardedPoints : 0,
             0,
             sc.penaltyPoints,
             sc.awardedPoints,
@@ -2326,7 +2372,7 @@ export class GameEngine {
             )
             activeRound = rdRes.rows[0] ?? null
             if (activeRound && activeRound.status === 'open' && activeRound.question_id) {
-              const content = await this.getContent(room.game_version, tx)
+              const content = await this.getRoomContent(room, tx)
               correctIdx = content.questionsById.get(activeRound.question_id)?.correctIndex ?? -1
 
               const attRes = await tx.query<{ participant_id: string }>(

@@ -22,19 +22,19 @@ interface BriefingCopy {
 
 const BRIEFING_CONTENT: Record<Minigame, BriefingCopy> = {
   pairs: {
-    kicker: 'HƯỚNG DẪN MINIGAME · GHÉP NHỊP ĐOÀN KẾT',
-    subtitle: 'Nối đúng 4 nguyên tắc đoàn kết quốc tế với 4 tình huống vận dụng thực tiễn.',
+    kicker: 'HƯỚNG DẪN MINIGAME · GHÉP NHỊP NỘI LỰC × NGOẠI LỰC',
+    subtitle: 'Ghép đúng 4 tình huống thực tiễn (cột trái) với 4 đáp án nhận định tương ứng (cột phải).',
     scoreSummary: () => '+25 điểm / cặp đúng · Tối đa +100 điểm',
     tip: 'Hệ thống tự lưu bản nháp khi nối dây — bấm Nộp bài ngay khi hoàn tất 4/4 cặp.',
     icon: 'gamepad',
     steps: [
       {
-        title: 'Chọn 1 nguyên tắc bên trái',
-        desc: 'Chạm vào thẻ Nguyên tắc (cột trái) để kích hoạt đầu dây nối năng lượng.',
+        title: 'Chọn 1 tình huống bên trái',
+        desc: 'Chạm vào thẻ Tình huống (cột trái) để kích hoạt đầu dây nối năng lượng.',
       },
       {
-        title: 'Nối với tình huống bên phải',
-        desc: 'Chạm thẻ Tình huống (S1–S4) tương ứng bên phải. Có thể chạm lại để đổi cặp.',
+        title: 'Nối với đáp án nhận định bên phải',
+        desc: 'Chạm thẻ Đáp án (S1–S4) tương ứng bên phải. Có thể chạm lại để đổi cặp.',
       },
       {
         title: 'Chốt bài trước khi hết giờ',
@@ -45,7 +45,7 @@ const BRIEFING_CONTENT: Record<Minigame, BriefingCopy> = {
   flight: {
     kicker: 'HƯỚNG DẪN MINIGAME · CHUYẾN BAY HÒA BÌNH',
     subtitle: 'Hóa thân Sứ giả điều tra: giải mã 2 mật báo và chỉ điểm đúng 2 gián điệp trên khoang tàu bay.',
-    scoreSummary: () => 'Đúng cả 2: +100 điểm · Sai / Hết giờ: −10%..20%',
+    scoreSummary: () => 'Đúng 2/2: +100đ · Đúng 1/2: +40đ · Sai cả 2: −10%',
     tip: 'Dùng nút Soi khoang trên từng Mật báo để radar tự làm sáng ghế hành khách khớp đặc điểm!',
     icon: 'plane',
     steps: [
@@ -125,12 +125,12 @@ function BriefingVisualStage({ minigame }: { minigame: Minigame }) {
           <rect x="12" y="16" width="184" height="46" rx="12" fill="#fffdf8" stroke="#b71c1c" strokeWidth="2.4" />
           <rect x="22" y="27" width="24" height="24" rx="7" fill="#b71c1c" />
           <text x="34" y="43" textAnchor="middle" fill="#fff" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize="13">1</text>
-          <text x="56" y="43" fill="#46201c" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="800" fontSize="12.5">Nguyên tắc đoàn kết</text>
+          <text x="56" y="43" fill="#46201c" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="800" fontSize="12.5">Tình huống thực tiễn</text>
 
           <rect x="12" y="80" width="184" height="46" rx="12" fill="#fffdf8" stroke="#247353" strokeWidth="2.2" />
           <rect x="22" y="91" width="24" height="24" rx="7" fill="#247353" />
           <text x="34" y="107" textAnchor="middle" fill="#fff" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize="13">2</text>
-          <text x="56" y="107" fill="#46201c" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="800" fontSize="12.5">Kết hợp sức mạnh</text>
+          <text x="56" y="107" fill="#46201c" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="800" fontSize="12.5">Nội lực × Ngoại lực</text>
 
           <path d="M196 39 C 260 39, 300 103, 364 103" fill="none" stroke="#b71c1c" strokeWidth="4" strokeLinecap="round" opacity="0.3" />
           <path d="M196 39 C 260 39, 300 103, 364 103" fill="none" stroke="#b71c1c" strokeWidth="3.2" strokeLinecap="round" className="pairs-wire-pulse" />

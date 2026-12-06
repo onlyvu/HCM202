@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import jsQR from 'jsqr'
 
-const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v1.json', 'utf8'))
+const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v2.json', 'utf8'))
 const minigamesV2 = JSON.parse(readFileSync('apps/server/content/hcm202-minigames-v2.json', 'utf8'))
 const deployedOrigin = process.env.HCM202_E2E_ORIGIN
 const BASE_URL = deployedOrigin ? new URL(deployedOrigin).origin : 'http://127.0.0.1:5173'
@@ -625,6 +625,132 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       await hostCtx.close()
       await phoneCtx.close()
       await screenCtx.close()
+    }
+  })
+
+  test('hai tab sinh viên trên CÙNG một trình duyệt không bị ghi đè phiên hay 0đ khi chấm điểm hỗn hợp & chốt sớm minigame', async ({
+    browser,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop', 'Multi-tab same-browser test runs in desktop project')
+
+    const hostCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    // Deliberately open BOTH student tabs inside ONE shared BrowserContext (same cookie jar!)
+    const sharedStudentCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const hostPage = await hostCtx.newPage()
+    const tabA = await sharedStudentCtx.newPage()
+    const tabB = await sharedStudentCtx.newPage()
+
+    try {
+      await loginHost(hostPage)
+      await hostPage.locator('#createRoomTitle').fill('Kiểm Thử Đa Tab Cùng Trình Duyệt')
+      await hostPage.locator('#createRoomBtn').click()
+      const pin = (await hostPage.getByTestId('host-pin').textContent()).trim()
+
+      // Tab A joins first -> SV700001
+      await tabA.goto(`${BASE_URL}/join?pin=${pin}`)
+      await tabA.locator('#playerName').fill('Nguyễn Minh Trí')
+      await tabA.locator('#playerId').fill('SV700001')
+      await tabA.locator('#startBtn').click()
+      await expect(tabA.getByTestId('player-lobby-banner')).toContainText('SV700001')
+
+      // Tab B joins second in the SAME browser context -> overwrites shared cookie!
+      await tabB.goto(`${BASE_URL}/join?pin=${pin}`)
+      await tabB.locator('#playerName').fill('Phạm Thảo Vy')
+      await tabB.locator('#playerId').fill('SV700002')
+      await tabB.locator('#startBtn').click()
+      await expect(tabB.getByTestId('player-lobby-banner')).toContainText('SV700002')
+
+      // Reload Tab A and verify sessionStorage Bearer token keeps Tab A strictly as SV700001!
+      await tabA.reload()
+      await expect(tabA.getByTestId('player-lobby-banner')).toContainText('SV700001')
+      await expect(tabA.getByTestId('player-lobby-banner')).not.toContainText('SV700002')
+
+      // Start game -> Stage 1
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText(
+        /VÀO NGAY CHẶNG 1|MỞ CÂU HỎI ĐẦU TIÊN/,
+      )
+      if ((await hostPage.locator('#hostPrimaryActionBtn').textContent()).includes('VÀO NGAY')) {
+        await hostPage.locator('#hostPrimaryActionBtn').click()
+      }
+
+      // Play all 3 questions of Stage 1:
+      // Tab A answers Q1 right, Q2 wrong (-10), Q3 right; Tab B answers Q1 wrong (0), Q2 right, Q3 wrong (-10)
+      await hostPage.locator('#hostPrimaryActionBtn').click() // Opens Q1
+      for (let qIdx = 0; qIdx < 3; qIdx++) {
+        const rightIdx = stages[0].questions[qIdx].c
+        const wrongIdx = (rightIdx + 1) % 4
+        await expect(tabA.locator('#questionText')).toBeVisible()
+        await expect(tabB.locator('#questionText')).toBeVisible()
+
+        const pickA = qIdx === 1 ? wrongIdx : rightIdx
+        const pickB = qIdx === 1 ? rightIdx : wrongIdx
+        await tabA.locator('.answers button.answer').nth(pickA).click()
+        await tabB.locator('.answers button.answer').nth(pickB).click()
+
+        await expect(hostPage.locator('#hostPrimaryActionBtn')).toHaveText(/MỞ CÂU TIẾP THEO|TỔNG KẾT CHẶNG/)
+        if (qIdx === 0) {
+          // Verify Tab A still stays SV700001 after reload during Reveal!
+          await tabA.reload()
+          await expect(tabA.locator('#feedback')).toContainText('Chính xác')
+          await expect(tabB.locator('#feedback')).toContainText('Trả lời sai')
+          await expect(tabB.locator('#feedback')).toContainText('không âm điểm Quiz')
+        }
+        await hostPage.locator('#hostPrimaryActionBtn').click()
+      }
+
+      // Stage 1 Milestone -> Minigame 1 (Pairs) Briefing -> Start Pairs
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+      await expect(hostPage.getByTestId('host-minigame-briefing')).toBeVisible()
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+
+      // Tab A matches 2 pairs (without clicking Submit), Tab B matches 3 pairs (without clicking Submit)
+      await expect(tabA.getByTestId('pair-left-P1')).toBeVisible()
+      for (const [l, r] of [
+        ['P1', 'S2'],
+        ['P2', 'S4'],
+      ]) {
+        await tabA.getByTestId(`pair-left-${l}`).click()
+        await tabA.getByTestId(`pair-right-${r}`).click()
+      }
+      for (const [l, r] of [
+        ['P1', 'S2'],
+        ['P2', 'S4'],
+        ['P3', 'S1'],
+      ]) {
+        await tabB.getByTestId(`pair-left-${l}`).click()
+        await tabB.getByTestId(`pair-right-${r}`).click()
+      }
+
+      // Host clicks "Chốt vòng minigame" -> commits & scores BOTH unsubmitted drafts immediately!
+      await expect(hostPage.locator('#hostPrimaryActionBtn')).toHaveText('Chốt vòng minigame')
+      await hostPage.locator('#hostPrimaryActionBtn').click()
+      await expect(tabA.locator('.feedback.ok')).toContainText('+50/100 điểm')
+      await expect(tabB.locator('.feedback.ok')).toContainText('+75/100 điểm')
+
+      // Finish game cleanly -> verify BOTH tabs have positive totalScore, accurate breakdown equation & CSV parity!
+      await hostPage.locator('#hostFinishBtn').click()
+      await hostPage.locator('#confirmFinishBtn').click()
+
+      await expect(tabA.locator('#completeScreen')).toBeVisible()
+      await expect(tabB.locator('#completeScreen')).toBeVisible()
+
+      const scoreA = Number((await tabA.locator('#finalScore').textContent()).trim())
+      const scoreB = Number((await tabB.locator('#finalScore').textContent()).trim())
+      expect(scoreA).toBeGreaterThan(150)
+      expect(scoreB).toBeGreaterThan(100)
+      await expect(tabA.getByTestId('score-equation-summary')).toContainText(`${scoreA} điểm`)
+      await expect(tabB.getByTestId('score-equation-summary')).toContainText(`${scoreB} điểm`)
+
+      const csvHref = await hostPage.locator('#downloadCsvBtn').getAttribute('href')
+      const csvText = await (await hostPage.request.get(`${BASE_URL}${csvHref}`)).text()
+      expect(csvText).toContain('SV700001,Nguyễn Minh Trí')
+      expect(csvText).toContain('SV700002,Phạm Thảo Vy')
+      expect(csvText).toContain(String(scoreA))
+      expect(csvText).toContain(String(scoreB))
+    } finally {
+      await hostCtx.close()
+      await sharedStudentCtx.close()
     }
   })
 })

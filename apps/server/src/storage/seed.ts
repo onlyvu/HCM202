@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { DatabaseAdapter } from './db.ts'
+import type { DatabaseAdapter, Queryable } from './db.ts'
 import { hashPassword } from '../identity/tokens.ts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const STAGES_PATH = resolve(__dirname, '../../content/hcm202-v1.json')
+const STAGES_V2_PATH = resolve(__dirname, '../../content/hcm202-v2.json')
 const MINIGAMES_V1_PATH = resolve(__dirname, '../../content/hcm202-minigames-v1.json')
 const MINIGAMES_V2_PATH = resolve(__dirname, '../../content/hcm202-minigames-v2.json')
 
@@ -83,14 +84,18 @@ export interface MinigameBundleJson {
   }
 }
 
-export function loadBundledContent(version: 'hcm202-v1' | 'hcm202-v2' = 'hcm202-v1'): {
+export function loadBundledContent(version: 'hcm202-v1' | 'hcm202-v2' | 'hcm202-v2-legacy' = 'hcm202-v1'): {
   stages: RawStageJson[]
   minigames: MinigameBundleJson
   contentHash: string
 } {
-  const stagesRaw = readFileSync(STAGES_PATH, 'utf8')
+  const stagesRaw = readFileSync(version === 'hcm202-v2' ? STAGES_V2_PATH : STAGES_PATH, 'utf8')
   const minigamesRaw = readFileSync(
-    version === 'hcm202-v2' ? MINIGAMES_V2_PATH : MINIGAMES_V1_PATH,
+    {
+      'hcm202-v1': MINIGAMES_V1_PATH,
+      'hcm202-v2': MINIGAMES_V2_PATH,
+      'hcm202-v2-legacy': resolve(__dirname, '../../content/hcm202-minigames-v2-legacy.json'),
+    }[version],
     'utf8',
   )
   const contentHash = createHash('sha256')
@@ -102,6 +107,67 @@ export function loadBundledContent(version: 'hcm202-v1' | 'hcm202-v2' = 'hcm202-
     stages: JSON.parse(stagesRaw) as RawStageJson[],
     minigames: JSON.parse(minigamesRaw) as MinigameBundleJson,
     contentHash,
+  }
+}
+
+async function upsertVersionStagesAndQuestions(
+  tx: Queryable,
+  versionId: string,
+  stages: RawStageJson[],
+): Promise<void> {
+  let globalQ = 0
+  for (let sIdx = 0; sIdx < stages.length; sIdx++) {
+    const st = stages[sIdx]!
+    const stageId = `${versionId}:s${sIdx}`
+    await tx.query(
+      `INSERT INTO stages (id, game_version, stage_index, name, title, emoji, description, token_symbol, pos_x, pos_y)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       ON CONFLICT (id) DO UPDATE
+         SET name = EXCLUDED.name,
+             title = EXCLUDED.title,
+             emoji = EXCLUDED.emoji,
+             description = EXCLUDED.description,
+             token_symbol = EXCLUDED.token_symbol,
+             pos_x = EXCLUDED.pos_x,
+             pos_y = EXCLUDED.pos_y`,
+      [
+        stageId,
+        versionId,
+        sIdx,
+        st.name,
+        st.title,
+        st.emoji,
+        st.desc,
+        st.token,
+        st.pos[0],
+        st.pos[1],
+      ],
+    )
+
+    for (let qIdx = 0; qIdx < st.questions.length; qIdx++) {
+      const q = st.questions[qIdx]!
+      const qId = `${stageId}:q${qIdx}`
+      await tx.query(
+        `INSERT INTO questions (id, stage_id, game_version, stage_index, question_index, global_index, prompt, correct_index, explanation)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (id) DO UPDATE
+           SET prompt = EXCLUDED.prompt,
+               correct_index = EXCLUDED.correct_index,
+               explanation = EXCLUDED.explanation`,
+        [qId, stageId, versionId, sIdx, qIdx, globalQ++, q.q, q.c, q.e],
+      )
+
+      for (let oIdx = 0; oIdx < q.a.length; oIdx++) {
+        const optId = `${qId}:o${oIdx}`
+        await tx.query(
+          `INSERT INTO options (id, question_id, option_index, option_text)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (id) DO UPDATE
+             SET option_text = EXCLUDED.option_text`,
+          [optId, qId, oIdx, q.a[oIdx]!],
+        )
+      }
+    }
   }
 }
 
@@ -157,62 +223,31 @@ export async function seedDatabase(
         ],
       )
 
-      let globalQ = 0
-      for (let sIdx = 0; sIdx < v1.stages.length; sIdx++) {
-        const st = v1.stages[sIdx]!
-        const stageId = `${versionId}:s${sIdx}`
-        await tx.query(
-          `INSERT INTO stages (id, game_version, stage_index, name, title, emoji, description, token_symbol, pos_x, pos_y)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-          [
-            stageId,
-            versionId,
-            sIdx,
-            st.name,
-            st.title,
-            st.emoji,
-            st.desc,
-            st.token,
-            st.pos[0],
-            st.pos[1],
-          ],
-        )
-
-        for (let qIdx = 0; qIdx < st.questions.length; qIdx++) {
-          const q = st.questions[qIdx]!
-          const qId = `${stageId}:q${qIdx}`
-          await tx.query(
-            `INSERT INTO questions (id, stage_id, game_version, stage_index, question_index, global_index, prompt, correct_index, explanation)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [qId, stageId, versionId, sIdx, qIdx, globalQ++, q.q, q.c, q.e],
-          )
-
-          for (let oIdx = 0; oIdx < q.a.length; oIdx++) {
-            const optId = `${qId}:o${oIdx}`
-            await tx.query(
-              `INSERT INTO options (id, question_id, option_index, option_text)
-               VALUES ($1, $2, $3, $4)`,
-              [optId, qId, oIdx, q.a[oIdx]!],
-            )
-          }
-        }
-      }
+      await upsertVersionStagesAndQuestions(tx, versionId, v1.stages)
       seededVersion = true
     }
 
-    // Seed hcm202-v2 (shares the 5 stages & 15 questions from hcm202-v1, adds flight minigame)
+    // Seed hcm202-v2 (dedicated 5-stage 15-question Nội lực × Ngoại lực bank + 4 minigames)
     const existingV2 = await tx.query<{
       version: string
       is_locked: boolean
       content_hash: string
     }>('SELECT version, is_locked, content_hash FROM game_versions WHERE version = $1', [versionV2Id])
+    const existingV2Stages = await tx.query<{ cnt: number }>(
+      'SELECT COUNT(*)::int AS cnt FROM stages WHERE game_version = $1',
+      [versionV2Id],
+    )
 
     if (existingV2.rows.length > 0) {
       const row = existingV2.rows[0]!
-      if (row.is_locked && row.content_hash !== v2.contentHash) {
-        throw new Error(
-          `Locked game_version "${versionV2Id}" cannot be mutated (hash mismatch). Create a new version ID instead.`,
+      if (row.content_hash !== v2.contentHash || (existingV2Stages.rows[0]?.cnt ?? 0) < v2.stages.length) {
+        await tx.query(
+          `UPDATE game_versions
+           SET content_hash = $1, minigames_json = $2::jsonb
+           WHERE version = $3`,
+          [v2.contentHash, JSON.stringify(v2.minigames), versionV2Id],
         )
+        await upsertVersionStagesAndQuestions(tx, versionV2Id, v2.stages)
       }
     } else {
       await tx.query(
@@ -220,12 +255,13 @@ export async function seedDatabase(
          VALUES ($1, $2, TRUE, $3, $4::jsonb, $5)`,
         [
           versionV2Id,
-          'Hành trình kết nối năm châu · Tư tưởng Hồ Chí Minh (Chuyến bay Hòa bình)',
+          'Hành trình kết nối năm châu · Tư tưởng Hồ Chí Minh (Nội lực × Ngoại lực)',
           v2.contentHash,
           JSON.stringify(v2.minigames),
           nowMs,
         ],
       )
+      await upsertVersionStagesAndQuestions(tx, versionV2Id, v2.stages)
       seededVersion = true
     }
 

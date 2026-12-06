@@ -14,9 +14,12 @@ import {
 } from '../../apps/server/fixtures/snapshots.ts'
 import {
   MAX_QUIZ_TOTAL_POINTS,
+  QUIZ_TIMEOUT_PENALTY,
+  QUIZ_WRONG_PENALTY,
   scoreQuizFirstTry,
   scoreQuizRetry,
   scoreQuizTimeout,
+  scoreQuizWrongAttempt,
 } from '../../apps/server/src/scoring/quiz.ts'
 import {
   buildFlightRoundSchedule,
@@ -150,23 +153,44 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
     assert.equal(total, 1770)
   })
 
-  it('awards +30 on retry and restarts combo at 1, and floors timeout -30 at 0', () => {
+  it('awards +30 on retry, applies gentle -10 wrong / -15 timeout penalties, and protects minigame points from quiz wipeouts', () => {
+    assert.equal(QUIZ_WRONG_PENALTY, 10)
+    assert.equal(QUIZ_TIMEOUT_PENALTY, 15)
+
     const retry = scoreQuizRetry(50)
     assert.equal(retry.awardedPoints, 30)
     assert.equal(retry.newCombo, 1)
     assert.equal(retry.newTotalScore, 80)
 
-    const timeoutAtZero = scoreQuizTimeout(0)
+    const wrongAtZero = scoreQuizWrongAttempt(0, 0)
+    assert.equal(wrongAtZero.awardedPoints, 0)
+    assert.equal(wrongAtZero.newTotalScore, 0)
+
+    // Minigame points (100) are protected when quizScore is 0!
+    const wrongWithOnlyMinigamePoints = scoreQuizWrongAttempt(100, 0)
+    assert.equal(wrongWithOnlyMinigamePoints.awardedPoints, 0)
+    assert.equal(wrongWithOnlyMinigamePoints.newTotalScore, 100)
+
+    const wrongAtHundred = scoreQuizWrongAttempt(100, 100)
+    assert.equal(wrongAtHundred.awardedPoints, -10)
+    assert.equal(wrongAtHundred.newTotalScore, 90)
+
+    const timeoutAtZero = scoreQuizTimeout(0, 0)
     assert.equal(timeoutAtZero.awardedPoints, 0)
     assert.equal(timeoutAtZero.newTotalScore, 0)
 
-    const timeoutAtTwenty = scoreQuizTimeout(20)
-    assert.equal(timeoutAtTwenty.awardedPoints, -20)
-    assert.equal(timeoutAtTwenty.newTotalScore, 0)
+    const timeoutAtTen = scoreQuizTimeout(10, 10)
+    assert.equal(timeoutAtTen.awardedPoints, -10)
+    assert.equal(timeoutAtTen.newTotalScore, 0)
 
-    const timeoutAtHundred = scoreQuizTimeout(100)
-    assert.equal(timeoutAtHundred.awardedPoints, -30)
-    assert.equal(timeoutAtHundred.newTotalScore, 70)
+    const timeoutAtHundred = scoreQuizTimeout(100, 100)
+    assert.equal(timeoutAtHundred.awardedPoints, -15)
+    assert.equal(timeoutAtHundred.newTotalScore, 85)
+
+    // Timeout with 100 minigame points and 5 quiz points only deducts up to 5 quiz points!
+    const timeoutBoundedByQuiz = scoreQuizTimeout(105, 5)
+    assert.equal(timeoutBoundedByQuiz.awardedPoints, -5)
+    assert.equal(timeoutBoundedByQuiz.newTotalScore, 100)
   })
 
   it('scores pairs (+25/pair, max 100) and council (0 / 60 / 100)', () => {
@@ -277,8 +301,8 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
     assert.equal(right1.awardedPoints, 100)
     assert.equal(right1.newTotalScore, 600)
 
-    // Scoring: wrong accusation -> deterministic 10%..20% deduction on currentTotalScore
-    const wrong1 = scoreFlightSubmission({
+    // Scoring: caught 1 of 2 spies after unlocking both clues -> +40 partial detective credit
+    const partialOneSpy = scoreFlightSubmission({
       roomId: 'r1',
       roundId: 'rd8',
       participantId: 'p2',
@@ -287,21 +311,73 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
       cluesCompleted: true,
       currentTotalScore: 500,
     })
-    const wrong1Again = scoreFlightSubmission({
+    assert.equal(partialOneSpy.caughtSpies, false)
+    assert.equal(partialOneSpy.outcomeKind, 'flight_partial')
+    assert.equal(partialOneSpy.penaltyPercent, 0)
+    assert.equal(partialOneSpy.awardedPoints, 40)
+    assert.equal(partialOneSpy.newTotalScore, 540)
+
+    // Scoring: unlocked clues but timed out before selecting 2 suspects -> +20 (2 clues) / +10 (1 clue)
+    const partialClues2 = scoreFlightSubmission({
       roomId: 'r1',
       roundId: 'rd8',
       participantId: 'p2',
-      submittedSuspectIds: [big.spyIds[0], 'non-spy'],
+      submittedSuspectIds: [],
+      spyIds: big.spyIds,
+      cluesCompleted: true,
+      clue1Unlocked: true,
+      clue2Unlocked: true,
+      currentTotalScore: 500,
+    })
+    assert.equal(partialClues2.outcomeKind, 'flight_partial')
+    assert.equal(partialClues2.awardedPoints, 20)
+    assert.equal(partialClues2.newTotalScore, 520)
+
+    const partialClue1 = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p2',
+      submittedSuspectIds: [],
+      spyIds: big.spyIds,
+      cluesCompleted: false,
+      clue1Unlocked: true,
+      clue2Unlocked: false,
+      currentTotalScore: 500,
+    })
+    assert.equal(partialClue1.outcomeKind, 'flight_partial')
+    assert.equal(partialClue1.awardedPoints, 10)
+    assert.equal(partialClue1.newTotalScore, 510)
+
+    // Scoring: accused 2 innocent passengers (0/2 spies) -> fair deterministic -10% (capped at -100)
+    const wrongBoth = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p2',
+      submittedSuspectIds: ['innocent-1', 'innocent-2'],
       spyIds: big.spyIds,
       cluesCompleted: true,
       currentTotalScore: 500,
     })
-    assert.equal(wrong1.caughtSpies, false)
-    assert.ok(wrong1.penaltyPercent >= 10 && wrong1.penaltyPercent <= 20)
-    assert.equal(wrong1.penaltyPoints, Math.round((500 * wrong1.penaltyPercent) / 100))
-    assert.equal(wrong1.awardedPoints, -wrong1.penaltyPoints)
-    assert.equal(wrong1.newTotalScore, 500 - wrong1.penaltyPoints)
-    assert.deepEqual(wrong1, wrong1Again)
+    assert.equal(wrongBoth.caughtSpies, false)
+    assert.equal(wrongBoth.outcomeKind, 'flight_turbulence')
+    assert.equal(wrongBoth.penaltyPercent, 10)
+    assert.equal(wrongBoth.penaltyPoints, 50)
+    assert.equal(wrongBoth.awardedPoints, -50)
+    assert.equal(wrongBoth.newTotalScore, 450)
+
+    // High score turbulence deduction caps at -100
+    const wrongCapped = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p2',
+      submittedSuspectIds: ['innocent-1', 'innocent-2'],
+      spyIds: big.spyIds,
+      cluesCompleted: true,
+      currentTotalScore: 1500,
+    })
+    assert.equal(wrongCapped.penaltyPoints, 100)
+    assert.equal(wrongCapped.awardedPoints, -100)
+    assert.equal(wrongCapped.newTotalScore, 1400)
 
     // Scoring: zero score stays floored at 0
     const zeroPenalty = scoreFlightSubmission({
@@ -452,5 +528,96 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
     )
     assert.ok(csv.startsWith('\uFEFF'))
     assert.ok(csv.includes('"\'=EvilName, ""Jr"""'))
+  })
+
+  it('verifies hcm202-v2 includes all 11 new Nội lực × Ngoại lực questions verbatim with exact answer keys and unique flight unscramble tokens', () => {
+    const v2 = loadBundledContent('hcm202-v2')
+    const allQuestions = v2.stages.flatMap((s) => s.questions)
+    assert.equal(v2.stages.length, 5)
+    assert.equal(allQuestions.length, 15)
+
+    const requiredNewQuestions: ReadonlyArray<{ prompt: string; correctIndex: number; answer: string }> = [
+      {
+        prompt:
+          'Việt Nam nhận được hỗ trợ quốc tế để triển khai một dự án, nhưng kết quả thấp vì thiếu nhân lực và năng lực quản lý trong nước. Nếu áp dụng đúng tư tưởng độc lập, tự chủ, ưu tiên nào hợp lý nhất?',
+        correctIndex: 2,
+        answer: 'Tăng năng lực trong nước để tiếp nhận và phát huy nguồn lực bên ngoài',
+      },
+      {
+        prompt:
+          'Trong một cuộc đàm phán, Việt Nam kiên trì bảo vệ lợi ích của mình nhưng vẫn tôn trọng chủ quyền, bình đẳng và lợi ích chính đáng của đối tác. Cách tiếp cận này thể hiện rõ nhất:',
+        correctIndex: 1,
+        answer: 'Kết hợp độc lập, tự chủ với hợp tác có nguyên tắc',
+      },
+      {
+        prompt:
+          'Một quốc gia cho rằng “muốn độc lập thì không nên nhận bất kỳ nguồn lực nào từ bên ngoài”. Theo nội dung bài học, điểm sai nằm ở đâu?',
+        correctIndex: 0,
+        answer: 'Đồng nhất độc lập, tự chủ với biệt lập',
+      },
+      {
+        prompt:
+          'Trong hợp tác khu vực, Việt Nam vừa theo đuổi lợi ích phát triển của mình vừa tham gia xây dựng môi trường hòa bình, ổn định và hợp tác chung. Đây là ví dụ rõ nhất cho:',
+        correctIndex: 1,
+        answer: 'Kết hợp lợi ích quốc gia với lợi ích chung',
+      },
+      {
+        prompt:
+          'Một quốc gia có nội lực mạnh nhưng không tham gia hợp tác quốc tế trong các vấn đề mà một nước không thể tự giải quyết. Theo logic của bài học, hạn chế lớn nhất là:',
+        correctIndex: 1,
+        answer: 'Chưa phát huy sức mạnh thời đại',
+      },
+      {
+        prompt:
+          'Một quốc gia nhận viện trợ quốc tế và để đối tác quyết định toàn bộ phương hướng phát triển của mình. So với nguyên tắc trong bài, vấn đề quan trọng nhất là:',
+        correctIndex: 2,
+        answer: 'Không bảo đảm tính độc lập, tự chủ',
+      },
+      {
+        prompt:
+          'Một chính sách vừa huy động nguồn lực quốc tế, vừa đầu tư phát triển con người, công nghệ và năng lực quản lý trong nước. Nếu phải mô tả bằng chuỗi logic của bài học, chuỗi nào phù hợp nhất?',
+        correctIndex: 2,
+        answer:
+          'Đoàn kết quốc tế → tranh thủ ngoại lực → tăng cường nội lực → thực hiện mục tiêu đất nước',
+      },
+      {
+        prompt:
+          'Một quốc gia đang đối mặt với một vấn đề xuyên biên giới. Quốc gia này có nguồn lực trong nước nhưng chưa đủ, đồng thời có thể nhận hỗ trợ từ nhiều nước. Tuy nhiên, các đối tác có lợi ích khác nhau. Chọn phương án nào phù hợp nhất?',
+        correctIndex: 2,
+        answer:
+          'Xác định lợi ích chung để hợp tác, tranh thủ ngoại lực, đồng thời phát huy nội lực và giữ độc lập, tự chủ',
+      },
+      {
+        prompt:
+          'Giả sử một vấn đề có thể được giải quyết bằng nội lực trong nước, nhưng hợp tác quốc tế có thể giúp nâng cao hiệu quả và mở rộng nguồn lực. Theo tư tưởng trong bài, lựa chọn nào phù hợp hơn?',
+        correctIndex: 2,
+        answer: 'Chủ động hợp tác nhưng vẫn giữ vai trò chủ động của nội lực',
+      },
+      {
+        prompt:
+          'Một quốc gia có thể nhận nguồn lực quốc tế nhưng không muốn để nguồn lực đó thay thế năng lực bên trong. Đây là cách hiểu đúng nhất về:',
+        correctIndex: 1,
+        answer: 'Tự chủ trong hợp tác quốc tế',
+      },
+      {
+        prompt:
+          'Một quốc gia muốn hợp tác với nhiều nước nhưng chỉ lựa chọn những vấn đề phù hợp với lợi ích và mục tiêu của mình, đồng thời tôn trọng lợi ích chính đáng của đối tác. Điều này gần nhất với:',
+        correctIndex: 0,
+        answer: 'Hợp tác quốc tế trên cơ sở độc lập, tự chủ',
+      },
+    ]
+
+    for (const req of requiredNewQuestions) {
+      const found = allQuestions.find((q) => q.q === req.prompt)
+      assert.ok(found, `Missing verbatim new question: ${req.prompt}`)
+      assert.equal(found.c, req.correctIndex)
+      assert.equal(found.a[found.c], req.answer)
+    }
+
+    // Verify pairs & flight minigames reuse the new curriculum cleanly
+    assert.equal(v2.minigames.pairs.correctPairs.length, 4)
+    for (const u of v2.minigames.flight!.unscramblePool) {
+      assert.equal(new Set(u.tokens).size, u.tokens.length)
+    }
   })
 })

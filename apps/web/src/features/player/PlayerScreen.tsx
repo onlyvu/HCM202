@@ -405,7 +405,7 @@ export function PlayerScreen({
                     <span>Nhiệm vụ của Sứ giả Hòa bình</span>
                   </div>
                   <p>
-                    Vượt qua 5 chặng câu hỏi và 3 minigame tranh top, thu thập{' '}
+                    Vượt qua 5 chặng câu hỏi tình huống và 4 minigame tranh top, thu thập{' '}
                     <b>5 biểu tượng đoàn kết</b> và mở khóa thông điệp cuối cùng:{' '}
                     <b>SỨC MẠNH ĐOÀN KẾT QUỐC TẾ</b>.
                   </p>
@@ -430,42 +430,45 @@ export function PlayerScreen({
                         hết giờ hoặc quản trị viên chốt câu.
                       </li>
                       <li>
-                        Trả lời sai hoặc bỏ trống bị <b>−30 điểm</b> (điểm tổng thấp nhất là 0).
+                        Trả lời sai trừ nhẹ <b>−10 điểm</b>, hết giờ không nộp <b>−15 điểm</b>{' '}
+                        (không âm điểm Quiz và không trừ vào điểm Minigame).
                       </li>
                       <li>
-                        <b>3 Minigame tranh top (tối đa 300 điểm):</b> Ghép nhịp đoàn kết (sau chặng
-                        1), Bàn tròn sứ giả (sau chặng 3) và Trồng tre hòa bình (sau chặng 5).
+                        <b>4 Minigame tranh top (tối đa 400 điểm):</b> Ghép nhịp Nội lực × Ngoại
+                        lực (sau Chặng 1), Chuyến bay Hòa bình (sau Chặng 2), Bàn tròn sứ giả
+                        (sau Chặng 3) và Trồng tre hòa bình (sau Chặng 5).
                       </li>
                     </ol>
                   </div>
                   <div className="prep-card">
                     <h3 className="ui-inline-icon-text">
                       <GameIcon name="book" size={18} />
-                      <span>Ôn tập nhanh: đoàn kết quốc tế</span>
+                      <span>Ôn tập nhanh: Nội lực × Ngoại lực</span>
                     </h3>
                     <ul>
                       <li>
-                        <b>Vai trò:</b> kết hợp sức mạnh dân tộc với sức mạnh thời đại. Cách mạng
-                        Việt Nam là một bộ phận của cách mạng thế giới.
+                        <b>Vai trò:</b> kết hợp sức mạnh dân tộc với sức mạnh thời đại; mở rộng
+                        hợp tác quốc tế để bồi đắp và nâng cao nội lực trong nước.
                       </li>
                       <li>
-                        <b>Lực lượng:</b> các dân tộc bị áp bức, giai cấp công nhân, nhân dân lao
-                        động và các lực lượng hòa bình, dân chủ, tiến bộ trên thế giới.
+                        <b>Độc lập, tự chủ ≠ biệt lập:</b> chủ động lựa chọn lĩnh vực hợp tác phù
+                        hợp mục tiêu quốc gia, không đóng cửa nhưng cũng không lệ thuộc đối tác.
                       </li>
                       <li>
-                        <b>Điểm chung:</b> khát vọng độc lập, tự do và quyền tự quyết của các dân
-                        tộc.
+                        <b>Tự chủ trong hợp tác:</b> nhận nguồn lực bên ngoài để tăng cường nhân
+                        lực, công nghệ và năng lực quản lý, không để ngoại lực thay thế nội lực.
                       </li>
                       <li>
-                        <b>Nguyên tắc:</b> bình đẳng, tôn trọng độc lập, chủ quyền và lợi ích chính
-                        đáng của nhau; có lý, có tình; không thỏa hiệp vô nguyên tắc.
+                        <b>Hợp tác có nguyên tắc:</b> kiên trì bảo vệ lợi ích dân tộc đi đôi với
+                        tôn trọng chủ quyền, bình đẳng và lợi ích chính đáng của đối tác.
                       </li>
                       <li>
-                        <b>Mục tiêu:</b> hòa bình, độc lập dân tộc, dân chủ và tiến bộ xã hội.
+                        <b>Lợi ích chung &amp; đa phương:</b> tìm mẫu số lợi ích chung để cùng
+                        giải quyết các vấn đề xuyên biên giới và xây dựng môi trường hòa bình.
                       </li>
                       <li>
-                        <b>Vận dụng ngày nay:</b> đối thoại, tôn trọng khác biệt, hợp tác giải quyết
-                        vấn đề chung (hòa bình, y tế, khí hậu, phát triển).
+                        <b>Chuỗi tư duy cốt lõi:</b> đoàn kết quốc tế → tranh thủ ngoại lực →
+                        tăng cường nội lực → thực hiện mục tiêu đất nước.
                       </li>
                     </ul>
                   </div>
@@ -794,9 +797,15 @@ export function PlayerScreen({
                       >
                         {snapshot.myRoundState?.kind === 'question'
                           ? snapshot.myRoundState.timedOut
-                            ? 'Chưa nộp đáp án · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
+                            ? 'Chưa nộp đáp án · ' +
+                              ((snapshot.myRoundState.awardedPoints ?? 0) === 0
+                                ? '0 điểm (không âm điểm Quiz)'
+                                : `${snapshot.myRoundState.awardedPoints} điểm`)
                             : !snapshot.myRoundState.answeredCorrect
-                              ? '✕ Trả lời sai · ' + (snapshot.myRoundState.awardedPoints ?? 0) + ' điểm'
+                              ? '✕ Trả lời sai · ' +
+                                ((snapshot.myRoundState.awardedPoints ?? 0) === 0
+                                  ? '0 điểm (không âm điểm Quiz)'
+                                  : `${snapshot.myRoundState.awardedPoints} điểm`)
                               : '✓ Chính xác! +' +
                                 (snapshot.myRoundState.awardedPoints ?? 0) +
                                 ' điểm (Cơ bản: +' +
@@ -867,7 +876,10 @@ export function PlayerScreen({
                         snapshot.myRoundState?.kind === 'flight' &&
                         snapshot.myRoundState.caughtSpies
                           ? 'clear'
-                          : 'turbulence'
+                          : snapshot.myRoundState?.kind === 'flight' &&
+                              (snapshot.myRoundState.awardedPoints ?? 0) > 0
+                            ? 'radar_2'
+                            : 'turbulence'
                       }
                       passengerCount={snapshot.revealedRound.passengers.length}
                       compact
@@ -879,15 +891,25 @@ export function PlayerScreen({
                         </strong>
                         Bạn đã giải mã trọn vẹn 2 mật báo và vạch trần chính xác cả 2 gián điệp.
                       </div>
+                    ) : snapshot.myRoundState?.kind === 'flight' &&
+                      (snapshot.myRoundState.awardedPoints ?? 0) > 0 ? (
+                      <div className="feedback ok" data-testid="flight-reveal-result" style={{ marginBottom: 14 }}>
+                        <strong>
+                          ✓ Điều tra tích cực! +{snapshot.myRoundState.awardedPoints} điểm — Đã giảm nhẹ sự cố trên chuyến bay!
+                        </strong>
+                        Nỗ lực giải mã mật báo và truy vết của bạn được ghi nhận điểm cộng trước khi tiếp tục sang Chặng 3.
+                      </div>
                     ) : (
                       <div className="feedback err" data-testid="flight-reveal-result" style={{ marginBottom: 14 }}>
                         <strong>
                           ✕ Máy bay gặp sự cố nhiễu động!{' '}
-                          {snapshot.myRoundState?.kind === 'flight' && snapshot.myRoundState.penaltyPercent
-                            ? `Trừ ${snapshot.myRoundState.penaltyPercent}% (${snapshot.myRoundState.awardedPoints ?? 0} điểm)`
-                            : '0 điểm'}
+                          {snapshot.myRoundState?.kind === 'flight' &&
+                          snapshot.myRoundState.penaltyPercent &&
+                          (snapshot.myRoundState.awardedPoints ?? 0) < 0
+                            ? `Trừ ${snapshot.myRoundState.penaltyPercent}% (${snapshot.myRoundState.awardedPoints} điểm)`
+                            : '0 điểm (không âm điểm)'}
                         </strong>
-                        Chưa tìm đúng cả 2 gián điệp trước khi hạ cánh. Máy bay đã ổn định trở lại để
+                        Chưa tìm đúng gián điệp trước khi hạ cánh. Máy bay đã ổn định trở lại để
                         tiếp tục hành trình sang Chặng 3.
                       </div>
                     )}
@@ -1095,7 +1117,9 @@ export function PlayerScreen({
 
                 <div className="complete-breakdown-grid">
                   <div className="b-stat">
-                    <small>QUIZ (15 CÂU)</small>
+                    <small>
+                      QUIZ ({snapshot.committedQuizCount}/{snapshot.totalQuizCount} CÂU)
+                    </small>
                     <b>{self.quizScore}</b>
                   </div>
                   <div className="b-stat">
@@ -1104,7 +1128,9 @@ export function PlayerScreen({
                   </div>
                   <div className="b-stat">
                     <small>CHUYẾN BAY</small>
-                    <b>{self.flightScore}</b>
+                    <b style={{ color: self.flightScore < 0 ? 'var(--red)' : undefined }}>
+                      {self.flightScore > 0 ? `+${self.flightScore}` : self.flightScore}
+                    </b>
                   </div>
                   <div className="b-stat">
                     <small>BÀN TRÒN</small>
@@ -1115,6 +1141,24 @@ export function PlayerScreen({
                     <b>{snapshot.bambooRanked ? self.bambooScore : 'Luyện tập'}</b>
                   </div>
                 </div>
+                <p
+                  data-testid="score-equation-summary"
+                  style={{
+                    margin: '6px 0 18px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: 'var(--muted)',
+                    textAlign: 'center',
+                  }}
+                >
+                  Tổng hợp: Quiz {self.quizScore} + Ghép nhịp {self.pairsScore}{' '}
+                  {self.flightScore < 0
+                    ? `− Chuyến bay ${Math.abs(self.flightScore)}`
+                    : `+ Chuyến bay ${self.flightScore}`}{' '}
+                  + Bàn tròn {self.councilScore}
+                  {snapshot.bambooRanked ? ` + Trồng tre ${self.bambooScore}` : ''} ={' '}
+                  <strong style={{ color: 'var(--deep)' }}>{self.totalScore} điểm</strong>
+                </p>
 
                 <CertificateCanvas
                   displayName={self.displayName}

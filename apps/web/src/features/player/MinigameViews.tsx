@@ -223,7 +223,7 @@ export function PairsGameView({
         {!submitted && selectedLeftIndex >= 0 && (
           <div className="pairs-sticky-hint" role="status" aria-live="polite">
             <span>
-              Đang chọn Nguyên tắc #{selectedLeftIndex + 1} — hãy chạm vào tình huống tương ứng
+              Đang chọn Tình huống #{selectedLeftIndex + 1} — hãy chạm vào đáp án tương ứng bên cột phải
             </span>
             <button
               type="button"
@@ -272,7 +272,7 @@ export function PairsGameView({
 
           <div className="pairs-columns">
             <div className="pairs-col">
-              <small className="pairs-col-label">1. CHỌN NGUYÊN TẮC (CỘT TRÁI)</small>
+              <small className="pairs-col-label">1. CHỌN TÌNH HUỐNG (CỘT TRÁI)</small>
               {round.leftItems.map((left, idx) => {
                 const matchedRight = pairs[left.id]
                 const isSelected = selectedLeft === left.id
@@ -318,7 +318,7 @@ export function PairsGameView({
             </div>
 
             <div className="pairs-col">
-              <small className="pairs-col-label">2. CHỌN TÌNH HUỐNG TƯƠNG ỨNG (CỘT PHẢI)</small>
+              <small className="pairs-col-label">2. CHỌN ĐÁP ÁN TƯƠNG ỨNG (CỘT PHẢI)</small>
               {round.rightItems.map((right) => {
                 const ownerEntry = Object.entries(pairs).find(([, rId]) => rId === right.id)
                 const ownerLeftIdx = ownerEntry
@@ -359,7 +359,7 @@ export function PairsGameView({
                       <span style={{ display: 'block', lineHeight: 1.45 }}>{right.text}</span>
                       {ownerLeftIdx >= 0 && (
                         <span className={`pairs-chip pairs-chip-${ownerLeftIdx % 4}`}>
-                          Đang ghép với Nguyên tắc #{ownerLeftIdx + 1}
+                          Đang ghép với Tình huống #{ownerLeftIdx + 1}
                         </span>
                       )}
                     </span>

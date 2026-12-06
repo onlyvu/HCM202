@@ -205,13 +205,14 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
   }
 
   const extractPlayerToken = (req: IncomingMessage, roomId: string): string | null => {
+    const auth = req.headers.authorization
+    if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+      const bearer = auth.slice(7).trim()
+      if (bearer) return bearer
+    }
     const cookies = parseCookies(req.headers.cookie)
     const key = `hcm_player_${roomId}`
     if (cookies[key]) return cookies[key]!
-    const auth = req.headers.authorization
-    if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
-      return auth.slice(7).trim()
-    }
     return null
   }
 
@@ -395,6 +396,7 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
             ok: true,
             roomId: joined.roomId,
             participantId: joined.participantId,
+            playerToken: joined.playerToken,
             resumed: joined.resumed,
             snapshot: joined.snapshot,
             serverTime: nowMs,
@@ -732,7 +734,11 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
           await socket.join(`room:${roomId}:screen`)
           socket.emit('room.snapshot', { events: [], snapshot: snap })
         } else if (auth.role === 'player') {
-          const rawPlayerToken = cookies[`hcm_player_${roomId}`] ?? auth.playerToken ?? null
+          const explicitToken =
+            typeof auth.playerToken === 'string' && auth.playerToken.trim()
+              ? auth.playerToken.trim()
+              : null
+          const rawPlayerToken = explicitToken ?? cookies[`hcm_player_${roomId}`] ?? null
           const pAuth = await engine.authenticatePlayer(roomId, rawPlayerToken)
           if (!pAuth) {
             socket.emit('room.error', {

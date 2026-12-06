@@ -33,8 +33,8 @@ const DEMO_BRIEFINGS: Record<Minigame, MinigameBriefingView> = {
   pairs: {
     minigame: 'pairs',
     stageAfterIndex: 0,
-    title: 'Ghép nhịp đoàn kết',
-    durationSec: 30,
+    title: 'Ghép nhịp Nội lực × Ngoại lực',
+    durationSec: 45,
     maxPoints: 100,
     ranked: true,
   },
@@ -42,7 +42,7 @@ const DEMO_BRIEFINGS: Record<Minigame, MinigameBriefingView> = {
     minigame: 'flight',
     stageAfterIndex: 1,
     title: 'Chuyến bay Hòa bình · Truy tìm gián điệp',
-    durationSec: 75,
+    durationSec: 105,
     maxPoints: 100,
     ranked: true,
   },
@@ -50,7 +50,7 @@ const DEMO_BRIEFINGS: Record<Minigame, MinigameBriefingView> = {
     minigame: 'council',
     stageAfterIndex: 2,
     title: 'Bàn tròn sứ giả',
-    durationSec: 35,
+    durationSec: 45,
     maxPoints: 100,
     ranked: true,
   },
@@ -132,7 +132,7 @@ const DEMO_QUIZ = {
   prompt: 'Trên bản đồ hành trình HCM202, Sứ giả Hòa bình cần hoàn thành mấy chặng để thu thập trọn bộ huy hiệu?',
   options: [
     '3 chặng thử thách ngắn',
-    '5 chặng kết nối năm châu kèm 3 minigame tranh top',
+    '5 chặng kết nối năm châu kèm 4 minigame tranh top',
     '4 chặng không có minigame',
     '6 chặng độc lập không xếp hạng',
   ] as [string, string, string, string],
@@ -362,7 +362,7 @@ export function LiveStagePreview({
         triggerFloatingPoints('+95')
       } else if (demoPick !== null) {
         playPreviewSfx('wrong_thud', previewSfxOn)
-        triggerFloatingPoints('-30', true)
+        triggerFloatingPoints('-10', true)
       }
     } else {
       playPreviewSfx('tile_tap', previewSfxOn)

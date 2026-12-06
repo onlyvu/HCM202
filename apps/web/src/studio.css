@@ -3492,16 +3492,6 @@ button.flight-seat-card:hover:not(:disabled) {
   pointer-events: none;
 }
 
-.crimson-stage-dove {
-  position: absolute;
-  width: clamp(86px, 10vw, 138px);
-  bottom: 24px;
-  left: 24px;
-  opacity: 0.9;
-  pointer-events: none;
-  filter: drop-shadow(0 6px 14px rgba(56, 8, 10, 0.35));
-}
-
 .crimson-join-inner {
   position: relative;
   z-index: 2;
@@ -4120,12 +4110,6 @@ button.flight-seat-card:hover:not(:disabled) {
 @media (max-width: 480px) {
   .clean-identity-grid {
     grid-template-columns: 1fr;
-  }
-  .crimson-stage-dove {
-    width: 68px;
-    bottom: 10px;
-    left: 10px;
-    opacity: 0.45;
   }
   .clean-cream-card {
     padding: 18px 16px;

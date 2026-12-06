@@ -45,6 +45,46 @@ async function createTestEnv(initialNow = 1_800_000_000_000, bambooRanked = true
 }
 
 describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
+  it('keeps old v2 rooms playable with their stored v1 quiz rounds after the v2 refresh', async () => {
+    const env = await createTestEnv()
+    try {
+      const host = await env.engine.loginHost('host1', 'pw1')
+      const legacy = await env.engine.createRoom(host.hostId, { contentVersion: 'hcm202-v2' })
+      await env.db.query(
+        "UPDATE rounds SET question_id = replace(question_id, 'hcm202-v2:', 'hcm202-v1:') WHERE room_id = $1",
+        [legacy.roomId],
+      )
+      const current = await env.engine.createRoom(host.hostId, { contentVersion: 'hcm202-v2' })
+
+      for (const [room, expected] of [
+        [legacy, loadBundledContent('hcm202-v2-legacy')],
+        [current, loadBundledContent('hcm202-v2')],
+      ] as const) {
+        await env.engine.joinRoom({ pin: room.pin, displayName: 'Sinh viên thử', mssv: 'QA0001' })
+        const advance = async (action: 'start' | 'next', commandId: string) => {
+          const snapshot = await env.engine.getHostSnapshot(host.hostId, room.roomId)
+          const result = await env.engine.handleHostCommand(host.hostId, {
+            roomId: room.roomId,
+            expectedVersion: snapshot.roomVersion,
+            commandId,
+            action,
+          })
+          assert.equal(result.ack.ok, true)
+          return result.snapshot
+        }
+
+        await advance('start', 'content-start')
+        env.advance(3000)
+        await env.engine.processDueTimers()
+        const question = (await advance('next', 'content-question')).activeRound
+        assert.equal(question?.kind, 'question')
+        assert.equal(question.prompt, expected.stages[0]?.questions[0]?.q)
+      }
+    } finally {
+      await env.cleanup()
+    }
+  })
+
   it('migrates empty DB and seeds twice idempotently while locking hcm202-v1', async () => {
     const db = await createDatabaseAdapter('pglite://memory')
     try {
@@ -76,9 +116,18 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
       assert.deepEqual(labels.rows.map(({ display_name }) => display_name), ['Nhóm 5', 'Quản trị viên HCM202'])
 
       const counts = await Promise.all([
-        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM stages'),
-        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM questions'),
-        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM options'),
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM stages WHERE game_version = $1', ['hcm202-v1']),
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM questions WHERE game_version = $1', ['hcm202-v1']),
+        db.query<{ cnt: number }>(
+          'SELECT COUNT(*)::int AS cnt FROM options o JOIN questions q ON q.id = o.question_id WHERE q.game_version = $1',
+          ['hcm202-v1'],
+        ),
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM stages WHERE game_version = $1', ['hcm202-v2']),
+        db.query<{ cnt: number }>('SELECT COUNT(*)::int AS cnt FROM questions WHERE game_version = $1', ['hcm202-v2']),
+        db.query<{ cnt: number }>(
+          'SELECT COUNT(*)::int AS cnt FROM options o JOIN questions q ON q.id = o.question_id WHERE q.game_version = $1',
+          ['hcm202-v2'],
+        ),
         db.query<{ is_locked: boolean }>('SELECT is_locked FROM game_versions WHERE version = $1', [
           'hcm202-v1',
         ]),
@@ -89,8 +138,11 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
       assert.equal(counts[0].rows[0]?.cnt, 5)
       assert.equal(counts[1].rows[0]?.cnt, 15)
       assert.equal(counts[2].rows[0]?.cnt, 60)
-      assert.equal(counts[3].rows[0]?.is_locked, true)
-      assert.equal(counts[4].rows[0]?.is_locked, true)
+      assert.equal(counts[3].rows[0]?.cnt, 5)
+      assert.equal(counts[4].rows[0]?.cnt, 15)
+      assert.equal(counts[5].rows[0]?.cnt, 60)
+      assert.equal(counts[6].rows[0]?.is_locked, true)
+      assert.equal(counts[7].rows[0]?.is_locked, true)
     } finally {
       await db.close()
     }
@@ -621,12 +673,12 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
       env.advance(3000)
       await env.engine.processDueTimers()
 
-      // Read stages JSON for right answers
+      // Read hcm202-v2 stages JSON for right answers
       const contentCheck = await env.db.query<{
         global_index: number
         correct_index: number
       }>('SELECT global_index, correct_index FROM questions WHERE game_version = $1 ORDER BY global_index ASC', [
-        'hcm202-v1',
+        'hcm202-v2',
       ])
       const correctByGlobal = new Map(
         contentCheck.rows.map((r) => [Number(r.global_index), Number(r.correct_index)]),
@@ -770,7 +822,7 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
               pairs: { P1: 'S2', P2: 'S4' },
             })
           }
-          env.advance(30_000)
+          env.advance(45_000)
           await env.engine.processDueTimers()
           snap = await stepHost('next', 'after-pairs-reveal')
         } else if (stageIdx === 1) {
@@ -852,8 +904,8 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
           assert.equal(accuseAck.ok, true)
           assert.equal(accuseAck.data?.submitted, true)
 
-          // Tied players time out (their totalScore at Stage 2 is 0, so 10%..20% deduction stays 0 & keeps tie)
-          env.advance(75_000)
+          // Tied players time out on Flight (50 Pairs points -> deterministic -10% = -5, keeping 49-way tie!)
+          env.advance(105_000)
           await env.engine.processDueTimers()
           snap = await stepHost('next', 'after-flight-reveal')
         } else if (stageIdx === 2) {
@@ -997,9 +1049,11 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
       assert.deepEqual(p1End.self.earnedBadges, [0, 1, 2, 3, 4])
       assert.equal(p1End.self.straightestBambooWinner, true)
 
-      // P2 and P3 have identical scores -> both Rank #2!
-      assert.equal(p2End.self.quizScore, -110)
-      assert.equal(p2End.self.flightScore, 0)
+      // P2 and P3 have identical scores -> both Rank #2! Quiz never goes negative & protects minigame points!
+      assert.equal(p2End.self.quizScore, 0)
+      assert.equal(p2End.self.pairsScore, 50)
+      assert.equal(p2End.self.flightScore, -5)
+      assert.equal(p2End.self.councilScore, 60)
       assert.equal(p2End.self.totalScore, p3End.self.totalScore)
       assert.equal(p2End.self.rank, 2)
       assert.equal(p3End.self.rank, 2)
@@ -1013,8 +1067,8 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
       assert.equal(csvText.trimEnd().split(/\r?\n/).length, 51)
       assert.ok(csvText.trimEnd().endsWith(bambooRanked ? ',Tính điểm' : ',Luyện tập'))
       assert.ok(csvText.includes(`SV300001,Nguyễn Minh Quân,1770,100,100,100,600,${bambooScore},${2070 + bambooScore}`))
-      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,'-110,50,0,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
-      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,'-110,50,0,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,0,50,'-5,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,0,50,'-5,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
     } finally {
       await app.close()
       await env.cleanup()
@@ -1046,7 +1100,7 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
 
       const contentCheck = await env.db.query<{ global_index: number; correct_index: number }>(
         'SELECT global_index, correct_index FROM questions WHERE game_version = $1 ORDER BY global_index ASC',
-        ['hcm202-v1'],
+        ['hcm202-v2'],
       )
       const correctByGlobal = new Map(
         contentCheck.rows.map((r) => [Number(r.global_index), Number(r.correct_index)]),
@@ -1240,6 +1294,80 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
       })
       const afterStart = await env.engine.resolveLobbyEmoteActor(room.roomId, p1.participantId)
       assert.equal(afterStart, null)
+    } finally {
+      await env.cleanup()
+    }
+  })
+
+  it('allows host close_round on an active minigame to commit & score partial drafts instead of discarding', async () => {
+    const env = await createTestEnv()
+    try {
+      const host = await env.engine.loginHost('host1', 'pw1')
+      const { roomId, pin } = await env.engine.createRoom(host.hostId, {
+        title: 'Phòng Chốt Sớm Minigame',
+        questionDurationSec: 15,
+      })
+      const p1 = await env.engine.joinRoom({ pin, displayName: 'Nguyễn An', mssv: 'SV600001' })
+      const p2 = await env.engine.joinRoom({ pin, displayName: 'Trần Bình', mssv: 'SV600002' })
+
+      const stepHost = async (action: 'start' | 'next' | 'close_round', cmdId: string) => {
+        const s = await env.engine.getHostSnapshot(host.hostId, roomId)
+        const r = await env.engine.handleHostCommand(host.hostId, {
+          roomId,
+          commandId: cmdId,
+          expectedVersion: s.roomVersion,
+          action,
+        })
+        assert.equal(r.ack.ok, true)
+        return r.snapshot
+      }
+
+      await stepHost('start', 'cm-start')
+      env.advance(3000)
+      await env.engine.processDueTimers()
+
+      // Finish Stage 1 (3 questions quickly via close_round)
+      for (let q = 0; q < 3; q++) {
+        await stepHost('next', `cm-open-q${q}`)
+        await stepHost('close_round', `cm-close-q${q}`)
+      }
+      // Reveal Q3 -> Milestone -> Pairs Briefing -> Pairs Minigame
+      await stepHost('next', 'cm-milestone')
+      await stepHost('next', 'cm-briefing')
+      const pairsSnap = await stepHost('next', 'cm-open-pairs')
+      assert.equal(pairsSnap.phase, 'minigame')
+      assert.equal(pairsSnap.activeRound?.kind, 'pairs')
+      const rdId = pairsSnap.activeRound!.roundId
+
+      // P1 saves a 2-pair draft (unsubmitted), P2 saves a 3-pair draft (unsubmitted)
+      await env.engine.submitMinigameDraft(p1.participantId, {
+        roomId,
+        roundId: rdId,
+        commandId: 'cm-p1-draft',
+        draftVersion: 1,
+        submit: false,
+        pairs: { P1: 'S2', P2: 'S4' },
+      })
+      await env.engine.submitMinigameDraft(p2.participantId, {
+        roomId,
+        roundId: rdId,
+        commandId: 'cm-p2-draft',
+        draftVersion: 1,
+        submit: false,
+        pairs: { P1: 'S2', P2: 'S4', P3: 'S1' },
+      })
+
+      // Host closes minigame early -> both partial drafts are scored & committed!
+      const revealSnap = await stepHost('close_round', 'cm-close-pairs')
+      assert.equal(revealSnap.phase, 'reveal')
+      assert.equal(revealSnap.revealedRound?.kind, 'pairs')
+
+      const p1Snap = await env.engine.getPlayerSnapshot(roomId, p1.participantId)
+      const p2Snap = await env.engine.getPlayerSnapshot(roomId, p2.participantId)
+      assert.equal(p1Snap.self.pairsScore, 50)
+      assert.equal(p1Snap.self.totalScore, 50)
+      assert.equal(p2Snap.self.pairsScore, 75)
+      assert.equal(p2Snap.self.totalScore, 75)
     } finally {
       await env.cleanup()
     }

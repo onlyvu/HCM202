@@ -711,7 +711,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
               {snapshot.activeRound.kind === 'pairs' && (
                 <div className="prep-grid" style={{ marginTop: 18 }}>
                   <div className="prep-card">
-                    <h3 style={{ fontSize: 20 }}>Nguyên tắc đoàn kết quốc tế</h3>
+                    <h3 style={{ fontSize: 20 }}>Tình huống thực tiễn (Cột trái)</h3>
                     <ol style={{ fontSize: 18 }}>
                       {snapshot.activeRound.leftItems.map((l) => (
                         <li key={l.id}>{l.text}</li>
@@ -719,7 +719,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     </ol>
                   </div>
                   <div className="prep-card">
-                    <h3 style={{ fontSize: 20 }}>Tình huống vận dụng</h3>
+                    <h3 style={{ fontSize: 20 }}>Đáp án nhận định tương ứng (Cột phải)</h3>
                     <ul style={{ fontSize: 18 }}>
                       {snapshot.activeRound.rightItems.map((r) => (
                         <li key={r.id}>

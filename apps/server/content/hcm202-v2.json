@@ -1,0 +1,232 @@
+[
+  {
+    "name": "Việt Nam",
+    "title": "Khởi nguồn đoàn kết",
+    "emoji": "🇻🇳",
+    "desc": "Khám phá nền tảng Nội lực × Ngoại lực và tư tưởng độc lập, tự chủ trong đoàn kết quốc tế của Hồ Chí Minh.",
+    "token": "🔥",
+    "pos": [
+      16,
+      42
+    ],
+    "questions": [
+      {
+        "q": "Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế có vai trò chủ yếu nào đối với cách mạng Việt Nam?",
+        "a": [
+          "Thay thế hoàn toàn sức mạnh dân tộc",
+          "Tranh thủ sự đồng tình, ủng hộ và kết hợp sức mạnh dân tộc với sức mạnh thời đại",
+          "Chỉ phục vụ hoạt động ngoại giao",
+          "Làm giảm tính độc lập, tự chủ"
+        ],
+        "c": 1,
+        "e": "Đoàn kết quốc tế nhằm kết hợp sức mạnh dân tộc với sức mạnh thời đại, tạo thêm nguồn lực tổng hợp cho sự nghiệp cách mạng và phát triển Việt Nam."
+      },
+      {
+        "q": "Việt Nam nhận được hỗ trợ quốc tế để triển khai một dự án, nhưng kết quả thấp vì thiếu nhân lực và năng lực quản lý trong nước. Nếu áp dụng đúng tư tưởng độc lập, tự chủ, ưu tiên nào hợp lý nhất?",
+        "a": [
+          "Tìm thêm nguồn viện trợ quốc tế",
+          "Giảm hợp tác quốc tế để tránh phụ thuộc",
+          "Tăng năng lực trong nước để tiếp nhận và phát huy nguồn lực bên ngoài",
+          "Chuyển quyền triển khai cho đối tác quốc tế"
+        ],
+        "c": 2,
+        "e": "Nội lực là nhân tố quyết định: phải nâng cao nhân lực và năng lực quản lý trong nước thì mới tiếp nhận, làm chủ và phát huy hiệu quả nguồn lực quốc tế."
+      },
+      {
+        "q": "Một quốc gia cho rằng “muốn độc lập thì không nên nhận bất kỳ nguồn lực nào từ bên ngoài”. Theo nội dung bài học, điểm sai nằm ở đâu?",
+        "a": [
+          "Đồng nhất độc lập, tự chủ với biệt lập",
+          "Đồng nhất ngoại lực với sức mạnh thời đại",
+          "Cho rằng lợi ích quốc tế quan trọng hơn lợi ích dân tộc",
+          "Cho rằng nội lực không có vai trò"
+        ],
+        "c": 0,
+        "e": "Độc lập, tự chủ trong tư tưởng Hồ Chí Minh là tự mình làm chủ đường lối và quyết sách phát triển, hoàn toàn không phải đóng cửa hay biệt lập khỏi hợp tác quốc tế."
+      }
+    ]
+  },
+  {
+    "name": "Châu Á – Châu Phi",
+    "title": "Tự chủ trong hợp tác",
+    "emoji": "🌏",
+    "desc": "Gắn kết các dân tộc bị áp bức và rèn bản lĩnh giữ vững độc lập, tự chủ khi tiếp nhận nguồn lực bên ngoài.",
+    "token": "🤝",
+    "pos": [
+      42,
+      27
+    ],
+    "questions": [
+      {
+        "q": "Lực lượng nào là đối tượng quan trọng trong tư tưởng đoàn kết quốc tế của Hồ Chí Minh?",
+        "a": [
+          "Chỉ các chính phủ lớn",
+          "Các dân tộc bị áp bức và nhân dân lao động trên thế giới",
+          "Chỉ giới doanh nhân",
+          "Chỉ các nước có cùng thể chế"
+        ],
+        "c": 1,
+        "e": "Hồ Chí Minh coi trọng đoàn kết với các dân tộc bị áp bức, giai cấp công nhân và nhân dân lao động trên toàn thế giới vì mục tiêu độc lập, tự do."
+      },
+      {
+        "q": "Một quốc gia nhận viện trợ quốc tế và để đối tác quyết định toàn bộ phương hướng phát triển của mình. So với nguyên tắc trong bài, vấn đề quan trọng nhất là:",
+        "a": [
+          "Chưa thực hiện “có tình”",
+          "Chưa thống nhất mục tiêu và lợi ích",
+          "Không bảo đảm tính độc lập, tự chủ",
+          "Chưa phát huy sức mạnh thời đại"
+        ],
+        "c": 2,
+        "e": "Tranh thủ ngoại lực nhưng để bên ngoài quyết định phương hướng phát triển sẽ đánh mất quyền tự quyết và vi phạm nguyên tắc cốt lõi là giữ vững độc lập, tự chủ."
+      },
+      {
+        "q": "Một quốc gia có thể nhận nguồn lực quốc tế nhưng không muốn để nguồn lực đó thay thế năng lực bên trong. Đây là cách hiểu đúng nhất về:",
+        "a": [
+          "Hội nhập quốc tế",
+          "Tự chủ trong hợp tác quốc tế",
+          "Có tình trong quan hệ quốc tế",
+          "Thống nhất mục tiêu và lợi ích"
+        ],
+        "c": 1,
+        "e": "Tự chủ trong hợp tác quốc tế nghĩa là chủ động đón nhận nguồn lực bên ngoài để bồi đắp, nâng cao nội lực chứ không để ngoại lực thay thế năng lực tự thân."
+      }
+    ]
+  },
+  {
+    "name": "Châu Âu",
+    "title": "Đàm phán & Lợi ích chung",
+    "emoji": "🕊️",
+    "desc": "Kết hợp bảo vệ lợi ích quốc gia với hợp tác có nguyên tắc, tôn trọng bình đẳng và xây dựng lợi ích chung.",
+    "token": "🕊️",
+    "pos": [
+      62,
+      32
+    ],
+    "questions": [
+      {
+        "q": "Ngoài phong trào giải phóng dân tộc, Hồ Chí Minh chủ trương đoàn kết với lực lượng nào?",
+        "a": [
+          "Chỉ các lực lượng quân sự",
+          "Các lực lượng hòa bình, dân chủ và tiến bộ trên thế giới",
+          "Chỉ các tổ chức kinh tế",
+          "Chỉ những người cùng quốc tịch"
+        ],
+        "c": 1,
+        "e": "Hồ Chí Minh mở rộng mặt trận đoàn kết tới mọi lực lượng yêu chuộng hòa bình, dân chủ, công lý và tiến bộ xã hội trên thế giới."
+      },
+      {
+        "q": "Trong một cuộc đàm phán, Việt Nam kiên trì bảo vệ lợi ích của mình nhưng vẫn tôn trọng chủ quyền, bình đẳng và lợi ích chính đáng của đối tác. Cách tiếp cận này thể hiện rõ nhất:",
+        "a": [
+          "Chỉ ưu tiên lợi ích dân tộc",
+          "Kết hợp độc lập, tự chủ với hợp tác có nguyên tắc",
+          "Đặt nghĩa vụ quốc tế lên trên lợi ích quốc gia",
+          "Phụ thuộc vào sự đồng thuận của đối tác"
+        ],
+        "c": 1,
+        "e": "Kiên định bảo vệ lợi ích dân tộc song hành với tôn trọng chủ quyền, bình đẳng và lợi ích chính đáng của đối tác chính là kết hợp độc lập, tự chủ với hợp tác có nguyên tắc."
+      },
+      {
+        "q": "Trong hợp tác khu vực, Việt Nam vừa theo đuổi lợi ích phát triển của mình vừa tham gia xây dựng môi trường hòa bình, ổn định và hợp tác chung. Đây là ví dụ rõ nhất cho:",
+        "a": [
+          "Tách lợi ích quốc gia khỏi lợi ích khu vực",
+          "Kết hợp lợi ích quốc gia với lợi ích chung",
+          "Hy sinh lợi ích quốc gia vì lợi ích quốc tế",
+          "Chỉ dựa vào sức mạnh thời đại"
+        ],
+        "c": 1,
+        "e": "Đoàn kết bền vững đòi hỏi gắn kết hài hòa lợi ích phát triển của quốc gia với lợi ích hòa bình, ổn định và thịnh vượng chung của khu vực và quốc tế."
+      }
+    ]
+  },
+  {
+    "name": "Châu Mỹ",
+    "title": "Phát huy sức mạnh thời đại",
+    "emoji": "🌎",
+    "desc": "Vận dụng tư duy hợp tác đa phương trước các thách thức xuyên biên giới mà vẫn giữ vai trò chủ động của nội lực.",
+    "token": "⭐",
+    "pos": [
+      78,
+      55
+    ],
+    "questions": [
+      {
+        "q": "Một quốc gia có nội lực mạnh nhưng không tham gia hợp tác quốc tế trong các vấn đề mà một nước không thể tự giải quyết. Theo logic của bài học, hạn chế lớn nhất là:",
+        "a": [
+          "Chưa phát huy sức mạnh dân tộc",
+          "Chưa phát huy sức mạnh thời đại",
+          "Chưa bảo đảm độc lập, tự chủ",
+          "Chưa xác định được lợi ích quốc gia"
+        ],
+        "c": 1,
+        "e": "Trước các thách thức vượt quá khả năng đơn lẻ của một nước, việc đứng ngoài hợp tác quốc tế khiến quốc gia bỏ lỡ việc kết hợp và phát huy sức mạnh thời đại."
+      },
+      {
+        "q": "Một quốc gia đang đối mặt với một vấn đề xuyên biên giới. Quốc gia này có nguồn lực trong nước nhưng chưa đủ, đồng thời có thể nhận hỗ trợ từ nhiều nước. Tuy nhiên, các đối tác có lợi ích khác nhau. Chọn phương án nào phù hợp nhất?",
+        "a": [
+          "Chỉ dựa vào nội lực để tránh phụ thuộc, dù vấn đề vượt quá khả năng của một quốc gia",
+          "Nhận mọi nguồn lực quốc tế và ưu tiên yêu cầu của các đối tác để duy trì đoàn kết",
+          "Xác định lợi ích chung để hợp tác, tranh thủ ngoại lực, đồng thời phát huy nội lực và giữ độc lập, tự chủ",
+          "Chọn đối tác có lợi ích giống mình nhất và hạn chế hợp tác với các bên còn lại"
+        ],
+        "c": 2,
+        "e": "Khi hợp tác đa phương với các đối tác có lợi ích khác nhau, cần tìm mẫu số lợi ích chung để tranh thủ ngoại lực, đồng thời giữ vững độc lập, tự chủ và vai trò quyết định của nội lực."
+      },
+      {
+        "q": "Giả sử một vấn đề có thể được giải quyết bằng nội lực trong nước, nhưng hợp tác quốc tế có thể giúp nâng cao hiệu quả và mở rộng nguồn lực. Theo tư tưởng trong bài, lựa chọn nào phù hợp hơn?",
+        "a": [
+          "Không hợp tác vì đã có đủ nội lực",
+          "Phụ thuộc hoàn toàn vào đối tác để đạt hiệu quả cao nhất",
+          "Chủ động hợp tác nhưng vẫn giữ vai trò chủ động của nội lực",
+          "Chuyển toàn bộ trách nhiệm cho cộng đồng quốc tế"
+        ],
+        "c": 2,
+        "e": "Dù có nội lực, chủ động mở rộng hợp tác quốc tế trên nền tảng giữ vững vai trò chủ đạo của nội lực sẽ giúp nhân lên hiệu quả và nguồn lực phát triển."
+      }
+    ]
+  },
+  {
+    "name": "Toàn thế giới",
+    "title": "Nội lực × Ngoại lực",
+    "emoji": "🌐",
+    "desc": "Tổng hợp chuỗi logic phát triển đất nước: đoàn kết quốc tế, tranh thủ ngoại lực và tăng cường nội lực tự chủ.",
+    "token": "🌐",
+    "pos": [
+      88,
+      72
+    ],
+    "questions": [
+      {
+        "q": "Nguyên tắc quan trọng trong đoàn kết quốc tế theo tư tưởng Hồ Chí Minh là gì?",
+        "a": [
+          "Có lý, có tình; tôn trọng độc lập, chủ quyền và lợi ích chính đáng",
+          "Chỉ quan tâm lợi ích một phía",
+          "Không cần giữ vững lập trường",
+          "Đoàn kết bằng mọi giá"
+        ],
+        "c": 0,
+        "e": "Đoàn kết quốc tế theo Hồ Chí Minh luôn dựa trên nguyên tắc có lý, có tình, tôn trọng độc lập, chủ quyền và lợi ích chính đáng của nhau."
+      },
+      {
+        "q": "Một quốc gia muốn hợp tác với nhiều nước nhưng chỉ lựa chọn những vấn đề phù hợp với lợi ích và mục tiêu của mình, đồng thời tôn trọng lợi ích chính đáng của đối tác. Điều này gần nhất với:",
+        "a": [
+          "Hợp tác quốc tế trên cơ sở độc lập, tự chủ",
+          "Biệt lập để bảo vệ lợi ích quốc gia",
+          "Phụ thuộc vào lợi ích chung",
+          "Đặt ngoại lực lên trên nội lực"
+        ],
+        "c": 0,
+        "e": "Chủ động lựa chọn lĩnh vực hợp tác phù hợp mục tiêu quốc gia đồng thời tôn trọng lợi ích chính đáng của các đối tác là biểu hiện chuẩn xác của hợp tác quốc tế trên cơ sở độc lập, tự chủ."
+      },
+      {
+        "q": "Một chính sách vừa huy động nguồn lực quốc tế, vừa đầu tư phát triển con người, công nghệ và năng lực quản lý trong nước. Nếu phải mô tả bằng chuỗi logic của bài học, chuỗi nào phù hợp nhất?",
+        "a": [
+          "Ngoại lực → thay thế nội lực → phát triển",
+          "Nội lực → từ chối ngoại lực → tự chủ",
+          "Đoàn kết quốc tế → tranh thủ ngoại lực → tăng cường nội lực → thực hiện mục tiêu đất nước",
+          "Ngoại lực → phụ thuộc quốc tế → tăng trưởng"
+        ],
+        "c": 2,
+        "e": "Chuỗi logic cốt lõi của bài học: mở rộng đoàn kết quốc tế để tranh thủ ngoại lực, qua đó bồi đắp và tăng cường nội lực nhằm thực hiện thắng lợi mục tiêu phát triển đất nước."
+      }
+    ]
+  }
+]

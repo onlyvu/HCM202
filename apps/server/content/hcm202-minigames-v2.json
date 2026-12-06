@@ -3,75 +3,75 @@
   "pairs": {
     "minigame": "pairs",
     "stageAfterIndex": 0,
-    "durationSec": 30,
-    "title": "Ghép nhịp đoàn kết",
-    "instructions": "Chạm lần lượt một nguyên tắc ở cột trái và một tình huống vận dụng tương ứng ở cột phải để ghép đủ 4 cặp, sau đó bấm Nộp bài.",
+    "durationSec": 45,
+    "title": "Ghép nhịp Nội lực × Ngoại lực",
+    "instructions": "Ghép 4 tình huống thực tiễn (cột trái) với 4 đáp án nhận định tương ứng (cột phải) theo tư tưởng độc lập, tự chủ và đoàn kết quốc tế, sau đó bấm Nộp bài.",
     "leftItems": [
       {
         "id": "P1",
-        "text": "Tôn trọng quyền tự quyết của các dân tộc"
+        "text": "Dự án nhận hỗ trợ quốc tế nhưng hiệu quả thấp vì thiếu nhân lực và năng lực quản lý trong nước"
       },
       {
         "id": "P2",
-        "text": "Kết hợp sức mạnh dân tộc với sức mạnh thời đại"
+        "text": "Quan điểm sai lầm: “Muốn độc lập thì không nên nhận bất kỳ nguồn lực nào từ bên ngoài”"
       },
       {
         "id": "P3",
-        "text": "Đoàn kết trên cơ sở có lý, có tình"
+        "text": "Nhận nguồn lực quốc tế nhưng không để nguồn lực đó thay thế năng lực bên trong"
       },
       {
         "id": "P4",
-        "text": "Mở rộng mặt trận nhân dân tiến bộ thế giới"
+        "text": "Chính sách vừa huy động nguồn lực quốc tế, vừa đầu tư con người, công nghệ và quản lý trong nước"
       }
     ],
     "rightItems": [
       {
         "id": "S1",
-        "text": "Giữ vững nguyên tắc độc lập, chủ quyền nhưng ứng xử chân thành, thủy chung và tôn trọng lợi ích chính đáng của bạn bè."
+        "text": "Tự chủ trong hợp tác quốc tế."
       },
       {
         "id": "S2",
-        "text": "Để mỗi dân tộc tự lựa chọn con đường phát triển phù hợp, không can thiệp hay áp đặt mô hình từ bên ngoài."
+        "text": "Tăng năng lực trong nước để tiếp nhận và phát huy nguồn lực bên ngoài."
       },
       {
         "id": "S3",
-        "text": "Gắn kết các dân tộc bị áp bức với giai cấp công nhân và các lực lượng yêu chuộng hòa bình, dân chủ trên toàn cầu."
+        "text": "Đoàn kết quốc tế → tranh thủ ngoại lực → tăng cường nội lực → thực hiện mục tiêu đất nước."
       },
       {
         "id": "S4",
-        "text": "Phát huy cao độ nội lực tự lực, tự cường đồng thời tranh thủ sự đồng tình, ủng hộ và nguồn lực hợp tác quốc tế."
+        "text": "Đồng nhất độc lập, tự chủ với biệt lập."
       }
     ],
     "correctPairs": [
       {
         "leftId": "P1",
         "rightId": "S2",
-        "explanation": "Quyền tự quyết khẳng định mỗi dân tộc có quyền tự lựa chọn chế độ và con đường phát triển mà không bị can thiệp."
+        "explanation": "Khi nội lực yếu, ưu tiên hàng đầu theo tư tưởng độc lập, tự chủ là tăng năng lực nhân sự và quản lý trong nước để tiếp nhận, làm chủ và phát huy hiệu quả nguồn lực bên ngoài."
       },
       {
         "leftId": "P2",
         "rightId": "S4",
-        "explanation": "Nội lực dân tộc là nhân tố quyết định, kết hợp với sức mạnh thời đại để nhân lên sức mạnh tổng hợp."
+        "explanation": "Từ chối mọi nguồn lực từ bên ngoài là sai lầm vì đồng nhất độc lập, tự chủ với thái độ đóng cửa, biệt lập."
       },
       {
         "leftId": "P3",
         "rightId": "S1",
-        "explanation": "Có lý là giữ vững nguyên tắc và mục tiêu chung; có tình là sự thông cảm, chân thành và tôn trọng lợi ích chính đáng của nhau."
+        "explanation": "Tiếp nhận nguồn lực quốc tế để bồi đắp chứ không để thay thế năng lực bên trong chính là biểu hiện chuẩn xác của tự chủ trong hợp tác quốc tế."
       },
       {
         "leftId": "P4",
         "rightId": "S3",
-        "explanation": "Hồ Chí Minh chủ trương đoàn kết rộng rãi các dân tộc thuộc địa, giai cấp công nhân và mọi lực lượng hòa bình, dân chủ, tiến bộ."
+        "explanation": "Chính sách kết hợp nguồn lực quốc tế với đầu tư con người, công nghệ và quản lý thể hiện trọn vẹn chuỗi logic: Đoàn kết quốc tế → tranh thủ ngoại lực → tăng cường nội lực → thực hiện mục tiêu đất nước."
       }
     ],
-    "highlightNote": "Lưu ý phân biệt: “Kết hợp sức mạnh dân tộc với sức mạnh thời đại” nhấn mạnh mối quan hệ giữa nội lực và ngoại lực, còn “Có lý, có tình” nhấn mạnh nguyên tắc lập trường đi đôi với thái độ nhân văn trong ứng xử quốc tế."
+    "highlightNote": "Lưu ý cốt lõi Nội lực × Ngoại lực: Độc lập, tự chủ không phải là biệt lập; ngoại lực chỉ phát huy tối đa hiệu quả khi giúp bồi đắp và tăng cường năng lực tự thân trong nước."
   },
   "flight": {
     "minigame": "flight",
     "stageAfterIndex": 1,
-    "durationSec": 75,
+    "durationSec": 105,
     "title": "Chuyến bay Hòa bình · Truy tìm gián điệp",
-    "instructions": "Giải mã lần lượt 2 mật báo đoàn kết quốc tế để thu thập manh mối và vạch trần 2 gián điệp đang trà trộn trên chuyến bay trước khi hạ cánh.",
+    "instructions": "Giải mã lần lượt 2 mật báo Nội lực × Ngoại lực để thu thập manh mối và vạch trần 2 gián điệp đang trà trộn trên chuyến bay trước khi hạ cánh.",
     "cabinZones": [
       "Khoang Đầu",
       "Khoang Cánh Trước",
@@ -117,121 +117,140 @@
       {
         "id": "U1",
         "tokens": [
-          "Đoàn kết",
-          "quốc tế",
-          "kết hợp",
-          "sức mạnh dân tộc",
-          "với",
-          "sức mạnh thời đại"
+          "Đoàn kết quốc tế",
+          "tranh thủ ngoại lực,",
+          "tăng cường nội lực,",
+          "thực hiện mục tiêu",
+          "phát triển đất nước"
         ]
       },
       {
         "id": "U2",
         "tokens": [
-          "Cách mạng",
-          "Việt Nam",
-          "là một bộ phận",
-          "khăng khít của",
-          "cách mạng",
-          "thế giới"
+          "Kết hợp chặt chẽ",
+          "độc lập, tự chủ",
+          "với hợp tác",
+          "quốc tế bình đẳng",
+          "và có nguyên tắc"
         ]
       },
       {
         "id": "U3",
         "tokens": [
-          "Tôn trọng",
-          "độc lập tự chủ",
-          "và hợp tác",
-          "bình đẳng",
-          "vì hòa bình",
-          "nhân loại"
+          "Tăng năng lực",
+          "trong nước để",
+          "tiếp nhận hiệu quả",
+          "và phát huy",
+          "nguồn lực bên ngoài"
+        ]
+      },
+      {
+        "id": "U4",
+        "tokens": [
+          "Chủ động hợp tác",
+          "trên cơ sở",
+          "lợi ích chung",
+          "nhưng giữ vững",
+          "vai trò nội lực"
         ]
       }
     ],
     "quizPool": [
       {
         "id": "FQ1",
-        "prompt": "Theo tư tưởng Hồ Chí Minh, nguyên tắc nền tảng trong quan hệ đoàn kết quốc tế là gì?",
+        "prompt": "Trong một cuộc đàm phán, Việt Nam kiên trì bảo vệ lợi ích của mình nhưng vẫn tôn trọng chủ quyền, bình đẳng và lợi ích chính đáng của đối tác. Cách tiếp cận này thể hiện rõ nhất:",
         "options": [
-          "Đoàn kết trên cơ sở thống nhất mục tiêu, lợi ích; có lý, có tình và độc lập tự chủ",
-          "Đặt ngoại lực lên trên hoàn toàn vai trò tự lực, tự cường của dân tộc",
-          "Chỉ mở rộng quan hệ với một vài quốc gia cùng khu vực địa lý",
-          "Nhượng bộ nguyên tắc cơ bản để giữ hình thức hòa thuận bề ngoài"
+          "Chỉ ưu tiên lợi ích dân tộc",
+          "Kết hợp độc lập, tự chủ với hợp tác có nguyên tắc",
+          "Đặt nghĩa vụ quốc tế lên trên lợi ích quốc gia",
+          "Phụ thuộc vào sự đồng thuận của đối tác"
         ],
-        "correctIndex": 0,
-        "explanation": "Hồ Chí Minh khẳng định đoàn kết quốc tế phải dựa trên mục tiêu và lợi ích chung, ứng xử có lý có tình, đồng thời luôn giữ vững độc lập, tự chủ và tự lực tự cường."
+        "correctIndex": 1,
+        "explanation": "Bảo vệ vững chắc lợi ích quốc gia đồng thời tôn trọng chủ quyền, bình đẳng và lợi ích chính đáng của đối tác là sự kết hợp chuẩn mực giữa độc lập, tự chủ và hợp tác có nguyên tắc."
       },
       {
         "id": "FQ2",
-        "prompt": "Vì sao Hồ Chí Minh coi đoàn kết các dân tộc Á – Phi bị áp bức có ý nghĩa chiến lược?",
+        "prompt": "Một quốc gia có nội lực mạnh nhưng không tham gia hợp tác quốc tế trong các vấn đề mà một nước không thể tự giải quyết. Theo logic của bài học, hạn chế lớn nhất là:",
         "options": [
-          "Vì các dân tộc thuộc địa chia sẻ chung khát vọng độc lập và có thể cổ vũ, hỗ trợ lẫn nhau",
-          "Vì chỉ các nước lớn mới quyết định tiến trình giải phóng dân tộc",
-          "Vì phong trào giải phóng dân tộc tách rời hoàn toàn phong trào hòa bình thế giới",
-          "Vì mục tiêu duy nhất là trao đổi thương mại ngắn hạn"
+          "Chưa phát huy sức mạnh dân tộc",
+          "Chưa phát huy sức mạnh thời đại",
+          "Chưa bảo đảm độc lập, tự chủ",
+          "Chưa xác định được lợi ích quốc gia"
         ],
-        "correctIndex": 0,
-        "explanation": "Các dân tộc bị áp bức ở châu Á – châu Phi có chung khát vọng độc lập, tự do; sự liên minh và cổ vũ lẫn nhau tạo nên sức mạnh to lớn đẩy lùi chủ nghĩa thực dân."
+        "correctIndex": 1,
+        "explanation": "Các vấn đề toàn cầu vượt quá năng lực đơn lẻ của một quốc gia đòi hỏi hợp tác quốc tế để tranh thủ và phát huy sức mạnh thời đại."
       },
       {
         "id": "FQ3",
-        "prompt": "Trong quan điểm Hồ Chí Minh, mối quan hệ giữa sức mạnh dân tộc và sức mạnh thời đại được hiểu như thế nào?",
+        "prompt": "Giả sử một vấn đề có thể được giải quyết bằng nội lực trong nước, nhưng hợp tác quốc tế có thể giúp nâng cao hiệu quả và mở rộng nguồn lực. Theo tư tưởng trong bài, lựa chọn nào phù hợp hơn?",
         "options": [
-          "Sức mạnh dân tộc là nền tảng quyết định, kết hợp chặt chẽ với sự ủng hộ tiến bộ của thời đại",
-          "Sức mạnh thời đại có thể thay thế hoàn toàn nỗ lực nội sinh của nhân dân trong nước",
-          "Hai nguồn sức mạnh tách biệt và không tác động qua lại lẫn nhau",
-          "Chỉ cần dựa vào nguồn lực bên ngoài khi gặp thử thách quốc tế"
+          "Không hợp tác vì đã có đủ nội lực",
+          "Phụ thuộc hoàn toàn vào đối tác để đạt hiệu quả cao nhất",
+          "Chủ động hợp tác nhưng vẫn giữ vai trò chủ động của nội lực",
+          "Chuyển toàn bộ trách nhiệm cho cộng đồng quốc tế"
+        ],
+        "correctIndex": 2,
+        "explanation": "Chủ động mở rộng hợp tác quốc tế trong khi vẫn giữ vững vai trò làm chủ của nội lực sẽ giúp nhân lên nguồn lực và hiệu quả giải quyết vấn đề."
+      },
+      {
+        "id": "FQ4",
+        "prompt": "Một quốc gia muốn hợp tác với nhiều nước nhưng chỉ lựa chọn những vấn đề phù hợp với lợi ích và mục tiêu của mình, đồng thời tôn trọng lợi ích chính đáng của đối tác. Điều này gần nhất với:",
+        "options": [
+          "Hợp tác quốc tế trên cơ sở độc lập, tự chủ",
+          "Biệt lập để bảo vệ lợi ích quốc gia",
+          "Phụ thuộc vào lợi ích chung",
+          "Đặt ngoại lực lên trên nội lực"
         ],
         "correctIndex": 0,
-        "explanation": "Nội lực dân tộc tự lực, tự cường giữ vai trò quyết định, đồng thời tranh thủ sức mạnh thời đại và sự đồng tình quốc tế để nhân lên sức mạnh tổng hợp."
+        "explanation": "Chủ động chọn lọc lĩnh vực hợp tác theo mục tiêu quốc gia đi đôi với tôn trọng lợi ích chính đáng của bạn bè là nền tảng của hợp tác quốc tế trên cơ sở độc lập, tự chủ."
       }
     ]
   },
   "council": {
     "minigame": "council",
     "stageAfterIndex": 2,
-    "durationSec": 35,
+    "durationSec": 45,
     "title": "Bàn tròn sứ giả",
-    "scenario": "Trong một dự án hợp tác thanh niên đa quốc gia về ứng phó biến đổi khí hậu và y tế cộng đồng, hai đoàn đại biểu bất đồng về cách triển khai do khác biệt điều kiện kinh tế – văn hóa. Trong vai Sứ giả Hòa bình, bạn chọn hành động nào và lý giải dựa trên nguyên tắc nào?",
+    "scenario": "Một quốc gia đang đối mặt với một vấn đề xuyên biên giới. Quốc gia này có nguồn lực trong nước nhưng chưa đủ, đồng thời có thể nhận hỗ trợ từ nhiều nước. Tuy nhiên, các đối tác có lợi ích khác nhau. Trong vai Sứ giả Hòa bình, bạn chọn phương án hành động nào và lý giải dựa trên nguyên tắc nào?",
     "actions": [
       {
         "id": "A1",
-        "text": "Tạm dừng hợp tác cho tới khi phía bạn chấp nhận nguyên vẹn kế hoạch của đoàn mình."
+        "text": "Chỉ dựa vào nội lực để tránh phụ thuộc, dù vấn đề vượt quá khả năng của một quốc gia."
       },
       {
         "id": "A2",
-        "text": "Chủ động đối thoại bình đẳng, tôn trọng khác biệt điều kiện mỗi nước và cùng điều chỉnh phương án hài hòa lợi ích chung."
+        "text": "Xác định lợi ích chung để hợp tác, tranh thủ ngoại lực, đồng thời phát huy nội lực và giữ độc lập, tự chủ."
       },
       {
         "id": "A3",
-        "text": "Nhượng bộ mọi yêu cầu kể cả khi trái nguyên tắc và ảnh hưởng lợi ích chính đáng để giữ hòa khí hình thức."
+        "text": "Nhận mọi nguồn lực quốc tế và ưu tiên yêu cầu của các đối tác để duy trì đoàn kết."
       },
       {
         "id": "A4",
-        "text": "Tách dự án thành các phần rời rạc để mỗi bên tự làm riêng, ngừng chia sẻ kinh nghiệm chung."
+        "text": "Chọn đối tác có lợi ích giống mình nhất và hạn chế hợp tác với các bên còn lại."
       }
     ],
     "reasons": [
       {
         "id": "R1",
-        "text": "Vì trong quan hệ quốc tế, bên đưa ra sáng kiến trước có quyền áp đặt quy chuẩn chung."
+        "text": "Vì trong quan hệ quốc tế, cứ nhận hỗ trợ bên ngoài là đồng nghĩa với đánh mất quyền tự quyết."
       },
       {
         "id": "R2",
-        "text": "Vì đoàn kết quốc tế đòi hỏi xóa bỏ mọi khác biệt văn hóa và thỏa hiệp vô nguyên tắc."
+        "text": "Vì để giữ hòa khí đa phương cần nhượng bộ mọi yêu cầu của đối tác, đặt ngoại lực lên trên nội lực."
       },
       {
         "id": "R3",
-        "text": "Vì tinh thần đoàn kết quốc tế Hồ Chí Minh đề cao đối thoại, tôn trọng độc lập tự chủ, có lý có tình và tìm điểm tương đồng vì mục tiêu chung."
+        "text": "Vì tư tưởng Hồ Chí Minh kết hợp sức mạnh dân tộc với sức mạnh thời đại: lấy lợi ích chung làm cơ sở hợp tác, bồi đắp nội lực và kiên định độc lập, tự chủ."
       },
       {
         "id": "R4",
-        "text": "Vì hợp tác đa phương chỉ mang tính hình thức, mỗi quốc gia chỉ nên tự giải quyết vấn đề toàn cầu."
+        "text": "Vì hợp tác quốc tế chỉ nên giới hạn với những bên trùng khớp hoàn toàn mọi lợi ích."
       }
     ],
     "correctActionId": "A2",
     "correctReasonId": "R3",
-    "explanation": "Theo tư tưởng Hồ Chí Minh, đoàn kết quốc tế không phải là áp đặt (A1) hay thỏa hiệp vô nguyên tắc (A3), mà là đối thoại chân thành, tôn trọng khác biệt và điều kiện thực tiễn của nhau (A2) trên nền tảng có lý, có tình và mục tiêu tiến bộ chung (R3)."
+    "explanation": "Trước vấn đề xuyên biên giới với nhiều đối tác khác lợi ích, không biệt lập đóng cửa (A1), không lệ thuộc vô nguyên tắc (A3) và không co hẹp đối tác (A4), mà cần xác định lợi ích chung để hợp tác, tranh thủ ngoại lực, đồng thời phát huy nội lực và giữ vững độc lập, tự chủ (A2 + R3)."
   },
   "bamboo": {
     "minigame": "bamboo",

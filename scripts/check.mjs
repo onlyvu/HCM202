@@ -18,6 +18,25 @@ assert.equal(minigames.council.reasons.length, 4)
 assert.ok(minigames.council.actions.some(a => a.id === minigames.council.correctActionId))
 assert.ok(minigames.council.reasons.some(r => r.id === minigames.council.correctReasonId))
 assert.equal(minigames.bamboo.durationSec, 60)
+
+const minigamesV2 = JSON.parse(readFileSync('apps/server/content/hcm202-minigames-v2.json','utf8'))
+assert.equal(minigamesV2.version, 'hcm202-v2')
+assert.equal(minigamesV2.flight.minigame, 'flight')
+assert.equal(minigamesV2.flight.stageAfterIndex, 1)
+assert.ok(minigamesV2.flight.cabinZones.length >= 4)
+assert.ok(minigamesV2.flight.luggageItems.length >= 12)
+assert.ok(minigamesV2.flight.routes.length >= 12)
+assert.ok(minigamesV2.flight.npcPassengers.length >= 5)
+assert.ok(minigamesV2.flight.unscramblePool.length >= 1)
+for (const u of minigamesV2.flight.unscramblePool) {
+  assert.ok(Array.isArray(u.tokens) && u.tokens.length >= 4)
+}
+assert.ok(minigamesV2.flight.quizPool.length >= 1)
+for (const q of minigamesV2.flight.quizPool) {
+  assert.equal(q.options.length, 4)
+  assert.ok(Number.isInteger(q.correctIndex) && q.options[q.correctIndex] && q.explanation)
+}
+
 for(const asset of JSON.parse(readFileSync('apps/web/public/assets/manifest.json','utf8'))) {
   assert.ok(existsSync('apps/web/public/assets/'+asset),asset)
 }
@@ -26,6 +45,7 @@ if(existsSync('apps/web/dist/assets')) {
     const js = readFileSync('apps/web/dist/assets/'+f,'utf8')
     assert.ok(!js.includes(stages[0].questions[0].e),'Answer bank explanation leaked into web bundle!')
     assert.ok(!js.includes(minigames.council.explanation),'Minigame rubric explanation leaked into web bundle!')
+    assert.ok(!js.includes(minigamesV2.flight.quizPool[0].explanation),'Flight quiz explanation leaked into web bundle!')
   }
 }
-console.log('Validated five stages, fifteen questions, three minigames and all manifest paths.')
+console.log('Validated five stages, fifteen questions, four minigames (v1 + v2) and all manifest paths.')

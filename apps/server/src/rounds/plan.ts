@@ -16,14 +16,15 @@ export type PlannedRoundSpec =
     }
 
 /**
- * Canonical 18-round sequence across 5 stages:
+ * Canonical round sequence across 5 stages:
  * Stage 1 (Q1-Q3) -> Pairs
- * Stage 2 (Q4-Q6)
+ * Stage 2 (Q4-Q6) -> Flight (hcm202-v2)
  * Stage 3 (Q7-Q9) -> Council
  * Stage 4 (Q10-Q12)
  * Stage 5 (Q13-Q15) -> Bamboo
  */
-export function buildCanonicalRoundPlan(): PlannedRoundSpec[] {
+export function buildCanonicalRoundPlan(options: { includeFlight?: boolean } = {}): PlannedRoundSpec[] {
+  const includeFlight = options.includeFlight ?? false
   const plan: PlannedRoundSpec[] = []
   let roundNo = 1
   let globalQ = 0
@@ -40,6 +41,8 @@ export function buildCanonicalRoundPlan(): PlannedRoundSpec[] {
     }
     if (stageIndex === 0) {
       plan.push({ roundNo: roundNo++, kind: 'pairs', stageIndex, minigame: 'pairs' })
+    } else if (stageIndex === 1 && includeFlight) {
+      plan.push({ roundNo: roundNo++, kind: 'flight', stageIndex, minigame: 'flight' })
     } else if (stageIndex === 2) {
       plan.push({ roundNo: roundNo++, kind: 'council', stageIndex, minigame: 'council' })
     } else if (stageIndex === 4) {

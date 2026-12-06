@@ -9,6 +9,7 @@ import type {
   HostCommand,
   PlayerAnswerCommand,
   PlayerBambooDropCommand,
+  PlayerFlightActionCommand,
   PlayerMinigameDraftCommand,
 } from '../../../packages/contracts/index.ts'
 import { EngineError, GameEngine } from './engine.ts'
@@ -465,6 +466,16 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
           return
         }
 
+        if (method === 'POST' && subRoute === 'flight-action') {
+          const pAuth = await engine.authenticatePlayer(roomId, extractPlayerToken(req, roomId))
+          if (!pAuth) throw new EngineError('UNAUTHORIZED', 'Chưa xác thực người chơi.', 401)
+          checkCommandRate(pAuth.participantId, nowMs)
+          const body = await readJsonBody<Omit<PlayerFlightActionCommand, 'roomId'>>(req)
+          const ack = await engine.submitFlightAction(pAuth.participantId, { ...body, roomId })
+          sendJson(res, ack.ok ? 200 : 409, ack)
+          return
+        }
+
         if (method === 'POST' && subRoute === 'bamboo-drop') {
           const pAuth = await engine.authenticatePlayer(roomId, extractPlayerToken(req, roomId))
           if (!pAuth) throw new EngineError('UNAUTHORIZED', 'Chưa xác thực người chơi.', 401)
@@ -823,6 +834,40 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
             commandId: cmd?.commandId ?? '',
             code: e?.code ?? 'INTERNAL_ERROR',
             message: e?.message ?? 'Lỗi lưu minigame.',
+            roomVersion: 0,
+            serverTime: engine.now(),
+          })
+        }
+      },
+    )
+
+    socket.on(
+      'player.flight.action',
+      async (cmd: PlayerFlightActionCommand, cb?: (res: CommandAck) => void) => {
+        const meta = socketMeta.get(socket.id)
+        const nowMs = engine.now()
+        if (!meta || meta.role !== 'player' || !meta.participantId || meta.roomId !== cmd?.roomId) {
+          cb?.({
+            ok: false,
+            commandId: cmd?.commandId ?? '',
+            code: 'FORBIDDEN',
+            message: 'Phiên người chơi không hợp lệ.',
+            roomVersion: 0,
+            serverTime: nowMs,
+          })
+          return
+        }
+        try {
+          checkCommandRate(meta.participantId, nowMs)
+          const ack = await engine.submitFlightAction(meta.participantId, cmd)
+          cb?.(ack)
+        } catch (err) {
+          const e = err instanceof EngineError ? err : null
+          cb?.({
+            ok: false,
+            commandId: cmd?.commandId ?? '',
+            code: e?.code ?? 'INTERNAL_ERROR',
+            message: e?.message ?? 'Lỗi thao tác Chuyến bay Hòa bình.',
             roomVersion: 0,
             serverTime: engine.now(),
           })

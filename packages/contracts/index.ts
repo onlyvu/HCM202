@@ -11,7 +11,7 @@ export const PHASES = [
 ] as const
 export type Phase = (typeof PHASES)[number]
 
-export const MINIGAMES = ['pairs', 'council', 'bamboo'] as const
+export const MINIGAMES = ['pairs', 'flight', 'council', 'bamboo'] as const
 export type Minigame = (typeof MINIGAMES)[number]
 
 export const ROLES = ['host', 'player', 'screen'] as const
@@ -45,6 +45,7 @@ export const ERROR_CODES = [
   'STALE_DRAFT',
   'INVALID_SEGMENT_ORDER',
   'DROP_COOLDOWN',
+  'PUZZLE_LOCKED',
   'INTERNAL_ERROR',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
@@ -90,6 +91,17 @@ export interface PlayerBambooDropCommand {
   roundId: string
   segmentNo: number
   commandId: string
+}
+
+export interface PlayerFlightActionCommand {
+  roomId: string
+  roundId: string
+  commandId: string
+  action: 'solve_unscramble' | 'solve_quiz' | 'save_suspects'
+  wordIds?: string[]
+  optionIndex?: number
+  suspectIds?: string[]
+  submit?: boolean
 }
 
 export interface CommandAck<T = unknown> {
@@ -179,6 +191,46 @@ export interface PairsRevealedView extends PairsPublicView {
   perfectCount: number
 }
 
+export interface FlightPassengerPublic {
+  passengerId: string
+  displayName: string
+  seatCode: string
+  cabinZone: string
+  luggage: string
+  route: string
+  isNpc: boolean
+  online: boolean
+}
+
+export interface FlightPublicView {
+  kind: 'flight'
+  roundId: string
+  roundNo: number
+  minigame: 'flight'
+  stageAfterIndex: number
+  title: string
+  instructions: string
+  opensAt: UtcMs
+  deadline: UtcMs
+  durationMs: number
+  passengers: FlightPassengerPublic[]
+  unscrambleTokens: Array<{ id: string; text: string }>
+  quizPrompt: string
+  quizOptions: [string, string, string, string]
+  cluesUnlockedCount: number
+}
+
+export interface FlightRevealedView extends FlightPublicView {
+  spyIds: [string, string]
+  targetSentence: string
+  correctQuizIndex: number
+  quizExplanation: string
+  revealedClues: [string, string]
+  caughtCount: number
+  turbulenceCount: number
+  suspectVoteCounts: Record<string, number>
+}
+
 export interface CouncilPublicView {
   kind: 'council'
   roundId: string
@@ -234,12 +286,14 @@ export interface BambooRevealedView extends BambooPublicView {
 export type ActiveRoundPublicView =
   | PublicQuestionView
   | PairsPublicView
+  | FlightPublicView
   | CouncilPublicView
   | BambooPublicView
 
 export type RevealedRoundView =
   | RevealedQuestionView
   | PairsRevealedView
+  | FlightRevealedView
   | CouncilRevealedView
   | BambooRevealedView
 
@@ -250,6 +304,7 @@ export interface PublicRankEntry {
   totalScore: number
   quizScore: number
   pairsScore: number
+  flightScore: number
   councilScore: number
   bambooScore: number
   bambooTechScore: number
@@ -310,6 +365,23 @@ export interface PlayerPairsRoundState {
   awardedPoints: number | null
 }
 
+export interface PlayerFlightRoundState {
+  kind: 'flight'
+  roundId: string
+  step: 1 | 2 | 3
+  unscrambleOrder: string[]
+  clue1Unlocked: boolean
+  unlockedClue1: string | null
+  lockedWrongQuizOptions: number[]
+  clue2Unlocked: boolean
+  unlockedClue2: string | null
+  suspectIds: string[]
+  submitted: boolean
+  caughtSpies: boolean | null
+  penaltyPercent: number | null
+  awardedPoints: number | null
+}
+
 export interface PlayerCouncilRoundState {
   kind: 'council'
   roundId: string
@@ -341,6 +413,7 @@ export interface PlayerBambooRoundState {
 export type PlayerRoundState =
   | PlayerQuestionRoundState
   | PlayerPairsRoundState
+  | PlayerFlightRoundState
   | PlayerCouncilRoundState
   | PlayerBambooRoundState
 
@@ -354,6 +427,7 @@ export interface PlayerSelfView {
   totalScore: number
   quizScore: number
   pairsScore: number
+  flightScore: number
   councilScore: number
   bambooScore: number
   bambooTechScore: number
@@ -381,7 +455,7 @@ export interface EarlyFinishScope {
 export interface RoundReportSummary {
   roundId: string
   roundNo: number
-  kind: 'question' | 'pairs' | 'council' | 'bamboo'
+  kind: 'question' | 'pairs' | 'flight' | 'council' | 'bamboo'
   title: string
   committedAt: UtcMs
   completedCount: number
@@ -493,6 +567,10 @@ const ANSWER_KEYS_FORBIDDEN_WHILE_OPEN = new Set([
   'correctPairs',
   'correctActionId',
   'correctReasonId',
+  'spyIds',
+  'targetSentence',
+  'correctQuizIndex',
+  'revealedClues',
 ])
 
 export const BAMBOO_CONSTANTS = {

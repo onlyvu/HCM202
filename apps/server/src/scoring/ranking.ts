@@ -11,6 +11,7 @@ export interface RankableParticipantInput {
   totalScore: number
   quizScore: number
   pairsScore: number
+  flightScore: number
   councilScore: number
   bambooScore: number
   bambooTechScore: number
@@ -67,6 +68,7 @@ export function computeCompetitionLeaderboard(
       totalScore: item.totalScore,
       quizScore: item.quizScore,
       pairsScore: item.pairsScore,
+      flightScore: item.flightScore,
       councilScore: item.councilScore,
       bambooScore: item.bambooScore,
       bambooTechScore: item.bambooTechScore,

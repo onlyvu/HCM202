@@ -577,6 +577,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
     } else {
       const hasMinigameNext =
         snapshot.currentStageIndex === 0 ||
+        (snapshot.contentVersion !== 'hcm202-v1' && snapshot.currentStageIndex === 1) ||
         snapshot.currentStageIndex === 2 ||
         snapshot.currentStageIndex === 4
       primaryActionLabel = hasMinigameNext
@@ -1006,6 +1007,21 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                     </>
                   )}
 
+                  {snapshot.revealedRound.kind === 'flight' && (
+                    <>
+                      <h2>{snapshot.revealedRound.title}</h2>
+                      <div className="feedback ok">
+                        <strong>
+                          Tìm đúng cả 2 gián điệp (+100): {snapshot.revealedRound.caughtCount}/
+                          {snapshot.progress.competing} · Gặp nhiễu động (−10%..20%):{' '}
+                          {snapshot.revealedRound.turbulenceCount}
+                        </strong>
+                        Thông điệp: “{snapshot.revealedRound.targetSentence}” ·{' '}
+                        {snapshot.revealedRound.quizExplanation}
+                      </div>
+                    </>
+                  )}
+
                   {snapshot.revealedRound.kind === 'council' && (
                     <>
                       <h2>{snapshot.revealedRound.title}</h2>
@@ -1177,6 +1193,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                       <th>Họ và tên</th>
                       <th>Quiz</th>
                       <th>Ghép nhịp</th>
+                      <th>Chuyến bay</th>
                       <th>Bàn tròn</th>
                       <th>Tre (KT / Quy đổi)</th>
                       <th>Tổng điểm</th>
@@ -1196,6 +1213,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
                           <td>{p.displayName}</td>
                           <td className="host-cell-nowrap">{p.quizScore}</td>
                           <td className="host-cell-nowrap">{p.pairsScore}</td>
+                          <td className="host-cell-nowrap">{p.flightScore}</td>
                           <td className="host-cell-nowrap">{p.councilScore}</td>
                           <td className="host-cell-nowrap">
                             {p.bambooTechScore} / <b>{p.bambooScore}</b>
@@ -1321,7 +1339,7 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
             <p style={{ fontWeight: 700 }}>
               {!snapshot.earlyFinishScope.hasAnyCommittedRound
                 ? 'Chưa có vòng nào được chốt điểm. Nếu kết thúc ngay, hệ thống chỉ xuất danh sách điểm danh tham gia và thời gian phiên (bỏ trao hạng).'
-                : `Đã chốt ${snapshot.earlyFinishScope.committedQuizCount}/15 câu quiz và ${snapshot.earlyFinishScope.committedMinigameCount}/3 minigame.`}
+                : `Đã chốt ${snapshot.earlyFinishScope.committedQuizCount}/15 câu quiz và ${snapshot.earlyFinishScope.committedMinigameCount}/${snapshot.contentVersion === 'hcm202-v1' ? 3 : 4} minigame.`}
             </p>
             {snapshot.earlyFinishScope.discardingOpenRoundTitle && (
               <p

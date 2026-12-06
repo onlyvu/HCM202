@@ -11,6 +11,7 @@ import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
 import { BambooForestCanvas } from '../../ui/BambooForestCanvas.tsx'
+import { FlightCabinMap } from '../../ui/FlightCabinMap.tsx'
 import { ExplorerAvatar, GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
 import { prefersReducedMotion, triggerConfetti } from '../../ui/effects.ts'
 
@@ -409,10 +410,21 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                   </div>
                 </div>
                 <div className="ui-pill ui-pill-green" style={{ fontSize: 18, padding: '8px 16px' }}>
-                  <GameIcon name={snapshot.activeRound.kind === 'bamboo' ? 'bamboo' : 'check'} size={18} />
+                  <GameIcon
+                    name={
+                      snapshot.activeRound.kind === 'bamboo'
+                        ? 'bamboo'
+                        : snapshot.activeRound.kind === 'flight'
+                          ? 'radar'
+                          : 'check'
+                    }
+                    size={18}
+                  />
                   {snapshot.activeRound.kind === 'bamboo'
                     ? `${snapshot.progress.completedBambooTrees}/${snapshot.progress.competing} cây hoàn tất`
-                    : `Đã nộp: ${snapshot.progress.completedRound}/${snapshot.progress.competing}`}
+                    : snapshot.activeRound.kind === 'flight'
+                      ? `Giải mã: ${snapshot.activeRound.cluesUnlockedCount} · Chốt nghi phạm: ${snapshot.progress.completedRound}/${snapshot.progress.competing}`
+                      : `Đã nộp: ${snapshot.progress.completedRound}/${snapshot.progress.competing}`}
                 </div>
               </div>
 
@@ -441,6 +453,29 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                       ))}
                     </ul>
                   </div>
+                </div>
+              )}
+
+              {snapshot.activeRound.kind === 'flight' && (
+                <div style={{ marginTop: 16 }}>
+                  <div
+                    className="ui-row-between"
+                    style={{ marginBottom: 12, gap: 12, flexWrap: 'wrap' }}
+                  >
+                    <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--deep)' }}>
+                      Trên chuyến bay có <b>{snapshot.activeRound.passengers.length} hành khách</b>{' '}
+                      — trong đó có <b>2 gián điệp</b>. Các Sứ giả hãy giải mã 2 mật báo trên điện
+                      thoại để khoanh vùng đúng 2 ghế!
+                    </p>
+                    <span className="ui-pill ui-pill-gold" style={{ fontSize: 14 }}>
+                      <GameIcon name="plane" size={15} />
+                      Đúng: +100 · Sai nhiễu động: −10%..20%
+                    </span>
+                  </div>
+                  <FlightCabinMap
+                    passengers={snapshot.activeRound.passengers}
+                    mode="projector"
+                  />
                 </div>
               )}
 
@@ -570,6 +605,66 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     <div className="feedback" style={{ fontSize: 15 }}>
                       <strong>Điểm nhấn giảng giải:</strong>
                       {snapshot.revealedRound.highlightNote}
+                    </div>
+                  </>
+                )}
+
+                {snapshot.revealedRound.kind === 'flight' && (
+                  <>
+                    <span className="eyebrow">CÔNG BỐ 2 GIÁN ĐIỆP · CHUYẾN BAY HÒA BÌNH</span>
+                    <h2 style={{ fontSize: 28, margin: '6px 0 12px' }}>
+                      {snapshot.revealedRound.title}
+                    </h2>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                      <span className="ui-pill ui-pill-green" style={{ fontSize: 14, padding: '6px 12px' }}>
+                        <GameIcon name="check" size={15} />
+                        Hoàn thành sứ mệnh (+100): {snapshot.revealedRound.caughtCount}/
+                        {snapshot.progress.competing}
+                      </span>
+                      <span className="ui-pill ui-pill-red" style={{ fontSize: 14, padding: '6px 12px' }}>
+                        <GameIcon name="shield-alert" size={15} />
+                        Gặp nhiễu động (−10%..20%): {snapshot.revealedRound.turbulenceCount}/
+                        {snapshot.progress.competing}
+                      </span>
+                    </div>
+                    <div className="flight-spy-reveal-strip" data-testid="projector-spy-strip">
+                      {snapshot.revealedRound.spyIds.map((sid, idx) => {
+                        const spy =
+                          snapshot.revealedRound?.kind === 'flight'
+                            ? snapshot.revealedRound.passengers.find((p) => p.passengerId === sid)
+                            : undefined
+                        const votes =
+                          snapshot.revealedRound?.kind === 'flight'
+                            ? (snapshot.revealedRound.suspectVoteCounts[sid] ?? 0)
+                            : 0
+                        return (
+                          <div key={sid} className="flight-spy-reveal-card">
+                            <span className="flight-spy-reveal-pill">
+                              <GameIcon name="shield-alert" size={12} />
+                              GIÁN ĐIỆP #{idx + 1} · GHẾ {spy?.seatCode ?? '??'}
+                            </span>
+                            <strong style={{ fontSize: 17, color: 'var(--deep)', display: 'block', marginTop: 4 }}>
+                              {spy?.displayName ?? sid}
+                            </strong>
+                            <span style={{ fontSize: 12.5, color: '#6b322c' }}>
+                              {spy?.cabinZone} · {spy?.luggage} · {spy?.route} ({votes} phiếu)
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <FlightCabinMap
+                      passengers={snapshot.revealedRound.passengers}
+                      mode="projector"
+                      revealedSpyIds={snapshot.revealedRound.spyIds}
+                      suspectVoteCounts={snapshot.revealedRound.suspectVoteCounts}
+                      compact
+                    />
+                    <div className="feedback ok" style={{ fontSize: 15, marginTop: 14 }}>
+                      <strong>
+                        Thông điệp đoàn kết: “{snapshot.revealedRound.targetSentence}”
+                      </strong>
+                      {snapshot.revealedRound.quizExplanation}
                     </div>
                   </>
                 )}

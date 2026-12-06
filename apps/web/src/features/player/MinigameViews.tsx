@@ -5,15 +5,19 @@ import {
   type BambooPublicView,
   type CommandAck,
   type CouncilPublicView,
+  type FlightPublicView,
   type PairsPublicView,
   type PlayerBambooRoundState,
   type PlayerCouncilRoundState,
+  type PlayerFlightActionCommand,
+  type PlayerFlightRoundState,
   type PlayerPairsRoundState,
 } from '../../../../../packages/contracts/index.ts'
 import { globalServerClock } from '../../realtime/clock.ts'
 import { createCommandId } from '../../realtime/client.ts'
 import { TimerBar } from '../../ui/TimerBar.tsx'
 import type { AudioController } from '../../ui/AudioController.ts'
+import { FlightCabinMap } from '../../ui/FlightCabinMap.tsx'
 import { GameIcon } from '../../ui/GameIcons.tsx'
 import { prefersReducedMotion, triggerFloatingPoints } from '../../ui/effects.ts'
 
@@ -965,6 +969,483 @@ export function BambooGameView({
               </b>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// =============================================================================
+// E4 · Chuyến bay Hòa bình · Truy tìm Gián điệp (Stage 2 Minigame, 75s)
+// =============================================================================
+
+export type FlightActionAckData = {
+  step: 1 | 2 | 3
+  stepSolved?: boolean
+  feedback?: string
+  clue1Unlocked: boolean
+  unlockedClue1: string | null
+  lockedWrongQuizOptions: number[]
+  clue2Unlocked: boolean
+  unlockedClue2: string | null
+  suspectIds: string[]
+  submitted: boolean
+}
+
+export interface FlightGameViewProps {
+  round: FlightPublicView
+  initialState: PlayerFlightRoundState | null
+  audio: AudioController
+  onSendAction: (
+    payload: Omit<PlayerFlightActionCommand, 'roomId'>,
+  ) => Promise<CommandAck<FlightActionAckData>>
+}
+
+export function FlightGameView({
+  round,
+  initialState,
+  audio,
+  onSendAction,
+}: FlightGameViewProps) {
+  const [unscrambleOrder, setUnscrambleOrder] = useState<string[]>(
+    () => initialState?.unscrambleOrder ?? [],
+  )
+  const [clue1Unlocked, setClue1Unlocked] = useState<boolean>(
+    () => initialState?.clue1Unlocked ?? false,
+  )
+  const [unlockedClue1, setUnlockedClue1] = useState<string | null>(
+    () => initialState?.unlockedClue1 ?? null,
+  )
+  const [lockedWrongQuiz, setLockedWrongQuiz] = useState<number[]>(
+    () => initialState?.lockedWrongQuizOptions ?? [],
+  )
+  const [clue2Unlocked, setClue2Unlocked] = useState<boolean>(
+    () => initialState?.clue2Unlocked ?? false,
+  )
+  const [unlockedClue2, setUnlockedClue2] = useState<string | null>(
+    () => initialState?.unlockedClue2 ?? null,
+  )
+  const [suspectIds, setSuspectIds] = useState<string[]>(() => initialState?.suspectIds ?? [])
+  const [submitted, setSubmitted] = useState<boolean>(() => initialState?.submitted ?? false)
+  const [busy, setBusy] = useState<boolean>(false)
+  const [statusMsg, setStatusMsg] = useState<string>('')
+  const [statusTone, setStatusTone] = useState<'info' | 'ok' | 'err'>('info')
+
+  useEffect(() => {
+    if (!initialState) return
+    if (initialState.clue1Unlocked) {
+      setClue1Unlocked(true)
+      setUnlockedClue1(initialState.unlockedClue1)
+    }
+    if (initialState.clue2Unlocked) {
+      setClue2Unlocked(true)
+      setUnlockedClue2(initialState.unlockedClue2)
+    }
+    if (initialState.lockedWrongQuizOptions.length > 0) {
+      setLockedWrongQuiz((prev) =>
+        Array.from(new Set([...prev, ...initialState.lockedWrongQuizOptions])),
+      )
+    }
+    if (initialState.submitted) {
+      setSubmitted(true)
+      setSuspectIds(initialState.suspectIds)
+    } else if (initialState.suspectIds.length > 0 && suspectIds.length === 0) {
+      setSuspectIds(initialState.suspectIds)
+    }
+  }, [initialState, suspectIds.length])
+
+  const tokenById = new Map(round.unscrambleTokens.map((t) => [t.id, t.text]))
+  const currentStep: 1 | 2 | 3 = clue1Unlocked ? (clue2Unlocked ? 3 : 2) : 1
+
+  const applyAck = (ack: CommandAck<FlightActionAckData>) => {
+    if (!ack.ok) {
+      setStatusTone('err')
+      setStatusMsg(ack.message ?? 'Không thể thực hiện thao tác lúc này.')
+      return
+    }
+    const d = ack.data
+    if (!d) return
+    setClue1Unlocked(d.clue1Unlocked)
+    setUnlockedClue1(d.unlockedClue1)
+    setLockedWrongQuiz(d.lockedWrongQuizOptions)
+    setClue2Unlocked(d.clue2Unlocked)
+    setUnlockedClue2(d.unlockedClue2)
+    setSuspectIds(d.suspectIds)
+    setSubmitted(d.submitted)
+    if (d.feedback) {
+      setStatusMsg(d.feedback)
+      setStatusTone(d.stepSolved === false ? 'err' : 'ok')
+    }
+    if (d.stepSolved === true) {
+      audio.play('correct')
+    } else if (d.stepSolved === false) {
+      audio.play('wrong')
+    }
+  }
+
+  const handleToggleWord = (id: string) => {
+    if (clue1Unlocked || submitted || busy) return
+    setUnscrambleOrder((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const handleCheckUnscramble = async () => {
+    if (busy || clue1Unlocked || unscrambleOrder.length !== round.unscrambleTokens.length) return
+    setBusy(true)
+    try {
+      const ack = await onSendAction({
+        roundId: round.roundId,
+        commandId: createCommandId('flight-u'),
+        action: 'solve_unscramble',
+        wordIds: unscrambleOrder,
+      })
+      applyAck(ack)
+    } catch {
+      setStatusTone('err')
+      setStatusMsg('Mạng đang chập chờn, vui lòng bấm kiểm tra lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleAnswerQuiz = async (optionIndex: number) => {
+    if (busy || !clue1Unlocked || clue2Unlocked || lockedWrongQuiz.includes(optionIndex)) return
+    setBusy(true)
+    try {
+      const ack = await onSendAction({
+        roundId: round.roundId,
+        commandId: createCommandId('flight-q'),
+        action: 'solve_quiz',
+        optionIndex,
+      })
+      applyAck(ack)
+    } catch {
+      setStatusTone('err')
+      setStatusMsg('Không gửi được câu trả lời, vui lòng thử lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleToggleSuspect = async (passengerId: string) => {
+    if (busy || submitted) return
+    const next = suspectIds.includes(passengerId)
+      ? suspectIds.filter((id) => id !== passengerId)
+      : suspectIds.length >= 2
+        ? [suspectIds[1]!, passengerId]
+        : [...suspectIds, passengerId]
+    setSuspectIds(next)
+    try {
+      const ack = await onSendAction({
+        roundId: round.roundId,
+        commandId: createCommandId('flight-s'),
+        action: 'save_suspects',
+        suspectIds: next,
+        submit: false,
+      })
+      if (ack.ok && ack.data) {
+        setSuspectIds(ack.data.suspectIds)
+      }
+    } catch {
+      // Keep local selection; final submit syncs again
+    }
+  }
+
+  const handleSubmitAccusation = async () => {
+    if (busy || submitted || !clue1Unlocked || !clue2Unlocked || suspectIds.length !== 2) return
+    setBusy(true)
+    try {
+      const ack = await onSendAction({
+        roundId: round.roundId,
+        commandId: createCommandId('flight-accuse'),
+        action: 'save_suspects',
+        suspectIds,
+        submit: true,
+      })
+      applyAck(ack)
+    } catch {
+      setStatusTone('err')
+      setStatusMsg('Không thể gửi hồ sơ chốt gián điệp, hãy thử lại.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const selectedNames = suspectIds
+    .map((id) => {
+      const p = round.passengers.find((x) => x.passengerId === id)
+      return p ? `${p.seatCode} · ${p.displayName}` : id
+    })
+    .join(' và ')
+
+  return (
+    <section className="screen quiz-screen">
+      <div className="flight-shell">
+        <div className="question-panel">
+          <div className="flight-mission-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <img src="/assets/flight.svg" alt="" width={54} height={54} style={{ flexShrink: 0 }} />
+              <div>
+                <span className="eyebrow">
+                  MINIGAME CHẶNG 2 · ĐÚNG +100 ĐIỂM · SAI NHIỄU ĐỘNG −10%..20%
+                </span>
+                <h2 style={{ margin: '4px 0 2px', color: 'var(--deep)' }}>{round.title}</h2>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                  Bạn là <b>Sứ giả Hòa bình</b>. Trên chuyến bay có{' '}
+                  <b>{round.passengers.length} hành khách</b>, trong đó có <b>2 gián điệp</b>.
+                </p>
+              </div>
+            </div>
+            <span className="ui-pill ui-pill-gold">
+              <GameIcon name="radar" size={14} />
+              Bước {currentStep}/3
+            </span>
+          </div>
+
+          <TimerBar deadlineMs={round.deadline} durationMs={round.durationMs} />
+
+          {/* 3-Step Investigation Stepper */}
+          <div className="flight-stepper" aria-label="Tiến độ điều tra">
+            <div
+              className={`flight-step-pill${clue1Unlocked ? ' is-done' : currentStep === 1 ? ' is-active' : ''}`}
+            >
+              <span className="flight-step-num">{clue1Unlocked ? '✓' : '1'}</span>
+              <span>Ghép câu mở Manh mối #1</span>
+            </div>
+            <div
+              className={`flight-step-pill${clue2Unlocked ? ' is-done' : currentStep === 2 ? ' is-active' : ''}`}
+            >
+              <span className="flight-step-num">{clue2Unlocked ? '✓' : '2'}</span>
+              <span>Hỏi đáp mở Manh mối #2</span>
+            </div>
+            <div
+              className={`flight-step-pill${submitted ? ' is-done' : currentStep === 3 ? ' is-active' : ''}`}
+            >
+              <span className="flight-step-num">{submitted ? '✓' : '3'}</span>
+              <span>Chốt 2 gián điệp ({suspectIds.length}/2)</span>
+            </div>
+          </div>
+
+          {/* Pinned Clues Dock */}
+          <div className="flight-clues-dock" aria-label="Hồ sơ manh mối đã thu thập">
+            <div
+              className={`flight-clue-card${clue1Unlocked ? ' is-unlocked' : ''}`}
+              data-testid="flight-clue-1"
+            >
+              <div className="flight-clue-title">
+                <GameIcon name={clue1Unlocked ? 'search' : 'lock'} size={13} />
+                <span>{clue1Unlocked ? 'Mật báo #1 đã giải mã' : 'Mật báo #1 · Đang khóa'}</span>
+              </div>
+              <div>
+                {clue1Unlocked && unlockedClue1
+                  ? unlockedClue1
+                  : 'Hoàn thành Thử thách 1 (Ghép câu đoàn kết quốc tế) để mở khóa đặc điểm Gián điệp #1.'}
+              </div>
+            </div>
+
+            <div
+              className={`flight-clue-card${clue2Unlocked ? ' is-unlocked' : ''}`}
+              data-testid="flight-clue-2"
+            >
+              <div className="flight-clue-title">
+                <GameIcon name={clue2Unlocked ? 'search' : 'lock'} size={13} />
+                <span>{clue2Unlocked ? 'Mật báo #2 đã giải mã' : 'Mật báo #2 · Đang khóa'}</span>
+              </div>
+              <div>
+                {clue2Unlocked && unlockedClue2
+                  ? unlockedClue2
+                  : 'Hoàn thành Thử thách 2 (Câu hỏi Tư tưởng Hồ Chí Minh) để mở khóa đặc điểm Gián điệp #2.'}
+              </div>
+            </div>
+          </div>
+
+          {/* Atomic live feedback region per ui-ux-pro-max WCAG guidance */}
+          {statusMsg && (
+            <div
+              role="status"
+              aria-atomic="true"
+              className={`feedback ${statusTone === 'err' ? 'err' : statusTone === 'ok' ? 'ok' : ''}`}
+              style={{ marginTop: 0, marginBottom: 14 }}
+            >
+              {statusMsg}
+            </div>
+          )}
+
+          {/* STEP 1 -> Challenge 1: Magnetic Word-Tile Sentence Unscrambler */}
+          {!clue1Unlocked && !submitted && (
+            <div className="flight-puzzle-box" data-testid="flight-challenge-1">
+              <span className="eyebrow">THỬ THÁCH 1/2 · GHÉP CÂU ĐOÀN KẾT QUỐC TẾ</span>
+              <h3 style={{ margin: '4px 0 4px', color: 'var(--deep)', fontSize: 17 }}>
+                Chạm từng thẻ từ theo đúng thứ tự để hoàn thiện thông điệp
+              </h3>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)' }}>
+                Chạm vào thẻ phía dưới để đưa lên khay câu, hoặc chạm thẻ trên khay để lấy lại.
+              </p>
+
+              <div
+                className="flight-word-tray"
+                data-testid="flight-word-tray"
+                aria-label="Khay câu đang ghép"
+              >
+                {unscrambleOrder.length === 0 ? (
+                  <span style={{ fontSize: 13, color: 'var(--muted)', fontStyle: 'italic' }}>
+                    Chọn lần lượt {round.unscrambleTokens.length} cụm từ bên dưới để ghép câu...
+                  </span>
+                ) : (
+                  unscrambleOrder.map((id, idx) => (
+                    <button
+                      key={`placed-${id}`}
+                      type="button"
+                      className="flight-word-tile is-placed"
+                      onClick={() => handleToggleWord(id)}
+                    >
+                      <span style={{ fontSize: 11, opacity: 0.7 }}>{idx + 1}.</span>
+                      <span>{tokenById.get(id) ?? id}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <div className="flight-word-bank" aria-label="Kho cụm từ bị xáo trộn">
+                {round.unscrambleTokens.map((tok) => {
+                  const used = unscrambleOrder.includes(tok.id)
+                  return (
+                    <button
+                      key={tok.id}
+                      type="button"
+                      data-testid={`flight-word-${tok.id}`}
+                      className={`flight-word-tile${used ? ' is-used' : ''}`}
+                      disabled={used || busy}
+                      onClick={() => handleToggleWord(tok.id)}
+                    >
+                      {tok.text}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  data-testid="flight-check-unscramble-btn"
+                  className="primary-btn"
+                  disabled={busy || unscrambleOrder.length !== round.unscrambleTokens.length}
+                  onClick={() => void handleCheckUnscramble()}
+                >
+                  <GameIcon name="check" size={15} />
+                  GIẢI MÃ MANH MỐI #1 →
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  disabled={busy || unscrambleOrder.length === 0}
+                  onClick={() => setUnscrambleOrder((prev) => prev.slice(0, -1))}
+                >
+                  Xóa từ cuối
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  disabled={busy || unscrambleOrder.length === 0}
+                  onClick={() => setUnscrambleOrder([])}
+                >
+                  Xếp lại
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2 -> Challenge 2: HCM International Solidarity Question */}
+          {clue1Unlocked && !clue2Unlocked && !submitted && (
+            <div className="flight-puzzle-box" data-testid="flight-challenge-2">
+              <span className="eyebrow">THỬ THÁCH 2/2 · TƯ TƯỞNG HỒ CHÍ MINH VỀ ĐOÀN KẾT QUỐC TẾ</span>
+              <h3 style={{ margin: '6px 0 8px', color: 'var(--deep)', fontSize: 17, lineHeight: 1.45 }}>
+                {round.quizPrompt}
+              </h3>
+              <div className="flight-quiz-options">
+                {round.quizOptions.map((opt, idx) => {
+                  const isWrong = lockedWrongQuiz.includes(idx)
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      data-testid={`flight-quiz-opt-${idx}`}
+                      className={`flight-quiz-opt${isWrong ? ' is-wrong' : ''}`}
+                      disabled={busy || isWrong}
+                      onClick={() => void handleAnswerQuiz(idx)}
+                    >
+                      <span className="letter" style={{ flexShrink: 0, marginRight: 0 }}>
+                        {'ABCD'[idx]}
+                      </span>
+                      <span>{opt}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3 -> 2D Cabin Seat Map & Final Accusation */}
+          {submitted ? (
+            <div className="feedback ok" data-testid="flight-submitted-banner">
+              <strong>✓ Đã khóa hồ sơ truy bắt 2 gián điệp!</strong>
+              Bạn đã chỉ điểm: <b>{selectedNames}</b>. Chờ máy bay hạ cánh để công bố danh tính thật
+              của 2 gián điệp!
+            </div>
+          ) : (
+            <div style={{ marginTop: 14 }}>
+              <div className="ui-row-between" style={{ marginBottom: 8 }}>
+                <span className="eyebrow" style={{ margin: 0 }}>
+                  {clue1Unlocked && clue2Unlocked
+                    ? 'BƯỚC 3 · ĐỐI CHIẾU 2 MẬT BÁO & CHỌN ĐÚNG 2 GIÁN ĐIỆP'
+                    : 'SƠ ĐỒ HÀNH KHÁCH TRÊN CHUYẾN BAY (XEM TRƯỚC)'}
+                </span>
+                <span
+                  role="status"
+                  aria-atomic="true"
+                  className="ui-pill ui-pill-red"
+                  style={{ fontSize: 12 }}
+                >
+                  Đã chọn {suspectIds.length}/2 nghi phạm
+                </span>
+              </div>
+
+              <FlightCabinMap
+                passengers={round.passengers}
+                mode="detective"
+                selectedSuspectIds={suspectIds}
+                disabled={submitted}
+                onToggleSuspect={(pid) => void handleToggleSuspect(pid)}
+              />
+
+              <div className="flight-accuse-bar">
+                <div style={{ fontSize: 13, color: 'var(--deep)', fontWeight: 700 }}>
+                  {!clue1Unlocked || !clue2Unlocked ? (
+                    <span>Hoàn thành đủ 2 thử thách phía trên để kích hoạt nút chốt gián điệp.</span>
+                  ) : suspectIds.length === 2 ? (
+                    <span>
+                      Nghi phạm đang chọn: <b>{selectedNames}</b>
+                    </span>
+                  ) : (
+                    <span>
+                      Hãy lọc theo Khoang / Hành lý / Tuyến bay để chọn đủ <b>2 hành khách</b> khớp
+                      2 mật báo.
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="flight-submit-btn"
+                  className="primary-btn"
+                  disabled={busy || !clue1Unlocked || !clue2Unlocked || suspectIds.length !== 2}
+                  onClick={() => void handleSubmitAccusation()}
+                >
+                  <GameIcon name="shield-alert" size={15} />
+                  CHỐT DANH TÍNH 2 GIÁN ĐIỆP →
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { io as ioClient } from 'socket.io-client'
 import { createDatabaseAdapter } from '../../apps/server/src/storage/db.ts'
 import { MIGRATIONS, runMigrations } from '../../apps/server/src/storage/migrations.ts'
-import { seedDatabase } from '../../apps/server/src/storage/seed.ts'
+import { loadBundledContent, seedDatabase } from '../../apps/server/src/storage/seed.ts'
 import { EngineError, GameEngine } from '../../apps/server/src/engine.ts'
 import { createAppServer } from '../../apps/server/src/http.ts'
 
@@ -49,7 +49,12 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
     const db = await createDatabaseAdapter('pglite://memory')
     try {
       const firstMig = await runMigrations(db, 1000)
-      assert.deepEqual(firstMig, ['001_initial_schema', '002_bamboo_rank_policy', '003_admin_display_name'])
+      assert.deepEqual(firstMig, [
+        '001_initial_schema',
+        '002_bamboo_rank_policy',
+        '003_admin_display_name',
+        '004_flight_minigame_score',
+      ])
       const secondMig = await runMigrations(db, 2000)
       assert.equal(secondMig.length, 0)
 
@@ -77,11 +82,15 @@ describe('B1 · Migrations, Constraints, and Idempotent Versioned Seed', () => {
         db.query<{ is_locked: boolean }>('SELECT is_locked FROM game_versions WHERE version = $1', [
           'hcm202-v1',
         ]),
+        db.query<{ is_locked: boolean }>('SELECT is_locked FROM game_versions WHERE version = $1', [
+          'hcm202-v2',
+        ]),
       ])
       assert.equal(counts[0].rows[0]?.cnt, 5)
       assert.equal(counts[1].rows[0]?.cnt, 15)
       assert.equal(counts[2].rows[0]?.cnt, 60)
       assert.equal(counts[3].rows[0]?.is_locked, true)
+      assert.equal(counts[4].rows[0]?.is_locked, true)
     } finally {
       await db.close()
     }
@@ -517,8 +526,8 @@ describe('C1, C3, C4 · State Machine, Concurrent Host Tabs, Deadline Boundary, 
   })
 })
 
-describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/Socket Isolation', () => {
-  for (const bambooRanked of [true, false]) it(`plays 18 rounds with 50 students (bamboo ranked: ${bambooRanked})`, async () => {
+describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/Socket Isolation', () => {
+  for (const bambooRanked of [true, false]) it(`plays 19 rounds with 50 students (bamboo ranked: ${bambooRanked})`, async () => {
     const env = await createTestEnv(undefined, bambooRanked)
     const app = createAppServer({ engine: env.engine, rateLimitScale: 10 })
     await new Promise<void>((res) => app.httpServer.listen(0, '127.0.0.1', () => res()))
@@ -744,6 +753,89 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
           env.advance(30_000)
           await env.engine.processDueTimers()
           snap = await stepHost('next', 'after-pairs-reveal')
+        } else if (stageIdx === 1) {
+          // Minigame 2: Peace Flight Spy Hunt (50 passengers, 2 spies!)
+          assert.equal(snap.phase, 'minigame')
+          assert.equal(snap.activeRound?.kind, 'flight')
+          const flightRound = snap.activeRound!
+          assert.equal(flightRound.passengers.length, 50)
+
+          const v2Cfg = loadBundledContent('hcm202-v2').minigames.flight!
+          const tokenTextSet = new Set(flightRound.unscrambleTokens.map((t) => t.text))
+          const matchedPool = v2Cfg.unscramblePool.find((u) =>
+            u.tokens.every((t) => tokenTextSet.has(t)),
+          )!
+          const usedTokenIds = new Set<string>()
+          const solvedWordIds = matchedPool.tokens.map((txt) => {
+            const found = flightRound.unscrambleTokens.find(
+              (t) => t.text === txt && !usedTokenIds.has(t.id),
+            )!
+            usedTokenIds.add(found.id)
+            return found.id
+          })
+          const matchedQuiz = v2Cfg.quizPool.find((q) => q.prompt === flightRound.quizPrompt)!
+
+          // P1 cannot skip to quiz before solving unscramble
+          const skipQuiz = await env.engine.submitFlightAction(p1.participantId, {
+            roomId: created.roomId,
+            roundId: flightRound.roundId,
+            commandId: `c-${cmdSeq++}`,
+            action: 'solve_quiz',
+            optionIndex: matchedQuiz.correctIndex,
+          })
+          assert.equal(skipQuiz.ok, false)
+          assert.equal(skipQuiz.code, 'PUZZLE_LOCKED')
+
+          // P1 solves Challenge 1 (unscramble) -> unlocks Clue 1
+          const uAck = await env.engine.submitFlightAction(p1.participantId, {
+            roomId: created.roomId,
+            roundId: flightRound.roundId,
+            commandId: `c-${cmdSeq++}`,
+            action: 'solve_unscramble',
+            wordIds: solvedWordIds,
+          })
+          assert.equal(uAck.ok, true)
+          assert.equal(uAck.data?.clue1Unlocked, true)
+          assert.ok(uAck.data?.unlockedClue1)
+
+          // P1 solves Challenge 2 (HCM quiz) -> unlocks Clue 2
+          const qAck = await env.engine.submitFlightAction(p1.participantId, {
+            roomId: created.roomId,
+            roundId: flightRound.roundId,
+            commandId: `c-${cmdSeq++}`,
+            action: 'solve_quiz',
+            optionIndex: matchedQuiz.correctIndex,
+          })
+          assert.equal(qAck.ok, true)
+          assert.equal(qAck.data?.clue2Unlocked, true)
+          assert.ok(qAck.data?.unlockedClue2)
+
+          // Deduce both spies uniquely from unlockedClue1 & unlockedClue2
+          const c1 = uAck.data!.unlockedClue1!
+          const c2 = qAck.data!.unlockedClue2!
+          const spy1 = flightRound.passengers.find(
+            (p) => c1.includes(p.cabinZone) && c1.includes(`"${p.luggage}"`) && c1.includes(p.route),
+          )!
+          const spy2 = flightRound.passengers.find(
+            (p) => c2.includes(p.cabinZone) && c2.includes(`"${p.luggage}"`) && c2.includes(p.route),
+          )!
+          assert.ok(spy1 && spy2 && spy1.passengerId !== spy2.passengerId)
+
+          const accuseAck = await env.engine.submitFlightAction(p1.participantId, {
+            roomId: created.roomId,
+            roundId: flightRound.roundId,
+            commandId: `c-${cmdSeq++}`,
+            action: 'save_suspects',
+            suspectIds: [spy1.passengerId, spy2.passengerId],
+            submit: true,
+          })
+          assert.equal(accuseAck.ok, true)
+          assert.equal(accuseAck.data?.submitted, true)
+
+          // Tied players time out (their totalScore at Stage 2 is 0, so 10%..20% deduction stays 0 & keeps tie)
+          env.advance(75_000)
+          await env.engine.processDueTimers()
+          snap = await stepHost('next', 'after-flight-reveal')
         } else if (stageIdx === 2) {
           assert.equal(snap.phase, 'minigame')
           assert.equal(snap.activeRound?.kind, 'council')
@@ -874,18 +966,20 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
 
       assert.equal(p1End.self.quizScore, 1770)
       assert.equal(p1End.self.pairsScore, 100)
+      assert.equal(p1End.self.flightScore, 100)
       assert.equal(p1End.self.councilScore, 100)
       assert.equal(p1End.self.bambooTechScore, 600)
       const bambooScore = bambooRanked ? 100 : 0
       assert.equal(p1End.bambooRanked, bambooRanked)
       assert.equal(p1End.self.bambooScore, bambooScore)
-      assert.equal(p1End.self.totalScore, 1970 + bambooScore)
+      assert.equal(p1End.self.totalScore, 2070 + bambooScore)
       assert.equal(p1End.self.rank, 1)
       assert.deepEqual(p1End.self.earnedBadges, [0, 1, 2, 3, 4])
       assert.equal(p1End.self.straightestBambooWinner, true)
 
       // P2 and P3 have identical scores -> both Rank #2!
       assert.equal(p2End.self.quizScore, -110)
+      assert.equal(p2End.self.flightScore, 0)
       assert.equal(p2End.self.totalScore, p3End.self.totalScore)
       assert.equal(p2End.self.rank, 2)
       assert.equal(p3End.self.rank, 2)
@@ -898,11 +992,196 @@ describe('D1–E3 & F1 · Full 18-Round Journey (15 Quiz + 3 Minigames) & HTTP/S
       const csvText = await csvRes.text()
       assert.equal(csvText.trimEnd().split(/\r?\n/).length, 51)
       assert.ok(csvText.trimEnd().endsWith(bambooRanked ? ',Tính điểm' : ',Luyện tập'))
-      assert.ok(csvText.includes(`SV300001,Nguyễn Minh Quân,1770,100,100,600,${bambooScore},${1970 + bambooScore}`))
-      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,'-110,50,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
-      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,'-110,50,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
+      assert.ok(csvText.includes(`SV300001,Nguyễn Minh Quân,1770,100,100,100,600,${bambooScore},${2070 + bambooScore}`))
+      assert.ok(csvText.includes(`2,SV300002,Phạm Bảo Ngọc,'-110,50,0,60,${p2End.self.bambooTechScore},${p2End.self.bambooScore},${p2End.self.totalScore}`))
+      assert.ok(csvText.includes(`2,SV300003,Hoàng Gia Huy,'-110,50,0,60,${p3End.self.bambooTechScore},${p3End.self.bambooScore},${p3End.self.totalScore}`))
     } finally {
       await app.close()
+      await env.cleanup()
+    }
+  })
+
+  it('applies deterministic 10%-20% turbulence penalty on positive scores and pads small rooms to 5 passengers', async () => {
+    const env = await createTestEnv()
+    try {
+      const host = await env.engine.loginHost('host1', 'pw1')
+      const { roomId, pin } = await env.engine.createRoom(host.hostId, {
+        title: 'Phòng Chuyến Bay 2 Sinh Viên',
+        questionDurationSec: 15,
+      })
+      const p1 = await env.engine.joinRoom({ pin, displayName: 'Lê An', mssv: 'SV400001' })
+      const p2 = await env.engine.joinRoom({ pin, displayName: 'Trần Bình', mssv: 'SV400002' })
+
+      const stepHost = async (action: 'start' | 'next', cmdId: string) => {
+        const s = await env.engine.getHostSnapshot(host.hostId, roomId)
+        const r = await env.engine.handleHostCommand(host.hostId, {
+          roomId,
+          commandId: cmdId,
+          expectedVersion: s.roomVersion,
+          action,
+        })
+        assert.equal(r.ack.ok, true)
+        return r.snapshot
+      }
+
+      const contentCheck = await env.db.query<{ global_index: number; correct_index: number }>(
+        'SELECT global_index, correct_index FROM questions WHERE game_version = $1 ORDER BY global_index ASC',
+        ['hcm202-v1'],
+      )
+      const correctByGlobal = new Map(
+        contentCheck.rows.map((r) => [Number(r.global_index), Number(r.correct_index)]),
+      )
+
+      await stepHost('start', 'st-1')
+      env.advance(3000)
+      await env.engine.processDueTimers()
+
+      let seq = 1
+      for (let stageIdx = 0; stageIdx <= 1; stageIdx++) {
+        let snap = await stepHost('next', `f-s${stageIdx}-q0`)
+        for (let q = 0; q < 3; q++) {
+          const rd = snap.activeRound!
+          assert.equal(rd.kind, 'question')
+          const rightOpt = correctByGlobal.get(rd.globalQuestionIndex)!
+          await env.engine.submitQuizAnswer(p1.participantId, {
+            roomId,
+            roundId: rd.roundId,
+            optionIndex: rightOpt,
+            commandId: `fq-${seq++}`,
+          })
+          await env.engine.submitQuizAnswer(p2.participantId, {
+            roomId,
+            roundId: rd.roundId,
+            optionIndex: rightOpt,
+            commandId: `fq-${seq++}`,
+          })
+          snap = await stepHost('next', `f-s${stageIdx}-after-q${q}`)
+        }
+        // Milestone -> minigame
+        snap = await stepHost('next', `f-s${stageIdx}-mini`)
+        if (stageIdx === 0) {
+          assert.equal(snap.activeRound?.kind, 'pairs')
+          const rdId = snap.activeRound!.roundId
+          for (const pid of [p1.participantId, p2.participantId]) {
+            await env.engine.submitMinigameDraft(pid, {
+              roomId,
+              roundId: rdId,
+              commandId: `fp-${seq++}`,
+              draftVersion: 1,
+              submit: true,
+              pairs: { P1: 'S2', P2: 'S4', P3: 'S1', P4: 'S3' },
+            })
+          }
+          await stepHost('next', 'f-after-pairs')
+        } else {
+          assert.equal(snap.activeRound?.kind, 'flight')
+          const fr = snap.activeRound!
+          assert.equal(fr.passengers.length, 5)
+          assert.equal(fr.passengers.filter((x) => x.isNpc).length, 3)
+
+          const beforeP1 = (await env.engine.getPlayerSnapshot(roomId, p1.participantId)).self.totalScore
+          const beforeP2 = (await env.engine.getPlayerSnapshot(roomId, p2.participantId)).self.totalScore
+          assert.ok(beforeP1 > 500 && beforeP2 > 500)
+
+          const v2Cfg = loadBundledContent('hcm202-v2').minigames.flight!
+          const tokenTextSet = new Set(fr.unscrambleTokens.map((t) => t.text))
+          const matchedPool = v2Cfg.unscramblePool.find((u) =>
+            u.tokens.every((t) => tokenTextSet.has(t)),
+          )!
+          const usedIds = new Set<string>()
+          const solvedWordIds = matchedPool.tokens.map((txt) => {
+            const found = fr.unscrambleTokens.find((t) => t.text === txt && !usedIds.has(t.id))!
+            usedIds.add(found.id)
+            return found.id
+          })
+          const matchedQuiz = v2Cfg.quizPool.find((q) => q.prompt === fr.quizPrompt)!
+
+          // Both solve Challenge 1 & 2
+          const u1 = await env.engine.submitFlightAction(p1.participantId, {
+            roomId,
+            roundId: fr.roundId,
+            commandId: `fu1-${seq++}`,
+            action: 'solve_unscramble',
+            wordIds: solvedWordIds,
+          })
+          const q1 = await env.engine.submitFlightAction(p1.participantId, {
+            roomId,
+            roundId: fr.roundId,
+            commandId: `fq1-${seq++}`,
+            action: 'solve_quiz',
+            optionIndex: matchedQuiz.correctIndex,
+          })
+          await env.engine.submitFlightAction(p2.participantId, {
+            roomId,
+            roundId: fr.roundId,
+            commandId: `fu2-${seq++}`,
+            action: 'solve_unscramble',
+            wordIds: solvedWordIds,
+          })
+          await env.engine.submitFlightAction(p2.participantId, {
+            roomId,
+            roundId: fr.roundId,
+            commandId: `fq2-${seq++}`,
+            action: 'solve_quiz',
+            optionIndex: matchedQuiz.correctIndex,
+          })
+
+          const c1 = u1.data!.unlockedClue1!
+          const c2 = q1.data!.unlockedClue2!
+          const spy1 = fr.passengers.find(
+            (p) => c1.includes(p.cabinZone) && c1.includes(`"${p.luggage}"`) && c1.includes(p.route),
+          )!
+          const spy2 = fr.passengers.find(
+            (p) => c2.includes(p.cabinZone) && c2.includes(`"${p.luggage}"`) && c2.includes(p.route),
+          )!
+          const nonSpies = fr.passengers.filter(
+            (p) => p.passengerId !== spy1.passengerId && p.passengerId !== spy2.passengerId,
+          )
+
+          // P1 accuses right spies (+100); P2 accuses 2 innocent passengers (-10%..-20%)
+          await env.engine.submitFlightAction(p1.participantId, {
+            roomId,
+            roundId: fr.roundId,
+            commandId: `fa1-${seq++}`,
+            action: 'save_suspects',
+            suspectIds: [spy1.passengerId, spy2.passengerId],
+            submit: true,
+          })
+          await env.engine.submitFlightAction(p2.participantId, {
+            roomId,
+            roundId: fr.roundId,
+            commandId: `fa2-${seq++}`,
+            action: 'save_suspects',
+            suspectIds: [nonSpies[0]!.passengerId, nonSpies[1]!.passengerId],
+            submit: true,
+          })
+
+          const afterP1 = await env.engine.getPlayerSnapshot(roomId, p1.participantId)
+          const afterP2 = await env.engine.getPlayerSnapshot(roomId, p2.participantId)
+          assert.equal(afterP1.phase, 'reveal')
+          assert.equal(afterP1.self.flightScore, 100)
+          assert.equal(afterP1.self.totalScore, beforeP1 + 100)
+
+          assert.ok(afterP2.self.flightScore < 0)
+          const deducted = beforeP2 - afterP2.self.totalScore
+          assert.equal(deducted, -afterP2.self.flightScore)
+          assert.ok(deducted >= Math.round(beforeP2 * 0.1) && deducted <= Math.round(beforeP2 * 0.2))
+
+          // Strict DB total_score === SUM(round_results.awarded_points) audit!
+          const audit = await env.db.query<{ cnt: number }>(`
+            SELECT COUNT(*)::int AS cnt
+            FROM participants p
+            LEFT JOIN (
+              SELECT participant_id, COALESCE(SUM(awarded_points), 0)::int AS sum_pts
+              FROM round_results
+              GROUP BY participant_id
+            ) rr ON rr.participant_id = p.id
+            WHERE p.room_id = $1 AND p.total_score <> COALESCE(rr.sum_pts, 0)
+          `, [roomId])
+          assert.equal(audit.rows[0]?.cnt, 0)
+        }
+      }
+    } finally {
       await env.cleanup()
     }
   })

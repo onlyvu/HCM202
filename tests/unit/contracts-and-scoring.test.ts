@@ -19,12 +19,16 @@ import {
   scoreQuizTimeout,
 } from '../../apps/server/src/scoring/quiz.ts'
 import {
+  buildFlightRoundSchedule,
   convertBambooTechPoints,
   createBambooSchedule,
   scoreBambooCoordinate,
   scoreCouncilSubmission,
+  scoreFlightSubmission,
   scorePairsSubmission,
+  verifyFlightUnscramble,
 } from '../../apps/server/src/scoring/minigames.ts'
+import { loadBundledContent } from '../../apps/server/src/storage/seed.ts'
 import {
   buildPodiumGroups,
   computeCompetitionLeaderboard,
@@ -80,6 +84,22 @@ describe('A3 · Role Snapshot Safety & Answer/MSSV Stripping', () => {
     ;(leakedHost.participants[0] as unknown as Record<string, unknown>).sessionHash = 'abc123'
     assert.throws(
       () => assertRoleSnapshotSafety(leakedHost),
+      ContractSecurityViolationError,
+    )
+  })
+
+  it('rejects spyIds or revealedClues leaked while flight minigame is open', () => {
+    const leakedScreen = structuredClone(FIXTURE_PROJECTOR_OPEN_QUESTION) as unknown as Record<
+      string,
+      unknown
+    >
+    leakedScreen.phase = 'minigame'
+    leakedScreen.activeRound = {
+      kind: 'flight',
+      spyIds: ['p-1', 'p-2'],
+    }
+    assert.throws(
+      () => assertRoleSnapshotSafety(leakedScreen as unknown as ProjectorRoomSnapshot),
       ContractSecurityViolationError,
     )
   })
@@ -168,6 +188,112 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
     assert.equal(convertBambooTechPoints(303), 51) // round(303/6 = 50.5) = 51
   })
 
+  it('builds unique deterministic Peace Flight manifests (2 -> 5 NPC padded, 50 -> 50 unique) and scores +100 or -10%..20%', () => {
+    const v2 = loadBundledContent('hcm202-v2')
+    const cfg = v2.minigames.flight!
+
+    // Small room (2 real students) pads to 5 passengers with neutral NPCs
+    const small = buildFlightRoundSchedule(
+      'room-small:r8',
+      [
+        { passengerId: 'p1', displayName: 'An', online: true },
+        { passengerId: 'p2', displayName: 'Bình', online: true },
+      ],
+      cfg,
+    )
+    assert.equal(small.passengers.length, 5)
+    assert.equal(small.passengers.filter((p) => p.isNpc).length, 3)
+    assert.notEqual(small.spyIds[0], small.spyIds[1])
+
+    // Full 50-student classroom: all 50 (cabinZone, luggage, route) triples must be strictly unique!
+    const fifty = Array.from({ length: 50 }, (_, i) => ({
+      passengerId: `p-${i + 1}`,
+      displayName: `Sinh viên ${i + 1}`,
+      online: true,
+    }))
+    const big = buildFlightRoundSchedule('room-50:r8', fifty, cfg)
+    assert.equal(big.passengers.length, 50)
+    const uniqueTuples = new Set(big.passengers.map((p) => `${p.cabinZone}|${p.luggage}|${p.route}`))
+    assert.equal(uniqueTuples.size, 50)
+
+    // Verify clue1 and clue2 uniquely pinpoint spy1 and spy2 among all 50 passengers
+    const matchesClue1 = big.passengers.filter(
+      (p) => big.clue1.includes(p.cabinZone) && big.clue1.includes(`"${p.luggage}"`) && big.clue1.includes(p.route),
+    )
+    const matchesClue2 = big.passengers.filter(
+      (p) => big.clue2.includes(p.cabinZone) && big.clue2.includes(`"${p.luggage}"`) && big.clue2.includes(p.route),
+    )
+    assert.equal(matchesClue1.length, 1)
+    assert.equal(matchesClue1[0]!.passengerId, big.spyIds[0])
+    assert.equal(matchesClue2.length, 1)
+    assert.equal(matchesClue2[0]!.passengerId, big.spyIds[1])
+
+    // Unscramble verification
+    const solvedIds = big.targetSentence.split(' ').length > 0
+      ? cfg.unscramblePool
+          .find((u) => u.id === big.unscrambleId)!
+          .tokens.map((txt) => big.unscrambleTokens.find((t) => t.text === txt)!.id)
+      : []
+    assert.equal(verifyFlightUnscramble(solvedIds, big.unscrambleTokens, big.targetSentence), true)
+    assert.equal(
+      verifyFlightUnscramble([...solvedIds].reverse(), big.unscrambleTokens, big.targetSentence),
+      false,
+    )
+
+    // Scoring: exact 2 spies (either order) -> +100
+    const right1 = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p1',
+      submittedSuspectIds: [big.spyIds[1], big.spyIds[0]],
+      spyIds: big.spyIds,
+      cluesCompleted: true,
+      currentTotalScore: 500,
+    })
+    assert.equal(right1.caughtSpies, true)
+    assert.equal(right1.awardedPoints, 100)
+    assert.equal(right1.newTotalScore, 600)
+
+    // Scoring: wrong accusation -> deterministic 10%..20% deduction on currentTotalScore
+    const wrong1 = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p2',
+      submittedSuspectIds: [big.spyIds[0], 'non-spy'],
+      spyIds: big.spyIds,
+      cluesCompleted: true,
+      currentTotalScore: 500,
+    })
+    const wrong1Again = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p2',
+      submittedSuspectIds: [big.spyIds[0], 'non-spy'],
+      spyIds: big.spyIds,
+      cluesCompleted: true,
+      currentTotalScore: 500,
+    })
+    assert.equal(wrong1.caughtSpies, false)
+    assert.ok(wrong1.penaltyPercent >= 10 && wrong1.penaltyPercent <= 20)
+    assert.equal(wrong1.penaltyPoints, Math.round((500 * wrong1.penaltyPercent) / 100))
+    assert.equal(wrong1.awardedPoints, -wrong1.penaltyPoints)
+    assert.equal(wrong1.newTotalScore, 500 - wrong1.penaltyPoints)
+    assert.deepEqual(wrong1, wrong1Again)
+
+    // Scoring: zero score stays floored at 0
+    const zeroPenalty = scoreFlightSubmission({
+      roomId: 'r1',
+      roundId: 'rd8',
+      participantId: 'p3',
+      submittedSuspectIds: [],
+      spyIds: big.spyIds,
+      cluesCompleted: false,
+      currentTotalScore: 0,
+    })
+    assert.equal(zeroPenalty.awardedPoints, 0)
+    assert.equal(zeroPenalty.newTotalScore, 0)
+  })
+
   it('computes competition ranks 1, 2, 2, 4 with joinOrder tie-breaking and podium groups', () => {
     const board = computeCompetitionLeaderboard([
       {
@@ -177,6 +303,7 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
         totalScore: 500,
         quizScore: 500,
         pairsScore: 0,
+        flightScore: 0,
         councilScore: 0,
         bambooScore: 0,
         bambooTechScore: 0,
@@ -192,6 +319,7 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
         totalScore: 600,
         quizScore: 600,
         pairsScore: 0,
+        flightScore: 0,
         councilScore: 0,
         bambooScore: 0,
         bambooTechScore: 580,
@@ -207,6 +335,7 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
         totalScore: 500,
         quizScore: 500,
         pairsScore: 0,
+        flightScore: 0,
         councilScore: 0,
         bambooScore: 0,
         bambooTechScore: 0,
@@ -222,6 +351,7 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
         totalScore: 420,
         quizScore: 420,
         pairsScore: 0,
+        flightScore: 0,
         councilScore: 0,
         bambooScore: 0,
         bambooTechScore: 0,
@@ -286,10 +416,11 @@ describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', 
           displayName: '=EvilName, "Jr"',
           quizScore: 1500,
           pairsScore: 100,
+          flightScore: 100,
           councilScore: 100,
           bambooTechScore: 600,
           bambooScore: 100,
-          totalScore: 1800,
+          totalScore: 1900,
           maxCombo: 15,
           isCompeting: true,
           kicked: false,

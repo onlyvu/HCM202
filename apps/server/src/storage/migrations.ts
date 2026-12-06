@@ -236,6 +236,10 @@ export const MIGRATIONS: ReadonlyArray<MigrationDef> = [
     id: '003_admin_display_name',
     sql: "UPDATE hosts SET display_name = 'Quản trị viên HCM202' WHERE display_name = 'Giảng viên HCM202'",
   },
+  {
+    id: '004_flight_minigame_score',
+    sql: 'ALTER TABLE participants ADD COLUMN IF NOT EXISTS flight_score INTEGER NOT NULL DEFAULT 0',
+  },
 ]
 
 export async function runMigrations(

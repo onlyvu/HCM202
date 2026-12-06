@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react'
-import type { PublicRankEntry, StageSummary } from '../../../../../packages/contracts/index.ts'
+import type {
+  FlightPassengerPublic,
+  PublicRankEntry,
+  StageSummary,
+} from '../../../../../packages/contracts/index.ts'
 import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
 import { BambooForestCanvas } from '../../ui/BambooForestCanvas.tsx'
+import { FlightCabinMap } from '../../ui/FlightCabinMap.tsx'
 import { ExplorerAvatar, GameIcon, StageBadge, type GameIconName } from '../../ui/GameIcons.tsx'
 import { QrCodeCard } from '../../ui/QrCodeCard.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { StageMap } from '../../ui/StageMap.tsx'
 import { triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
 
-export type PreviewSceneId = 'lobby' | 'map' | 'quiz' | 'bamboo' | 'podium'
+export type PreviewSceneId = 'lobby' | 'map' | 'quiz' | 'flight' | 'bamboo' | 'podium'
 type PreviewViewport = 'projector' | 'split' | 'phone'
 
 const PREVIEW_STAGES: StageSummary[] = [
@@ -96,6 +101,7 @@ const DEMO_PODIUM_TOP: PublicRankEntry[] = [
     totalScore: 1840,
     quizScore: 1560,
     pairsScore: 100,
+    flightScore: 100,
     councilScore: 100,
     bambooScore: 80,
     bambooTechScore: 480,
@@ -117,6 +123,7 @@ const DEMO_PODIUM_TOP: PublicRankEntry[] = [
     totalScore: 1795,
     quizScore: 1525,
     pairsScore: 100,
+    flightScore: 100,
     councilScore: 100,
     bambooScore: 70,
     bambooTechScore: 420,
@@ -138,6 +145,7 @@ const DEMO_PODIUM_TOP: PublicRankEntry[] = [
     totalScore: 1720,
     quizScore: 1460,
     pairsScore: 100,
+    flightScore: 0,
     councilScore: 60,
     bambooScore: 100,
     bambooTechScore: 585,
@@ -154,10 +162,64 @@ const DEMO_PODIUM_TOP: PublicRankEntry[] = [
   },
 ]
 
+const DEMO_FLIGHT_PASSENGERS: FlightPassengerPublic[] = [
+  {
+    passengerId: 'demo-p1',
+    displayName: 'Nguyễn Minh Quân',
+    seatCode: '1A',
+    cabinZone: 'Khoang Đầu',
+    luggage: 'Cặp da nâu',
+    route: 'Hà Nội – New Delhi',
+    isNpc: false,
+    online: true,
+  },
+  {
+    passengerId: 'demo-p2',
+    displayName: 'Trần Thảo Vy',
+    seatCode: '1B',
+    cabinZone: 'Khoang Đầu',
+    luggage: 'Ống quyển bản đồ',
+    route: 'Hà Nội – Paris',
+    isNpc: false,
+    online: true,
+  },
+  {
+    passengerId: 'demo-p3',
+    displayName: 'Lê Gia Huy',
+    seatCode: '2A',
+    cabinZone: 'Khoang Cánh Trước',
+    luggage: 'Vali bạc',
+    route: 'Hà Nội – Cairo',
+    isNpc: false,
+    online: true,
+  },
+  {
+    passengerId: 'demo-p4',
+    displayName: 'Phạm Ngọc Anh',
+    seatCode: '3A',
+    cabinZone: 'Khoang Cánh Sau',
+    luggage: 'Hộp đàn gỗ',
+    route: 'Hà Nội – Geneva',
+    isNpc: false,
+    online: true,
+  },
+  {
+    passengerId: 'demo-p5',
+    displayName: 'Vũ Quốc Khánh',
+    seatCode: '4A',
+    cabinZone: 'Khoang Đuôi',
+    luggage: 'Máy ảnh phim',
+    route: 'Hà Nội – Havana',
+    isNpc: false,
+    online: true,
+  },
+]
+
 const SCENES: ReadonlyArray<{ id: PreviewSceneId; label: string; icon: GameIconName }> = [
   { id: 'lobby', label: 'Sảnh QR 2D', icon: 'users' },
   { id: 'map', label: 'Bản đồ 5 châu', icon: 'compass' },
   { id: 'quiz', label: 'Câu hỏi Gameshow', icon: 'gamepad' },
+  { id: 'flight', label: 'Chuyến bay 2D', icon: 'plane' },
   { id: 'bamboo', label: 'Rừng tre 2D', icon: 'bamboo' },
   { id: 'podium', label: 'Bục vinh danh', icon: 'trophy' },
 ]
@@ -182,6 +244,8 @@ export function LiveStagePreview({
   const [demoScore, setDemoScore] = useState<number>(420)
   const [bambooTrees, setBambooTrees] = useState<number>(18)
   const [podiumStep, setPodiumStep] = useState<number>(3)
+  const [demoFlightRevealed, setDemoFlightRevealed] = useState<boolean>(false)
+  const [demoFlightSuspects, setDemoFlightSuspects] = useState<string[]>(['demo-p2', 'demo-p5'])
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hcm202.fpt.ovh'
   const demoJoinUrl = `${origin}/join?pin=682450`
@@ -329,6 +393,41 @@ export function LiveStagePreview({
               {demoRevealed ? DEMO_QUIZ.note : 'Chọn A, B, C hoặc D để thử khóa đáp án'}
             </span>
           </div>
+        </div>
+      )
+    }
+
+    if (scene === 'flight') {
+      return (
+        <div>
+          <div className="ui-row-between" style={{ marginBottom: 10 }}>
+            <div>
+              <span className="eyebrow">CHUYẾN BAY HÒA BÌNH · TRUY TÌM 2 GIÁN ĐIỆP (CHẶNG 2)</span>
+              <h3 style={{ margin: '3px 0 0', fontSize: 19, color: 'var(--deep)' }}>
+                Sơ đồ hành khách 2D theo danh sách lớp đang online
+              </h3>
+            </div>
+            <button
+              type="button"
+              className="primary-btn"
+              style={{ padding: '8px 14px' }}
+              onClick={() => setDemoFlightRevealed((v) => !v)}
+            >
+              <GameIcon name="radar" size={14} />
+              {demoFlightRevealed ? 'Ẩn radar gián điệp' : 'Quét radar công bố →'}
+            </button>
+          </div>
+          <FlightCabinMap
+            passengers={DEMO_FLIGHT_PASSENGERS}
+            mode="projector"
+            revealedSpyIds={demoFlightRevealed ? ['demo-p2', 'demo-p5'] : undefined}
+            suspectVoteCounts={
+              demoFlightRevealed
+                ? { 'demo-p1': 3, 'demo-p2': 29, 'demo-p3': 4, 'demo-p4': 2, 'demo-p5': 26 }
+                : undefined
+            }
+            compact
+          />
         </div>
       )
     }
@@ -500,6 +599,55 @@ export function LiveStagePreview({
           </div>
         )}
 
+        {scene === 'flight' && (
+          <div>
+            <span className="eyebrow">SỨ GIẢ ĐIỀU TRA · CHẶNG 2</span>
+            <h4 style={{ margin: '4px 0 8px', color: 'var(--deep)', fontSize: 15 }}>
+              2 Mật báo đã giải mã
+            </h4>
+            <div style={{ display: 'grid', gap: 6, marginBottom: 10, fontSize: 11.5 }}>
+              <div className="flight-clue-card is-unlocked" style={{ padding: '8px 10px' }}>
+                <b>Mật báo #1:</b> Khoang Đầu · Ống quyển bản đồ · Hà Nội – Paris
+              </div>
+              <div className="flight-clue-card is-unlocked" style={{ padding: '8px 10px' }}>
+                <b>Mật báo #2:</b> Khoang Đuôi · Máy ảnh phim · Hà Nội – Havana
+              </div>
+            </div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {DEMO_FLIGHT_PASSENGERS.slice(0, 5).map((p) => {
+                const picked = demoFlightSuspects.includes(p.passengerId)
+                return (
+                  <button
+                    key={p.passengerId}
+                    type="button"
+                    className={`flight-seat-card${picked ? ' is-selected' : ''}`}
+                    style={{ padding: '6px 8px' }}
+                    onClick={() =>
+                      setDemoFlightSuspects((cur) =>
+                        cur.includes(p.passengerId)
+                          ? cur.filter((x) => x !== p.passengerId)
+                          : cur.length >= 2
+                            ? [cur[1]!, p.passengerId]
+                            : [...cur, p.passengerId],
+                      )
+                    }
+                  >
+                    <div className="flight-seat-top">
+                      <span className="flight-seat-code">{p.seatCode}</span>
+                      <div className="flight-seat-identity">
+                        <strong className="flight-seat-name">{p.displayName}</strong>
+                        <span className="flight-seat-sub">
+                          {p.cabinZone} · {p.luggage}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {scene === 'bamboo' && (
           <div style={{ textAlign: 'center' }}>
             <span className="eyebrow">MINIGAME CHUNG KẾT</span>
@@ -540,7 +688,7 @@ export function LiveStagePreview({
           <GameIcon name="projector" size={22} />
           <div>
             <strong>Sân khấu Trình chiếu Tương tác (Live Preview)</strong>
-            <small>Chơi thử trực tiếp 5 khung cảnh lớp học trên máy chiếu &amp; điện thoại</small>
+            <small>Chơi thử trực tiếp 6 khung cảnh lớp học trên máy chiếu &amp; điện thoại</small>
           </div>
         </div>
 

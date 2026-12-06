@@ -10,6 +10,12 @@ const REHEARSAL_GAMES: ReadonlyArray<[string, string, string, PreviewSceneId]> =
     'quiz',
   ],
   [
+    'flight',
+    'Chuyến bay Hòa bình',
+    'Đúng +100 / sai nhiễu động −10%..20% · Giải mã ghép câu & câu hỏi HCM để truy tìm 2 gián điệp trên khoang 2D',
+    'flight',
+  ],
+  [
     'council',
     'Bàn tròn sứ giả',
     'Tối đa 100 điểm · Chọn phương án ứng xử (+60) và lý giải nguyên tắc (+40) trên cuộn thư hội nghị',
@@ -87,7 +93,7 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
             <em>năm châu</em>
           </h1>
           <p>
-            Trải nghiệm trực tiếp 5 chặng bản đồ 2D, sân khấu máy chiếu gameshow và 3 minigame
+            Trải nghiệm trực tiếp 5 chặng bản đồ 2D, sân khấu máy chiếu gameshow và 4 minigame
             tranh top dành cho lớp học tới 50 sinh viên.
           </p>
           <div className="studio-hero-actions">

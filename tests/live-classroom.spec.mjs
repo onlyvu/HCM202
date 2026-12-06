@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import jsQR from 'jsqr'
 
 const stages = JSON.parse(readFileSync('apps/server/content/hcm202-v1.json', 'utf8'))
+const minigamesV2 = JSON.parse(readFileSync('apps/server/content/hcm202-minigames-v2.json', 'utf8'))
 const deployedOrigin = process.env.HCM202_E2E_ORIGIN
 const BASE_URL = deployedOrigin ? new URL(deployedOrigin).origin : 'http://127.0.0.1:5173'
 if (deployedOrigin && !BASE_URL.startsWith('https://')) throw new Error('Staging browser checks require HTTPS.')
@@ -47,7 +48,7 @@ async function decodeQr(page, locator) {
 }
 
 test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chiếu + Điện thoại)', () => {
-  test('luồng trọn vẹn từ đăng nhập host, QR/PIN, đổi thiết bị, 5 chặng, 3 minigame đến bục giải, chứng nhận PNG và CSV', async ({
+  test('luồng trọn vẹn từ đăng nhập host, QR/PIN, đổi thiết bị, 5 chặng, 4 minigame đến bục giải, chứng nhận PNG và CSV', async ({
     browser,
   }, info) => {
     // Only run this comprehensive multi-context orchestration once (in desktop project) while exercising all 3 viewports explicitly!
@@ -283,6 +284,108 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
           await p2Page.getByRole('button', { name: /NỘP BÀI GHÉP CẶP/ }).click()
 
           // Both submitted -> auto-closes into Pairs Reveal -> Host clicks next to Stage 2 Intro
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('TIẾP TỤC SANG CHẶNG')
+          await hostPage.locator('#hostPrimaryActionBtn').click()
+        } else if (sIdx === 1) {
+          // Minigame 2: Peace Flight Spy Hunt (5 passengers = 2 online students + 3 NPCs)
+          await expect(p1NewPage.getByTestId('flight-challenge-1')).toBeVisible()
+          await expect(screenPage.getByTestId('projector-flight-cabin')).toBeVisible()
+          await expect(screenPage.locator('[data-testid^="projector-seat-"]')).toHaveCount(5)
+          await expect(screenPage.locator('.flight-seat-card.is-spy')).toHaveCount(0)
+          await expect(screenPage.locator('body')).not.toContainText('SE900101')
+          await expect(screenPage.locator('body')).not.toContainText('SE900102')
+          await screenPage.screenshot({
+            path: info.outputPath('live-projector-1920-flight.png'),
+            fullPage: true,
+          })
+
+          // Helper to solve Challenge 1 (unscramble) & Challenge 2 (HCM quiz) on a phone
+          const solveFlightClues = async (phone) => {
+            const tileBtns = phone.locator('[data-testid^="flight-word-"]')
+            const count = await tileBtns.count()
+            const tileMeta = []
+            for (let i = 0; i < count; i++) {
+              const btn = tileBtns.nth(i)
+              tileMeta.push({
+                testId: await btn.getAttribute('data-testid'),
+                text: (await btn.textContent()).trim(),
+              })
+            }
+            const textSet = new Set(tileMeta.map((t) => t.text))
+            const poolItem = minigamesV2.flight.unscramblePool.find((u) =>
+              u.tokens.every((tok) => textSet.has(tok)),
+            )
+            expect(poolItem).toBeTruthy()
+            const used = new Set()
+            for (const tokText of poolItem.tokens) {
+              const match = tileMeta.find((t) => t.text === tokText && !used.has(t.testId))
+              used.add(match.testId)
+              await phone.getByTestId(match.testId).click()
+            }
+            await phone.getByTestId('flight-check-unscramble-btn').click()
+            await expect(phone.getByTestId('flight-clue-1')).toContainText('Manh mối #1')
+
+            // Challenge 2: HCM international solidarity quiz
+            await expect(phone.getByTestId('flight-challenge-2')).toBeVisible()
+            const qHeading = (await phone.getByTestId('flight-challenge-2').locator('h3').textContent()).trim()
+            const qItem = minigamesV2.flight.quizPool.find((q) => q.prompt === qHeading)
+            expect(qItem).toBeTruthy()
+            await phone.getByTestId(`flight-quiz-opt-${qItem.correctIndex}`).click()
+            await expect(phone.getByTestId('flight-clue-2')).toContainText('Manh mối #2')
+          }
+
+          await solveFlightClues(p1NewPage)
+          // Verify reload preserves both unlocked clues!
+          await p1NewPage.reload()
+          await expect(p1NewPage.getByTestId('flight-clue-1')).toContainText('Manh mối #1')
+          await expect(p1NewPage.getByTestId('flight-clue-2')).toContainText('Manh mối #2')
+          await p1NewPage.screenshot({
+            path: info.outputPath('live-mobile-minigame-flight.png'),
+            fullPage: true,
+          })
+
+          // Match exact 2 spy seats using unlocked Clue 1 & Clue 2
+          const clue1Txt = await p1NewPage.getByTestId('flight-clue-1').textContent()
+          const clue2Txt = await p1NewPage.getByTestId('flight-clue-2').textContent()
+          const seatLoc = p1NewPage.locator('[data-testid^="flight-seat-"]')
+          const seatCount = await seatLoc.count()
+          const spyTestIds = []
+          const innocentTestIds = []
+          for (let i = 0; i < seatCount; i++) {
+            const btn = seatLoc.nth(i)
+            const tid = await btn.getAttribute('data-testid')
+            const z = await btn.getAttribute('data-cabin-zone')
+            const l = await btn.getAttribute('data-luggage')
+            const r = await btn.getAttribute('data-route')
+            const isSpy1 = clue1Txt.includes(z) && clue1Txt.includes(`"${l}"`) && clue1Txt.includes(r)
+            const isSpy2 = clue2Txt.includes(z) && clue2Txt.includes(`"${l}"`) && clue2Txt.includes(r)
+            if (isSpy1 || isSpy2) spyTestIds.push(tid)
+            else innocentTestIds.push(tid)
+          }
+          expect(spyTestIds).toHaveLength(2)
+          expect(innocentTestIds.length).toBeGreaterThanOrEqual(2)
+
+          // Phone 1 accuses the exact 2 spies (+100)
+          await p1NewPage.getByTestId(spyTestIds[0]).click()
+          await p1NewPage.getByTestId(spyTestIds[1]).click()
+          await p1NewPage.getByTestId('flight-submit-btn').click()
+          await expect(p1NewPage.getByTestId('flight-submitted-banner')).toBeVisible()
+
+          // Phone 2 solves clues but deliberately accuses 2 innocent passengers (-10%..-20%)
+          await solveFlightClues(p2Page)
+          await p2Page.getByTestId(innocentTestIds[0]).click()
+          await p2Page.getByTestId(innocentTestIds[1]).click()
+          await p2Page.getByTestId('flight-submit-btn').click()
+
+          // Both submitted -> auto-closes into Flight Reveal!
+          await expect(p1NewPage.getByTestId('flight-reveal-result')).toContainText('Hoàn thành sứ mệnh! +100 điểm')
+          await expect(p2Page.getByTestId('flight-reveal-result')).toContainText('Máy bay gặp sự cố nhiễu động')
+          await expect(screenPage.locator('.flight-seat-card.is-spy')).toHaveCount(2)
+          await screenPage.screenshot({
+            path: info.outputPath('live-projector-1920-flight-reveal.png'),
+            fullPage: true,
+          })
+
           await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('TIẾP TỤC SANG CHẶNG')
           await hostPage.locator('#hostPrimaryActionBtn').click()
         } else if (sIdx === 2) {

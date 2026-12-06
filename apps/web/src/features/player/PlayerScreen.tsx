@@ -14,7 +14,7 @@ import { RankList, formatRankDeltaLabel } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
 import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
 import { prefersReducedMotion, triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
-import { BambooGameView, CouncilGameView, PairsGameView } from './MinigameViews.tsx'
+import { BambooGameView, CouncilGameView, FlightGameView, PairsGameView } from './MinigameViews.tsx'
 import { CertificateCanvas } from '../results/CertificateCanvas.tsx'
 
 function useRollingNumber(target: number): number {
@@ -597,7 +597,7 @@ export function PlayerScreen({
             </section>
           )}
 
-        {/* 5. THREE MINIGAMES */}
+        {/* 5. FOUR MINIGAMES */}
         {snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'pairs' && (
           <PairsGameView
             round={snapshot.activeRound}
@@ -606,6 +606,19 @@ export function PlayerScreen({
             }
             onSendDraft={(payload) =>
               emitSocketWithFallback('player.minigame.draft', 'minigame-draft', payload)
+            }
+          />
+        )}
+
+        {snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'flight' && (
+          <FlightGameView
+            round={snapshot.activeRound}
+            initialState={
+              snapshot.myRoundState?.kind === 'flight' ? snapshot.myRoundState : null
+            }
+            audio={audio}
+            onSendAction={(payload) =>
+              emitSocketWithFallback('player.flight.action', 'flight-action', payload)
             }
           />
         )}
@@ -737,6 +750,76 @@ export function PlayerScreen({
                           </div>
                         )
                       })}
+                    </div>
+                  </>
+                )}
+
+                {snapshot.revealedRound.kind === 'flight' && (
+                  <>
+                    <h2>{snapshot.revealedRound.title}</h2>
+                    {snapshot.myRoundState?.kind === 'flight' && snapshot.myRoundState.caughtSpies ? (
+                      <div className="feedback ok" data-testid="flight-reveal-result" style={{ marginBottom: 14 }}>
+                        <strong>
+                          ✓ Hoàn thành sứ mệnh! +100 điểm — Chuyến bay Hòa bình tiếp tục hành trình an toàn!
+                        </strong>
+                        Bạn đã giải mã trọn vẹn 2 mật báo và vạch trần chính xác cả 2 gián điệp.
+                      </div>
+                    ) : (
+                      <div className="feedback err" data-testid="flight-reveal-result" style={{ marginBottom: 14 }}>
+                        <strong>
+                          ✕ Máy bay gặp sự cố nhiễu động!{' '}
+                          {snapshot.myRoundState?.kind === 'flight' && snapshot.myRoundState.penaltyPercent
+                            ? `Trừ ${snapshot.myRoundState.penaltyPercent}% (${snapshot.myRoundState.awardedPoints ?? 0} điểm)`
+                            : '0 điểm'}
+                        </strong>
+                        Chưa tìm đúng cả 2 gián điệp trước khi hạ cánh. Máy bay đã ổn định trở lại để
+                        tiếp tục hành trình sang Chặng 3.
+                      </div>
+                    )}
+                    <div style={{ display: 'grid', gap: 10 }}>
+                      <div
+                        style={{
+                          padding: 12,
+                          borderRadius: 12,
+                          background: 'var(--red-soft)',
+                          border: '1.5px solid #e09c93',
+                          fontSize: 13.5,
+                        }}
+                      >
+                        <b style={{ color: '#9a2420' }}>Danh tính 2 gián điệp trên chuyến bay:</b>
+                        <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                          {snapshot.revealedRound.spyIds.map((sid) => {
+                            const pass =
+                              snapshot.revealedRound?.kind === 'flight'
+                                ? snapshot.revealedRound.passengers.find((p) => p.passengerId === sid)
+                                : undefined
+                            return (
+                              <li key={sid}>
+                                <b>
+                                  [{pass?.seatCode ?? '??'}] {pass?.displayName ?? sid}
+                                </b>{' '}
+                                — {pass?.cabinZone}, mang {pass?.luggage}, tuyến {pass?.route}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                      <div
+                        style={{
+                          padding: 12,
+                          borderRadius: 12,
+                          background: 'var(--green-soft)',
+                          border: '1.5px solid var(--green-border)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <div>
+                          <b>Thông điệp ghép câu:</b> “{snapshot.revealedRound.targetSentence}”
+                        </div>
+                        <div style={{ marginTop: 6, color: '#205e3d' }}>
+                          <b>Kiến thức đoàn kết quốc tế:</b> {snapshot.revealedRound.quizExplanation}
+                        </div>
+                      </div>
                     </div>
                   </>
                 )}
@@ -903,6 +986,10 @@ export function PlayerScreen({
                   <div className="b-stat">
                     <small>GHÉP NHỊP</small>
                     <b>{self.pairsScore}</b>
+                  </div>
+                  <div className="b-stat">
+                    <small>CHUYẾN BAY</small>
+                    <b>{self.flightScore}</b>
                   </div>
                   <div className="b-stat">
                     <small>BÀN TRÒN</small>

@@ -43,6 +43,12 @@ export type GameIconName =
   | 'phone'
   | 'split'
   | 'alert'
+  | 'plane'
+  | 'luggage'
+  | 'search'
+  | 'radar'
+  | 'ticket'
+  | 'shield-alert'
 
 export interface GameIconProps {
   name: GameIconName
@@ -371,6 +377,57 @@ export function GameIcon({ name, size = 18, className = '', title }: GameIconPro
           />
           <path d="M12 9.5v4.5" />
           <circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {name === 'plane' && (
+        <>
+          <path
+            d="M21 15.5l-7.5-4.2V5.2a1.5 1.5 0 00-3 0v6.1L3 15.5v2l7.5-2.1v3.8L8.4 21v1.2l3.6-1 3.6 1V21l-2.1-1.8v-3.8L21 17.5v-2z"
+            fill="currentColor"
+            fillOpacity="0.18"
+          />
+        </>
+      )}
+      {name === 'luggage' && (
+        <>
+          <rect x="5" y="7" width="14" height="13" rx="2.5" fill="currentColor" fillOpacity="0.15" />
+          <path d="M9 7V5a1.8 1.8 0 011.8-1.8h2.4A1.8 1.8 0 0115 5v2" />
+          <path d="M9.5 11v5M14.5 11v5" />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <circle cx="10.8" cy="10.8" r="6.5" fill="currentColor" fillOpacity="0.14" />
+          <path d="M15.8 15.8L20.5 20.5" />
+        </>
+      )}
+      {name === 'radar' && (
+        <>
+          <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.12" />
+          <circle cx="12" cy="12" r="5" />
+          <path d="M12 12l6.2-6.2" />
+          <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {name === 'ticket' && (
+        <>
+          <path
+            d="M4 7a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 000 4v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3a2 2 0 000-4V7z"
+            fill="currentColor"
+            fillOpacity="0.15"
+          />
+          <path d="M9.5 7.5v9" strokeDasharray="2 2.5" />
+        </>
+      )}
+      {name === 'shield-alert' && (
+        <>
+          <path
+            d="M12 3l7.5 3.2v5.4c0 4.6-3.1 8-7.5 9.4-4.4-1.4-7.5-4.8-7.5-9.4V6.2L12 3z"
+            fill="currentColor"
+            fillOpacity="0.16"
+          />
+          <path d="M12 8.5v4" />
+          <circle cx="12" cy="15.5" r="1" fill="currentColor" stroke="none" />
         </>
       )}
     </svg>

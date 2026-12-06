@@ -10,6 +10,7 @@ import {
   type Phase,
   type PlayerBambooRoundState,
   type PlayerCouncilRoundState,
+  type PlayerFlightRoundState,
   type PlayerPairsRoundState,
   type PlayerQuestionRoundState,
   type PlayerRoomSnapshot,
@@ -23,6 +24,10 @@ import {
   BAMBOO_CONSTANTS,
 } from '../../../../packages/contracts/index.ts'
 import type { PresenceTracker } from './presence.ts'
+import {
+  computeFlightPenaltyPercent,
+  type FlightRoundSchedule,
+} from '../scoring/minigames.ts'
 import {
   buildPodiumGroups,
   computeCompetitionLeaderboard,
@@ -73,7 +78,7 @@ export interface RoundRow {
   id: string
   room_id: string
   round_no: number
-  kind: 'question' | 'pairs' | 'council' | 'bamboo'
+  kind: 'question' | 'pairs' | 'flight' | 'council' | 'bamboo'
   stage_index: number
   question_id: string | null
   status: 'pending' | 'open' | 'committed' | 'discarded'
@@ -99,6 +104,7 @@ export interface ParticipantRow {
   total_score: number
   quiz_score: number
   pairs_score: number
+  flight_score: number
   council_score: number
   bamboo_tech_score: number
   bamboo_score: number
@@ -147,7 +153,8 @@ export async function loadVersionFromDb(
   const minigames: MinigameBundleJson =
     typeof rawMini === 'string' ? (JSON.parse(rawMini) as MinigameBundleJson) : rawMini
 
-  const stRes = await db.query<{
+  let stageSourceVersion = version
+  let stRes = await db.query<{
     id: string
     stage_index: number
     name: string
@@ -159,8 +166,25 @@ export async function loadVersionFromDb(
     pos_y: number
   }>(
     'SELECT id, stage_index, name, title, emoji, description, token_symbol, pos_x, pos_y FROM stages WHERE game_version = $1 ORDER BY stage_index ASC',
-    [version],
+    [stageSourceVersion],
   )
+  if (stRes.rows.length === 0 && version !== 'hcm202-v1') {
+    stageSourceVersion = 'hcm202-v1'
+    stRes = await db.query<{
+      id: string
+      stage_index: number
+      name: string
+      title: string
+      emoji: string
+      description: string
+      token_symbol: string
+      pos_x: number
+      pos_y: number
+    }>(
+      'SELECT id, stage_index, name, title, emoji, description, token_symbol, pos_x, pos_y FROM stages WHERE game_version = $1 ORDER BY stage_index ASC',
+      [stageSourceVersion],
+    )
+  }
 
   const stages: StageSummary[] = stRes.rows.map((s) => ({
     index: Number(s.stage_index),
@@ -182,7 +206,7 @@ export async function loadVersionFromDb(
     explanation: string
   }>(
     'SELECT id, stage_index, question_index, global_index, prompt, correct_index, explanation FROM questions WHERE game_version = $1 ORDER BY global_index ASC',
-    [version],
+    [stageSourceVersion],
   )
 
   const optRes = await db.query<{
@@ -195,7 +219,7 @@ export async function loadVersionFromDb(
      JOIN questions q ON q.id = o.question_id
      WHERE q.game_version = $1
      ORDER BY o.question_id, o.option_index ASC`,
-    [version],
+    [stageSourceVersion],
   )
 
   const optionsByQ = new Map<string, string[]>()
@@ -333,7 +357,11 @@ export async function buildRoomSnapshots(
         })
         attemptsByParticipant.set(a.participant_id, list)
       }
-    } else if (targetRound.kind === 'pairs' || targetRound.kind === 'council') {
+    } else if (
+      targetRound.kind === 'pairs' ||
+      targetRound.kind === 'flight' ||
+      targetRound.kind === 'council'
+    ) {
       const subRes = await db.query<{
         participant_id: string
         draft_version: number
@@ -407,6 +435,7 @@ export async function buildRoomSnapshots(
 
   let completedRound = 0
   let completedBambooTrees = 0
+  let flightCluesUnlockedCount = 0
 
   const participantRoundStates = new Map<
     string,
@@ -428,8 +457,15 @@ export async function buildRoomSnapshots(
       } else {
         participantRoundStates.set(p.id, 'idle')
       }
-    } else if (targetRound.kind === 'pairs' || targetRound.kind === 'council') {
+    } else if (
+      targetRound.kind === 'pairs' ||
+      targetRound.kind === 'flight' ||
+      targetRound.kind === 'council'
+    ) {
       const sub = submissionByParticipant.get(p.id)
+      if (targetRound.kind === 'flight' && Boolean(sub?.payload?.clue1Unlocked)) {
+        flightCluesUnlockedCount += 1
+      }
       if (sub?.submitted || targetRound.status === 'committed') {
         if (sub?.submitted) completedRound += 1
         participantRoundStates.set(p.id, sub?.submitted ? 'completed' : 'timeout')
@@ -485,6 +521,31 @@ export async function buildRoomSnapshots(
         durationMs: Number(activeRoundRow.duration_ms),
         leftItems: m.leftItems.map((i) => ({ ...i })),
         rightItems: m.rightItems.map((i) => ({ ...i })),
+      }
+    } else if (activeRoundRow.kind === 'flight' && content.minigames.flight) {
+      const m = content.minigames.flight
+      const rawSched = activeRoundRow.schedule_json
+      const sched = (
+        typeof rawSched === 'string' ? JSON.parse(rawSched) : (rawSched ?? null)
+      ) as FlightRoundSchedule | null
+      if (sched) {
+        activeRoundView = {
+          kind: 'flight',
+          roundId: activeRoundRow.id,
+          roundNo: Number(activeRoundRow.round_no),
+          minigame: 'flight',
+          stageAfterIndex: m.stageAfterIndex,
+          title: m.title,
+          instructions: m.instructions,
+          opensAt,
+          deadline,
+          durationMs: Number(activeRoundRow.duration_ms),
+          passengers: sched.passengers.map((pass) => ({ ...pass })),
+          unscrambleTokens: sched.unscrambleTokens.map((t) => ({ ...t })),
+          quizPrompt: sched.quizPrompt,
+          quizOptions: [...sched.quizOptions] as [string, string, string, string],
+          cluesUnlockedCount: flightCluesUnlockedCount,
+        }
       }
     } else if (activeRoundRow.kind === 'council') {
       const m = content.minigames.council
@@ -579,6 +640,39 @@ export async function buildRoomSnapshots(
         pairCorrectCounts: (summary.pairCorrectCounts as Record<string, number>) ?? {},
         perfectCount: Number(summary.perfectCount ?? 0),
       }
+    } else if (revealedRoundRow.kind === 'flight' && content.minigames.flight) {
+      const m = content.minigames.flight
+      const rawSched = revealedRoundRow.schedule_json
+      const sched = (
+        typeof rawSched === 'string' ? JSON.parse(rawSched) : (rawSched ?? null)
+      ) as FlightRoundSchedule | null
+      if (sched) {
+        revealedRoundView = {
+          kind: 'flight',
+          roundId: revealedRoundRow.id,
+          roundNo: Number(revealedRoundRow.round_no),
+          minigame: 'flight',
+          stageAfterIndex: m.stageAfterIndex,
+          title: m.title,
+          instructions: m.instructions,
+          opensAt,
+          deadline,
+          durationMs: Number(revealedRoundRow.duration_ms),
+          passengers: sched.passengers.map((pass) => ({ ...pass })),
+          unscrambleTokens: sched.unscrambleTokens.map((t) => ({ ...t })),
+          quizPrompt: sched.quizPrompt,
+          quizOptions: [...sched.quizOptions] as [string, string, string, string],
+          cluesUnlockedCount: flightCluesUnlockedCount,
+          spyIds: [...sched.spyIds] as [string, string],
+          targetSentence: sched.targetSentence,
+          correctQuizIndex: sched.correctQuizIndex,
+          quizExplanation: sched.quizExplanation,
+          revealedClues: [sched.clue1, sched.clue2],
+          caughtCount: Number(summary.caughtCount ?? 0),
+          turbulenceCount: Number(summary.turbulenceCount ?? 0),
+          suspectVoteCounts: (summary.suspectVoteCounts as Record<string, number>) ?? {},
+        }
+      }
     } else if (revealedRoundRow.kind === 'council') {
       const m = content.minigames.council
       revealedRoundView = {
@@ -651,6 +745,7 @@ export async function buildRoomSnapshots(
             totalScore: Number(p.total_score),
             quizScore: Number(p.quiz_score),
             pairsScore: Number(p.pairs_score),
+            flightScore: Number(p.flight_score ?? 0),
             councilScore: Number(p.council_score),
             bambooScore: Number(p.bamboo_score),
             bambooTechScore: Number(p.bamboo_tech_score),
@@ -742,6 +837,7 @@ export async function buildRoomSnapshots(
       totalScore: Number(p.total_score),
       quizScore: Number(p.quiz_score),
       pairsScore: Number(p.pairs_score),
+      flightScore: Number(p.flight_score ?? 0),
       councilScore: Number(p.council_score),
       bambooScore: Number(p.bamboo_score),
       bambooTechScore: Number(p.bamboo_tech_score),
@@ -801,6 +897,8 @@ export async function buildRoomSnapshots(
       if (q) title = `Chặng ${q.stageIndex + 1} · Câu ${q.questionIndex + 1}/3`
     } else if (r.kind === 'pairs') {
       title = content.minigames.pairs.title
+    } else if (r.kind === 'flight') {
+      title = content.minigames.flight?.title ?? 'Chuyến bay Hòa bình · Truy tìm gián điệp'
     } else if (r.kind === 'council') {
       title = content.minigames.council.title
     } else if (r.kind === 'bamboo') {
@@ -813,7 +911,14 @@ export async function buildRoomSnapshots(
       title,
       committedAt: toNum(r.committed_at),
       completedCount: Number(sum.completedCount ?? 0),
-      correctOrFullCount: Number(sum.correctCount ?? sum.perfectCount ?? sum.fullScoreCount ?? sum.completedTreesCount ?? 0),
+      correctOrFullCount: Number(
+        sum.correctCount ??
+          sum.perfectCount ??
+          sum.caughtCount ??
+          sum.fullScoreCount ??
+          sum.completedTreesCount ??
+          0,
+      ),
       retryCount: Number(sum.retryCorrectCount ?? 0),
       timeoutCount: Number(sum.timeoutCount ?? 0),
     }
@@ -902,6 +1007,47 @@ export async function buildRoomSnapshots(
           awardedPoints: committedRes?.awarded_points ?? null,
         }
         myRoundState = pState
+      } else if (targetRound.kind === 'flight') {
+        const sub = submissionByParticipant.get(pRow.id)
+        const committedRes = resultByParticipant.get(pRow.id)
+        const rawSched = targetRound.schedule_json
+        const sched = (
+          typeof rawSched === 'string' ? JSON.parse(rawSched) : (rawSched ?? null)
+        ) as FlightRoundSchedule | null
+        const clue1Unlocked = Boolean(sub?.payload?.clue1Unlocked)
+        const clue2Unlocked = Boolean(sub?.payload?.clue2Unlocked)
+        const unscrambleOrder = Array.isArray(sub?.payload?.unscrambleOrder)
+          ? (sub.payload.unscrambleOrder as unknown[]).map(String)
+          : []
+        const lockedWrongQuizOptions = Array.isArray(sub?.payload?.lockedWrongQuizOptions)
+          ? (sub.payload.lockedWrongQuizOptions as unknown[]).map(Number)
+          : []
+        const suspectIds = Array.isArray(sub?.payload?.suspectIds)
+          ? (sub.payload.suspectIds as unknown[]).map(String)
+          : []
+        const step: 1 | 2 | 3 = clue1Unlocked ? (clue2Unlocked ? 3 : 2) : 1
+        const caughtSpies = committedRes ? committedRes.outcome === 'flight_clear' : null
+        const penaltyPercent =
+          committedRes && committedRes.outcome !== 'flight_clear'
+            ? computeFlightPenaltyPercent(room.id, targetRound.id, pRow.id)
+            : null
+        const fState: PlayerFlightRoundState = {
+          kind: 'flight',
+          roundId: targetRound.id,
+          step,
+          unscrambleOrder,
+          clue1Unlocked,
+          unlockedClue1: clue1Unlocked && sched ? sched.clue1 : null,
+          lockedWrongQuizOptions,
+          clue2Unlocked,
+          unlockedClue2: clue2Unlocked && sched ? sched.clue2 : null,
+          suspectIds,
+          submitted: sub?.submitted ?? false,
+          caughtSpies,
+          penaltyPercent,
+          awardedPoints: committedRes?.awarded_points ?? null,
+        }
+        myRoundState = fState
       } else if (targetRound.kind === 'council') {
         const sub = submissionByParticipant.get(pRow.id)
         const committedRes = resultByParticipant.get(pRow.id)
@@ -946,6 +1092,7 @@ export async function buildRoomSnapshots(
         totalScore: Number(pRow.total_score),
         quizScore: Number(pRow.quiz_score),
         pairsScore: Number(pRow.pairs_score),
+        flightScore: Number(pRow.flight_score ?? 0),
         councilScore: Number(pRow.council_score),
         bambooScore: Number(pRow.bamboo_score),
         bambooTechScore: Number(pRow.bamboo_tech_score),

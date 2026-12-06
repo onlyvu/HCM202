@@ -7,6 +7,7 @@ import {
   type HostRoomSnapshot,
   type PlayerAnswerCommand,
   type PlayerBambooDropCommand,
+  type PlayerFlightActionCommand,
   type PlayerMinigameDraftCommand,
   type PlayerRoomSnapshot,
   type ProjectorRoomSnapshot,
@@ -37,11 +38,15 @@ import {
 import { buildCanonicalRoundPlan } from './rounds/plan.ts'
 import { scoreQuizFirstTry, scoreQuizRetry, scoreQuizTimeout } from './scoring/quiz.ts'
 import {
+  buildFlightRoundSchedule,
   convertBambooTechPoints,
   createBambooSchedule,
   scoreBambooDropAtTime,
   scoreCouncilSubmission,
+  scoreFlightSubmission,
   scorePairsSubmission,
+  verifyFlightUnscramble,
+  type FlightRoundSchedule,
 } from './scoring/minigames.ts'
 import { computeCompetitionLeaderboard } from './scoring/ranking.ts'
 import { generateRoomResultsCsv } from './reports/csv.ts'
@@ -551,7 +556,7 @@ export class GameEngine {
       5,
       Math.min(120, Math.round(Number(input.questionDurationSec ?? 15))),
     )
-    const contentVersion = input.contentVersion ?? 'hcm202-v1'
+    const contentVersion = input.contentVersion ?? 'hcm202-v2'
     const content = await this.getContent(contentVersion)
 
     const roomId = `room-${randomUUID().slice(0, 12)}`
@@ -588,8 +593,8 @@ export class GameEngine {
         ],
       )
 
-      // Pre-build the 18 canonical rounds for this room
-      const plan = buildCanonicalRoundPlan()
+      // Pre-build canonical rounds for this room (18 for v1, 19 including flight for v2)
+      const plan = buildCanonicalRoundPlan({ includeFlight: Boolean(content.minigames.flight) })
       for (const spec of plan) {
         const roundId = `${roomId}:r${spec.roundNo}`
         if (spec.kind === 'question') {
@@ -604,9 +609,11 @@ export class GameEngine {
           const durSec =
             spec.minigame === 'pairs'
               ? content.minigames.pairs.durationSec
-              : spec.minigame === 'council'
-                ? content.minigames.council.durationSec
-                : content.minigames.bamboo.durationSec
+              : spec.minigame === 'flight'
+                ? (content.minigames.flight?.durationSec ?? 75)
+                : spec.minigame === 'council'
+                  ? content.minigames.council.durationSec
+                  : content.minigames.bamboo.durationSec
           const sched = spec.minigame === 'bamboo' ? createBambooSchedule(roundId) : null
           await tx.query(
             `INSERT INTO rounds (id, room_id, round_no, kind, stage_index, status, duration_ms, schedule_json)
@@ -1300,10 +1307,45 @@ export class GameEngine {
             const deadline = nowMs + Number(round.duration_ms)
             const newPhase = round.kind === 'question' ? 'question' : 'minigame'
             const newVersion = curVersion + 1
-            await tx.query(
-              "UPDATE rounds SET status = 'open', opens_at = $1, deadline = $2 WHERE id = $3",
-              [opensAt, deadline, round.id],
-            )
+
+            if (round.kind === 'flight') {
+              const content = await this.getContent(room.game_version, tx)
+              if (!content.minigames.flight) {
+                throw new EngineError('INTERNAL_ERROR', 'Thiếu cấu hình minigame Chuyến bay Hòa bình.', 500)
+              }
+              const compRes = await tx.query<{ id: string; display_name: string }>(
+                'SELECT id, display_name FROM participants WHERE room_id = $1 AND is_competing = TRUE AND kicked = FALSE ORDER BY join_order ASC',
+                [room.id],
+              )
+              const withPresence = compRes.rows.map((p) => ({
+                passengerId: p.id,
+                displayName: p.display_name,
+                online: this.presence.isParticipantOnline(room.id, p.id, nowMs),
+              }))
+              const onlineOnly = withPresence.filter((p) => p.online)
+              const offlineOnly = withPresence.filter((p) => !p.online)
+              // Passenger manifest follows live online players; if <5 online, top up with offline competing players then NPCs
+              const manifestSource =
+                onlineOnly.length >= 5
+                  ? onlineOnly
+                  : onlineOnly.length > 0
+                    ? [...onlineOnly, ...offlineOnly]
+                    : withPresence
+              const flightSchedule = buildFlightRoundSchedule(
+                round.id,
+                manifestSource,
+                content.minigames.flight,
+              )
+              await tx.query(
+                "UPDATE rounds SET status = 'open', opens_at = $1, deadline = $2, schedule_json = $3::jsonb WHERE id = $4",
+                [opensAt, deadline, JSON.stringify(flightSchedule), round.id],
+              )
+            } else {
+              await tx.query(
+                "UPDATE rounds SET status = 'open', opens_at = $1, deadline = $2 WHERE id = $3",
+                [opensAt, deadline, round.id],
+              )
+            }
             await tx.query(
               `UPDATE rooms
                SET phase = $1,
@@ -1768,6 +1810,108 @@ export class GameEngine {
         summary.perfectCount = perfectCount
         summary.completedCount = completedCount
         summary.timeoutCount = competing.length - completedCount
+      } else if (round.kind === 'flight') {
+        const rawSched = round.schedule_json
+        const sched = (
+          typeof rawSched === 'string' ? JSON.parse(rawSched) : (rawSched ?? null)
+        ) as FlightRoundSchedule | null
+        if (!sched) {
+          throw new EngineError('INTERNAL_ERROR', 'Thiếu lịch trình chuyến bay.', 500)
+        }
+        const subRes = await tx.query<{
+          participant_id: string
+          submitted: boolean
+          payload_json: Record<string, unknown> | string
+        }>('SELECT participant_id, submitted, payload_json FROM minigame_submissions WHERE round_id = $1', [
+          roundId,
+        ])
+        const subMap = new Map<
+          string,
+          {
+            submitted: boolean
+            clue1Unlocked: boolean
+            clue2Unlocked: boolean
+            suspectIds: string[]
+          }
+        >()
+        for (const s of subRes.rows) {
+          const pl =
+            typeof s.payload_json === 'string'
+              ? (JSON.parse(s.payload_json) as Record<string, unknown>)
+              : (s.payload_json ?? {})
+          subMap.set(s.participant_id, {
+            submitted: Boolean(s.submitted),
+            clue1Unlocked: Boolean(pl.clue1Unlocked),
+            clue2Unlocked: Boolean(pl.clue2Unlocked),
+            suspectIds: Array.isArray(pl.suspectIds) ? (pl.suspectIds as unknown[]).map(String) : [],
+          })
+        }
+
+        const suspectVoteCounts: Record<string, number> = {}
+        for (const pass of sched.passengers) {
+          suspectVoteCounts[pass.passengerId] = 0
+        }
+        let caughtCount = 0
+        let turbulenceCount = 0
+        let completedCount = 0
+
+        for (const p of competing) {
+          const entry = subMap.get(p.id)
+          if (entry?.submitted) completedCount += 1
+          if (entry) {
+            for (const sid of Array.from(new Set(entry.suspectIds))) {
+              if (sid in suspectVoteCounts) {
+                suspectVoteCounts[sid] = (suspectVoteCounts[sid] ?? 0) + 1
+              }
+            }
+          }
+
+          const curTotal = Number(p.total_score)
+          const sc = scoreFlightSubmission({
+            roomId,
+            roundId,
+            participantId: p.id,
+            submittedSuspectIds: entry?.suspectIds,
+            spyIds: sched.spyIds,
+            cluesCompleted: Boolean(entry?.clue1Unlocked && entry?.clue2Unlocked),
+            currentTotalScore: curTotal,
+          })
+
+          if (sc.caughtSpies) {
+            caughtCount += 1
+          } else {
+            turbulenceCount += 1
+          }
+
+          const outcome = sc.caughtSpies
+            ? 'flight_clear'
+            : entry?.submitted
+              ? 'flight_wrong'
+              : 'flight_timeout'
+
+          roundResultRows.push([
+            roundId,
+            p.id,
+            roomId,
+            outcome,
+            sc.caughtSpies ? sc.awardedPoints : 0,
+            0,
+            sc.penaltyPoints,
+            sc.awardedPoints,
+            0,
+            Number(p.combo),
+            nowMs,
+          ])
+
+          p.total_score = sc.newTotalScore
+          p.flight_score = Number(p.flight_score ?? 0) + sc.awardedPoints
+        }
+
+        summary.caughtCount = caughtCount
+        summary.turbulenceCount = turbulenceCount
+        summary.suspectVoteCounts = suspectVoteCounts
+        summary.completedCount = completedCount
+        summary.timeoutCount = competing.length - completedCount
       } else if (round.kind === 'council') {
         const m = content.minigames.council
         const subRes = await tx.query<{
@@ -1928,6 +2072,7 @@ export class GameEngine {
           totalScore: Number(p.total_score),
           quizScore: Number(p.quiz_score),
           pairsScore: Number(p.pairs_score),
+          flightScore: Number(p.flight_score ?? 0),
           councilScore: Number(p.council_score),
           bambooScore: Number(p.bamboo_score),
           bambooTechScore: Number(p.bamboo_tech_score),
@@ -1948,6 +2093,7 @@ export class GameEngine {
             total_score: Number(p.total_score),
             quiz_score: Number(p.quiz_score),
             pairs_score: Number(p.pairs_score),
+            flight_score: Number(p.flight_score ?? 0),
             council_score: Number(p.council_score),
             bamboo_tech_score: Number(p.bamboo_tech_score),
             bamboo_score: Number(p.bamboo_score),
@@ -1965,6 +2111,7 @@ export class GameEngine {
            SET total_score = v.total_score,
                quiz_score = v.quiz_score,
                pairs_score = v.pairs_score,
+               flight_score = v.flight_score,
                council_score = v.council_score,
                bamboo_tech_score = v.bamboo_tech_score,
                bamboo_score = v.bamboo_score,
@@ -1975,8 +2122,8 @@ export class GameEngine {
                current_rank = v.current_rank,
                max_climb = v.max_climb
            FROM jsonb_to_recordset($1::jsonb) AS v(
-             id text, total_score int, quiz_score int, pairs_score int, council_score int,
-             bamboo_tech_score int, bamboo_score int, combo int, max_combo int,
+             id text, total_score int, quiz_score int, pairs_score int, flight_score int,
+             council_score int, bamboo_tech_score int, bamboo_score int, combo int, max_combo int,
              earned_badges_json jsonb, prev_rank int, current_rank int, max_climb int
            )
            WHERE p.id = v.id`,
@@ -2523,6 +2670,352 @@ export class GameEngine {
     return ackOut
   }
 
+  async submitFlightAction(
+    participantId: string,
+    cmd: PlayerFlightActionCommand,
+  ): Promise<
+    CommandAck<{
+      step: 1 | 2 | 3
+      stepSolved?: boolean
+      feedback?: string
+      clue1Unlocked: boolean
+      unlockedClue1: string | null
+      lockedWrongQuizOptions: number[]
+      clue2Unlocked: boolean
+      unlockedClue2: string | null
+      suspectIds: string[]
+      submitted: boolean
+    }>
+  > {
+    if (!cmd.roomId || !cmd.roundId || !cmd.commandId || !cmd.action) {
+      throw new EngineError('INVALID_PAYLOAD', 'Thiếu thông tin thao tác Chuyến bay Hòa bình.', 400)
+    }
+
+    const actorScope = `player:${participantId}`
+    let ackOut!: CommandAck<{
+      step: 1 | 2 | 3
+      stepSolved?: boolean
+      feedback?: string
+      clue1Unlocked: boolean
+      unlockedClue1: string | null
+      lockedWrongQuizOptions: number[]
+      clue2Unlocked: boolean
+      unlockedClue2: string | null
+      suspectIds: string[]
+      submitted: boolean
+    }>
+    let shouldCloseRound = false
+    let scheduleProgress = false
+
+    await this.withRoomLock(cmd.roomId, async () => {
+      const nowMs = this.now()
+      await this.db.transaction(async (tx) => {
+        const receiptRes = await tx.query<{ response_json: unknown }>(
+          'SELECT response_json FROM command_receipts WHERE actor_scope = $1 AND command_id = $2',
+          [actorScope, cmd.commandId],
+        )
+        if (receiptRes.rows.length > 0) {
+          const raw = receiptRes.rows[0]!.response_json
+          ackOut = (typeof raw === 'string' ? JSON.parse(raw) : raw) as typeof ackOut
+          return
+        }
+
+        const rRes = await tx.query<RoomRow>('SELECT * FROM rooms WHERE id = $1 FOR UPDATE', [
+          cmd.roomId,
+        ])
+        const room = rRes.rows[0]
+        if (!room) throw new EngineError('NOT_FOUND', 'Không tìm thấy phòng học.', 404)
+        const curVersion = Number(room.room_version)
+
+        const pRes = await tx.query<ParticipantRow>(
+          'SELECT * FROM participants WHERE id = $1 AND room_id = $2',
+          [participantId, room.id],
+        )
+        const player = pRes.rows[0]
+        if (!player || player.kicked || !player.is_competing) {
+          ackOut = {
+            ok: false,
+            commandId: cmd.commandId,
+            code: 'FORBIDDEN',
+            message: 'Bạn không nằm trong danh sách dự thi.',
+            roomVersion: curVersion,
+            serverTime: nowMs,
+          }
+          return
+        }
+
+        if (room.phase !== 'minigame' || room.active_round_id !== cmd.roundId) {
+          ackOut = {
+            ok: false,
+            commandId: cmd.commandId,
+            code: 'ROUND_NOT_OPEN',
+            message: 'Vòng Chuyến bay Hòa bình hiện không mở.',
+            roomVersion: curVersion,
+            serverTime: nowMs,
+          }
+          return
+        }
+
+        const rdRes = await tx.query<RoundRow>('SELECT * FROM rounds WHERE id = $1 FOR UPDATE', [
+          cmd.roundId,
+        ])
+        const round = rdRes.rows[0]
+        if (!round || round.status !== 'open' || round.kind !== 'flight') {
+          ackOut = {
+            ok: false,
+            commandId: cmd.commandId,
+            code: 'ROUND_NOT_OPEN',
+            message: 'Vòng Chuyến bay Hòa bình đã đóng.',
+            roomVersion: curVersion,
+            serverTime: nowMs,
+          }
+          return
+        }
+
+        if (nowMs >= toNum(round.deadline)) {
+          shouldCloseRound = true
+          ackOut = {
+            ok: false,
+            commandId: cmd.commandId,
+            code: 'ROUND_EXPIRED',
+            message: 'Máy bay đã hạ cánh, hết thời gian điều tra.',
+            roomVersion: curVersion,
+            serverTime: nowMs,
+          }
+          return
+        }
+
+        const rawSched = round.schedule_json
+        const sched = (
+          typeof rawSched === 'string' ? JSON.parse(rawSched) : (rawSched ?? null)
+        ) as FlightRoundSchedule | null
+        if (!sched) {
+          throw new EngineError('INTERNAL_ERROR', 'Thiếu hồ sơ chuyến bay.', 500)
+        }
+
+        const existingRes = await tx.query<{
+          draft_version: number
+          submitted: boolean
+          payload_json: Record<string, unknown> | string
+        }>(
+          'SELECT draft_version, submitted, payload_json FROM minigame_submissions WHERE round_id = $1 AND participant_id = $2',
+          [round.id, participantId],
+        )
+        const existing = existingRes.rows[0]
+        if (existing?.submitted) {
+          ackOut = {
+            ok: false,
+            commandId: cmd.commandId,
+            code: 'ALREADY_ANSWERED',
+            message: 'Bạn đã chốt danh tính 2 gián điệp cho chuyến bay này.',
+            roomVersion: curVersion,
+            serverTime: nowMs,
+          }
+          return
+        }
+
+        const prevPayload =
+          existing && typeof existing.payload_json === 'string'
+            ? (JSON.parse(existing.payload_json) as Record<string, unknown>)
+            : ((existing?.payload_json as Record<string, unknown> | undefined) ?? {})
+
+        let clue1Unlocked = Boolean(prevPayload.clue1Unlocked)
+        let clue2Unlocked = Boolean(prevPayload.clue2Unlocked)
+        let unscrambleOrder: string[] = Array.isArray(prevPayload.unscrambleOrder)
+          ? (prevPayload.unscrambleOrder as unknown[]).map(String)
+          : []
+        let lockedWrongQuizOptions: number[] = Array.isArray(prevPayload.lockedWrongQuizOptions)
+          ? (prevPayload.lockedWrongQuizOptions as unknown[]).map(Number)
+          : []
+        let suspectIds: string[] = Array.isArray(prevPayload.suspectIds)
+          ? (prevPayload.suspectIds as unknown[]).map(String)
+          : []
+        let submitted = false
+        let stepSolved: boolean | undefined
+        let feedback: string | undefined
+
+        if (cmd.action === 'solve_unscramble') {
+          const submittedWords = Array.isArray(cmd.wordIds) ? cmd.wordIds.map(String) : []
+          const okSentence = verifyFlightUnscramble(
+            submittedWords,
+            sched.unscrambleTokens,
+            sched.targetSentence,
+          )
+          unscrambleOrder = submittedWords
+          if (okSentence) {
+            if (!clue1Unlocked) scheduleProgress = true
+            clue1Unlocked = true
+            stepSolved = true
+            feedback = 'Giải mã thành công! Đã mở khóa Manh mối #1.'
+          } else {
+            stepSolved = false
+            feedback = 'Thứ tự các cụm từ chưa tạo thành câu hoàn chỉnh, hãy thử sắp xếp lại.'
+          }
+        } else if (cmd.action === 'solve_quiz') {
+          if (!clue1Unlocked) {
+            ackOut = {
+              ok: false,
+              commandId: cmd.commandId,
+              code: 'PUZZLE_LOCKED',
+              message: 'Hãy hoàn thành Thử thách 1 (Ghép câu) trước khi giải mật báo thứ 2.',
+              roomVersion: curVersion,
+              serverTime: nowMs,
+            }
+            return
+          }
+          const optIdx = Number(cmd.optionIndex)
+          if (!Number.isInteger(optIdx) || optIdx < 0 || optIdx > 3) {
+            throw new EngineError('INVALID_PAYLOAD', 'Phương án phải từ 0 đến 3.', 400)
+          }
+          if (optIdx === sched.correctQuizIndex) {
+            clue2Unlocked = true
+            stepSolved = true
+            feedback = 'Chính xác! Đã mở khóa Manh mối #2 — hãy đối chiếu sơ đồ ghế để khoanh vùng 2 gián điệp.'
+            scheduleProgress = true
+          } else {
+            if (!lockedWrongQuizOptions.includes(optIdx)) {
+              lockedWrongQuizOptions = [...lockedWrongQuizOptions, optIdx]
+            }
+            stepSolved = false
+            feedback = 'Chưa chính xác! Phương án vừa chọn đã được gạch loại trừ, hãy thử đáp án khác.'
+          }
+        } else if (cmd.action === 'save_suspects') {
+          const validIds = new Set(sched.passengers.map((p) => p.passengerId))
+          const cleaned = Array.from(
+            new Set(
+              (Array.isArray(cmd.suspectIds) ? cmd.suspectIds : [])
+                .map(String)
+                .filter((id) => validIds.has(id)),
+            ),
+          ).slice(0, 2)
+          suspectIds = cleaned
+
+          if (cmd.submit) {
+            if (!clue1Unlocked || !clue2Unlocked) {
+              ackOut = {
+                ok: false,
+                commandId: cmd.commandId,
+                code: 'PUZZLE_LOCKED',
+                message: 'Cần mở khóa đủ cả 2 manh mối trước khi chốt danh tính gián điệp.',
+                roomVersion: curVersion,
+                serverTime: nowMs,
+              }
+              return
+            }
+            if (suspectIds.length !== 2) {
+              ackOut = {
+                ok: false,
+                commandId: cmd.commandId,
+                code: 'INVALID_PAYLOAD',
+                message: 'Vui lòng chọn đúng 2 hành khách nghi vấn trên sơ đồ ghế.',
+                roomVersion: curVersion,
+                serverTime: nowMs,
+              }
+              return
+            }
+            submitted = true
+            stepSolved = true
+            feedback = 'Đã chốt hồ sơ điều tra! Đang chờ các Sứ giả khác hoàn tất.'
+          }
+        } else {
+          throw new EngineError('INVALID_PAYLOAD', 'Hành động Chuyến bay Hòa bình không hợp lệ.', 400)
+        }
+
+        const nextDraftVer = (existing ? Number(existing.draft_version) : 0) + 1
+        const nextPayload = {
+          clue1Unlocked,
+          clue2Unlocked,
+          unscrambleOrder,
+          lockedWrongQuizOptions,
+          suspectIds,
+        }
+
+        await tx.query(
+          `INSERT INTO minigame_submissions (round_id, participant_id, room_id, draft_version, submitted, payload_json, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+           ON CONFLICT (round_id, participant_id)
+           DO UPDATE SET draft_version = EXCLUDED.draft_version,
+                         submitted = EXCLUDED.submitted,
+                         payload_json = EXCLUDED.payload_json,
+                         updated_at = EXCLUDED.updated_at`,
+          [
+            round.id,
+            participantId,
+            room.id,
+            nextDraftVer,
+            submitted,
+            JSON.stringify(nextPayload),
+            nowMs,
+          ],
+        )
+
+        const step: 1 | 2 | 3 = clue1Unlocked ? (clue2Unlocked ? 3 : 2) : 1
+        ackOut = {
+          ok: true,
+          commandId: cmd.commandId,
+          roomVersion: curVersion,
+          serverTime: nowMs,
+          data: {
+            step,
+            stepSolved,
+            feedback,
+            clue1Unlocked,
+            unlockedClue1: clue1Unlocked ? sched.clue1 : null,
+            lockedWrongQuizOptions,
+            clue2Unlocked,
+            unlockedClue2: clue2Unlocked ? sched.clue2 : null,
+            suspectIds,
+            submitted,
+          },
+        }
+
+        await tx.query(
+          `INSERT INTO command_receipts (actor_scope, command_id, room_id, response_json, created_at)
+           VALUES ($1, $2, $3, $4::jsonb, $5)`,
+          [actorScope, cmd.commandId, room.id, JSON.stringify(ackOut), nowMs],
+        )
+
+        if (submitted) {
+          scheduleProgress = true
+          const [compRes, doneRes] = await Promise.all([
+            tx.query<{ cnt: string | number }>(
+              'SELECT COUNT(*) AS cnt FROM participants WHERE room_id = $1 AND is_competing = TRUE AND kicked = FALSE',
+              [room.id],
+            ),
+            tx.query<{ cnt: string | number }>(
+              'SELECT COUNT(*) AS cnt FROM minigame_submissions WHERE round_id = $1 AND submitted = TRUE',
+              [round.id],
+            ),
+          ])
+          const compCnt = Number(compRes.rows[0]?.cnt ?? 0)
+          const doneCnt = Number(doneRes.rows[0]?.cnt ?? 0)
+          if (compCnt > 0 && doneCnt >= compCnt) {
+            shouldCloseRound = true
+          }
+        }
+      })
+
+      if (shouldCloseRound) {
+        const closed = await this.closeOpenRoundLocked(cmd.roomId, cmd.roundId, this.now())
+        if (closed) {
+          scheduleProgress = false
+        }
+      }
+    })
+
+    if (shouldCloseRound && !scheduleProgress) {
+      await this.emitBroadcast(cmd.roomId, [
+        'results.revealed',
+        'ranks.updated',
+        'phase.changed',
+      ])
+    } else if (scheduleProgress) {
+      this.coalescer.schedule(cmd.roomId)
+    }
+
+    return ackOut
+  }
+
   async submitBambooDrop(
     participantId: string,
     cmd: PlayerBambooDropCommand,
@@ -2823,6 +3316,7 @@ export class GameEngine {
               totalScore: Number(p.total_score),
               quizScore: Number(p.quiz_score),
               pairsScore: Number(p.pairs_score),
+              flightScore: Number(p.flight_score ?? 0),
               councilScore: Number(p.council_score),
               bambooScore: Number(p.bamboo_score),
               bambooTechScore: Number(p.bamboo_tech_score),
@@ -2854,6 +3348,7 @@ export class GameEngine {
         displayName: p.display_name,
         quizScore: Number(p.quiz_score),
         pairsScore: Number(p.pairs_score),
+        flightScore: Number(p.flight_score ?? 0),
         councilScore: Number(p.council_score),
         bambooTechScore: Number(p.bamboo_tech_score),
         bambooScore: Number(p.bamboo_score),

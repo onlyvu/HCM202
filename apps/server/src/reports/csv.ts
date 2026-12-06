@@ -21,6 +21,7 @@ export interface CsvParticipantRow {
   displayName: string
   quizScore: number
   pairsScore: number
+  flightScore: number
   councilScore: number
   bambooTechScore: number
   bambooScore: number
@@ -55,6 +56,7 @@ export function generateRoomResultsCsv(
     'Họ và tên',
     'Điểm Quiz',
     'Ghép nhịp đoàn kết',
+    'Chuyến bay hòa bình',
     'Bàn tròn sứ giả',
     'Trồng tre (Kỹ thuật)',
     'Trồng tre (Quy đổi)',
@@ -88,6 +90,7 @@ export function generateRoomResultsCsv(
       r.displayName,
       r.quizScore,
       r.pairsScore,
+      r.flightScore,
       r.councilScore,
       r.bambooTechScore,
       r.bambooScore,

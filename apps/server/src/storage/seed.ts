@@ -7,7 +7,31 @@ import { hashPassword } from '../identity/tokens.ts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const STAGES_PATH = resolve(__dirname, '../../content/hcm202-v1.json')
-const MINIGAMES_PATH = resolve(__dirname, '../../content/hcm202-minigames-v1.json')
+const MINIGAMES_V1_PATH = resolve(__dirname, '../../content/hcm202-minigames-v1.json')
+const MINIGAMES_V2_PATH = resolve(__dirname, '../../content/hcm202-minigames-v2.json')
+
+export interface FlightMinigameConfigJson {
+  minigame: 'flight'
+  stageAfterIndex: number
+  durationSec: number
+  title: string
+  instructions: string
+  cabinZones: string[]
+  luggageItems: string[]
+  routes: string[]
+  npcPassengers: string[]
+  unscramblePool: Array<{
+    id: string
+    tokens: string[]
+  }>
+  quizPool: Array<{
+    id: string
+    prompt: string
+    options: [string, string, string, string]
+    correctIndex: number
+    explanation: string
+  }>
+}
 
 export interface RawStageJson {
   name: string
@@ -37,6 +61,7 @@ export interface MinigameBundleJson {
     correctPairs: Array<{ leftId: string; rightId: string; explanation: string }>
     highlightNote: string
   }
+  flight?: FlightMinigameConfigJson
   council: {
     minigame: 'council'
     stageAfterIndex: number
@@ -58,13 +83,16 @@ export interface MinigameBundleJson {
   }
 }
 
-export function loadBundledContent(): {
+export function loadBundledContent(version: 'hcm202-v1' | 'hcm202-v2' = 'hcm202-v1'): {
   stages: RawStageJson[]
   minigames: MinigameBundleJson
   contentHash: string
 } {
   const stagesRaw = readFileSync(STAGES_PATH, 'utf8')
-  const minigamesRaw = readFileSync(MINIGAMES_PATH, 'utf8')
+  const minigamesRaw = readFileSync(
+    version === 'hcm202-v2' ? MINIGAMES_V2_PATH : MINIGAMES_V1_PATH,
+    'utf8',
+  )
   const contentHash = createHash('sha256')
     .update(stagesRaw)
     .update('\n---\n')
@@ -85,16 +113,19 @@ export interface SeedOptions {
 }
 
 /**
- * Idempotently seeds `hcm202-v1` content (locking version on publish) and default instructor account.
- * If `hcm202-v1` is already locked in DB, verifies content_hash integrity and refuses tampering.
+ * Idempotently seeds `hcm202-v1` and `hcm202-v2` content (locking versions on publish)
+ * and default instructor account.
+ * If a locked version already exists in DB, verifies content_hash integrity and refuses tampering.
  */
 export async function seedDatabase(
   db: DatabaseAdapter,
   options: SeedOptions = {},
 ): Promise<{ seededVersion: boolean; seededHost: boolean }> {
   const nowMs = options.nowMs ?? Date.now()
-  const { stages, minigames, contentHash } = loadBundledContent()
+  const v1 = loadBundledContent('hcm202-v1')
+  const v2 = loadBundledContent('hcm202-v2')
   const versionId = 'hcm202-v1'
+  const versionV2Id = 'hcm202-v2'
 
   let seededVersion = false
   let seededHost = false
@@ -108,7 +139,7 @@ export async function seedDatabase(
 
     if (existingVer.rows.length > 0) {
       const row = existingVer.rows[0]!
-      if (row.is_locked && row.content_hash !== contentHash) {
+      if (row.is_locked && row.content_hash !== v1.contentHash) {
         throw new Error(
           `Locked game_version "${versionId}" cannot be mutated (hash mismatch). Create a new version ID instead.`,
         )
@@ -120,15 +151,15 @@ export async function seedDatabase(
         [
           versionId,
           'Hành trình kết nối năm châu · Tư tưởng Hồ Chí Minh',
-          contentHash,
-          JSON.stringify(minigames),
+          v1.contentHash,
+          JSON.stringify(v1.minigames),
           nowMs,
         ],
       )
 
       let globalQ = 0
-      for (let sIdx = 0; sIdx < stages.length; sIdx++) {
-        const st = stages[sIdx]!
+      for (let sIdx = 0; sIdx < v1.stages.length; sIdx++) {
+        const st = v1.stages[sIdx]!
         const stageId = `${versionId}:s${sIdx}`
         await tx.query(
           `INSERT INTO stages (id, game_version, stage_index, name, title, emoji, description, token_symbol, pos_x, pos_y)
@@ -166,6 +197,35 @@ export async function seedDatabase(
           }
         }
       }
+      seededVersion = true
+    }
+
+    // Seed hcm202-v2 (shares the 5 stages & 15 questions from hcm202-v1, adds flight minigame)
+    const existingV2 = await tx.query<{
+      version: string
+      is_locked: boolean
+      content_hash: string
+    }>('SELECT version, is_locked, content_hash FROM game_versions WHERE version = $1', [versionV2Id])
+
+    if (existingV2.rows.length > 0) {
+      const row = existingV2.rows[0]!
+      if (row.is_locked && row.content_hash !== v2.contentHash) {
+        throw new Error(
+          `Locked game_version "${versionV2Id}" cannot be mutated (hash mismatch). Create a new version ID instead.`,
+        )
+      }
+    } else {
+      await tx.query(
+        `INSERT INTO game_versions (version, title, is_locked, content_hash, minigames_json, published_at)
+         VALUES ($1, $2, TRUE, $3, $4::jsonb, $5)`,
+        [
+          versionV2Id,
+          'Hành trình kết nối năm châu · Tư tưởng Hồ Chí Minh (Chuyến bay Hòa bình)',
+          v2.contentHash,
+          JSON.stringify(v2.minigames),
+          nowMs,
+        ],
+      )
       seededVersion = true
     }
 

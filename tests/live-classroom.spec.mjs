@@ -122,7 +122,10 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       await p2Page.locator('#startBtn').click()
       await expect(p2Page.getByTestId('player-lobby-banner')).toContainText('SE900102')
 
-      // Verify Projector shows student names but NEVER leaks any MSSV!
+      // Verify Projector shows student names (and 2D Lobby Plaza canvas) but NEVER leaks any MSSV!
+      await expect(screenPage.getByTestId('lobby-plaza-canvas-wrap')).toBeVisible()
+      await p2Page.getByTestId('lobby-emote-dove').click()
+      await expect(p2Page.locator('.lobby-emote-toast')).toContainText('Bồ câu trắng')
       await expect(screenPage.locator('body')).toContainText('Trần Quốc Bảo')
       await expect(screenPage.locator('body')).not.toContainText('SE900101')
       await expect(screenPage.locator('body')).not.toContainText('SE900102')

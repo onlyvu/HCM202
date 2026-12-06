@@ -104,6 +104,23 @@ export interface PlayerFlightActionCommand {
   submit?: boolean
 }
 
+export const LOBBY_EMOTES = ['wave', 'dove', 'olive', 'lantern'] as const
+export type LobbyEmote = (typeof LOBBY_EMOTES)[number]
+
+export interface PlayerLobbyEmoteCommand {
+  roomId: string
+  emote: LobbyEmote
+}
+
+export interface LobbyEmoteBroadcast {
+  id: string
+  roomId: string
+  participantId: string
+  displayName: string
+  emote: LobbyEmote
+  sentAt: UtcMs
+}
+
 export interface CommandAck<T = unknown> {
   ok: boolean
   commandId: string

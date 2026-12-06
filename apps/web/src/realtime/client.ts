@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import type {
   AnyRoomSnapshot,
+  LobbyEmoteBroadcast,
   Role,
   RoomProgress,
 } from '../../../../packages/contracts/index.ts'
@@ -74,6 +75,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
   initialSnapshot = null,
 }: UseRoomRealtimeOptions<TSnap>) {
   const [snapshot, setSnapshot] = useState<TSnap | null>(initialSnapshot)
+  const [recentEmotes, setRecentEmotes] = useState<LobbyEmoteBroadcast[]>([])
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const socketRef = useRef<Socket | null>(null)
@@ -228,6 +230,18 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
       },
     )
 
+    sock.on('lobby.emote', (payload: LobbyEmoteBroadcast) => {
+      if (!active || payload?.roomId !== roomId) return
+      const now = Date.now()
+      setRecentEmotes((prev) => [
+        ...prev.filter((e) => now - e.sentAt < 6500).slice(-19),
+        { ...payload, sentAt: now },
+      ])
+      if (role === 'screen') {
+        audio?.playSfx('lobby_emote')
+      }
+    })
+
     sock.on('player.kicked', (payload: { message?: string }) => {
       if (!active) return
       const msg = payload?.message ?? 'Bạn đã bị loại khỏi phòng.'
@@ -313,6 +327,7 @@ export function useRoomRealtime<TSnap extends AnyRoomSnapshot>({
   return {
     snapshot,
     setSnapshot,
+    recentEmotes,
     connectionState,
     errorMessage,
     refreshSnapshot: fetchLatestSnapshot,

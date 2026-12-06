@@ -10,7 +10,7 @@
 | podium.svg | Icon bục giải cho dashboard, tên và điểm vẽ bằng HTML để xử lý đồng hạng. |
 | bamboo-medal.png | Huy chương tre men xanh nền trong, tạo bằng ImageGen cho thành tích Tre thẳng nhất. Dùng ở kết quả cá nhân, đặt kích thước rõ ràng và tải khi gần đến chung kết. |
 | audio/join, countdown, start, correct, wrong, rank, bamboo, finish (.wav) | Âm tổng hợp gốc từ scripts/create-sounds.mjs. Phát sau thao tác bật âm. Countdown phát từng nhịp; finish phát một lần theo ID sự kiện. |
-| fonts/BeVietnamPro-*.woff2 | Cùng họ font với prototype, các độ đậm 400–900. Chuyển TTF sang WOFF2 để phục vụ cùng tên miền. Giấy phép SIL OFL 1.1 kèm trong `fonts/OFL.txt`. [Nguồn Be Vietnam Pro tại Google Fonts](https://github.com/google/fonts/tree/beb9d301cb48781efa4443109be639bd0615ab8c/ofl/bevietnampro) |
+| fonts/BeVietnamPro-*.woff2, fonts/Oswald-*.woff2 | Be Vietnam Pro (400–900) cho văn bản thân bài và Oswald (500–700, hỗ trợ đầy đủ tiếng Việt) cho tiêu đề display sân khấu, tự phục vụ cùng tên miền theo giấy phép SIL OFL 1.1 (`fonts/OFL.txt`). [Google Fonts Be Vietnam Pro](https://github.com/google/fonts/tree/beb9d301cb48781efa4443109be639bd0615ab8c/ofl/bevietnampro) · [Google Fonts Oswald](https://fonts.google.com/specimen/Oswald) |
 
 Các hình mới chỉ dùng biểu tượng trung tính. Header, timer, thẻ đáp án, hiệu ứng confetti, chứng nhận và trò tre trong prototype là CSS/DOM/Canvas, có thể tái hiện trực tiếp từ mã nguồn. QR sinh từ URL phòng thật lúc chạy. Giao diện dùng Be Vietnam Pro tự phục vụ và có Arial dự phòng.
 

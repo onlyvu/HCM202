@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { PlayerRoomSnapshot } from '../../../../../packages/contracts/index.ts'
 import { apiFetch, HttpApiError } from '../../realtime/client.ts'
-import { HeaderStats } from '../../ui/HeaderStats.tsx'
-import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
+import { GameIcon } from '../../ui/GameIcons.tsx'
 
 export interface JoinScreenProps {
   initialPin?: string
@@ -117,189 +116,179 @@ export function JoinScreen({ initialPin = '', onJoined }: JoinScreenProps) {
   )
 
   return (
-    <div className="app-shell">
-      <HeaderStats
-        stats={[
-          { label: 'MÃ PIN', value: pin || '------' },
-          {
-            label: 'SĨ SỐ',
-            value: roomInfo ? `${roomInfo.joined}/${roomInfo.capacity}` : '--/--',
-          },
-        ]}
-      />
+    <div className="crimson-join-stage">
+      {/* Subtle geometric concentric drum watermark & neutral golden dove (AGENTS.md Rule 3) */}
+      <svg className="crimson-stage-watermark" viewBox="0 0 600 600" aria-hidden="true">
+        <circle cx="300" cy="300" r="270" fill="none" stroke="#fff3c4" strokeWidth="2" strokeDasharray="6 10" />
+        <circle cx="300" cy="300" r="220" fill="none" stroke="#fff3c4" strokeWidth="3" />
+        <circle cx="300" cy="300" r="165" fill="none" stroke="#fff3c4" strokeWidth="2" strokeDasharray="12 8" />
+        <circle cx="300" cy="300" r="110" fill="none" stroke="#fff3c4" strokeWidth="2.5" />
+        <circle cx="300" cy="300" r="56" fill="none" stroke="#fff3c4" strokeWidth="2" />
+        {Array.from({ length: 12 }, (_, idx) => {
+          const angle = (idx * Math.PI * 2) / 12
+          const x1 = 300 + Math.cos(angle) * 56
+          const y1 = 300 + Math.sin(angle) * 56
+          const x2 = 300 + Math.cos(angle) * 165
+          const y2 = 300 + Math.sin(angle) * 165
+          return <line key={idx} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff3c4" strokeWidth="2" />
+        })}
+      </svg>
 
-      <main>
-        <section id="introScreen" className="screen intro-screen">
-          <div className="intro-copy">
-            <span className="eyebrow">TRÒ CHƠI TƯƠNG TÁC · TƯ TƯỞNG HỒ CHÍ MINH</span>
-            <h1>
-              KẾT NỐI
-              <br />
-              <em>NĂM CHÂU</em>
-            </h1>
-            <p>
-              Vượt qua 5 chặng thử thách tri thức, 3 minigame tranh top và thu thập 5 huy hiệu bảo
-              vệ hòa bình cùng cả lớp.
-            </p>
+      <svg className="crimson-stage-dove" viewBox="0 0 120 96" aria-hidden="true">
+        <path
+          d="M16 64c14-14 30-16 44-8-2-18 6-34 22-46-2 16 4 28 16 36-10 4-18 10-22 18 12 2 22 0 32-6-6 14-18 24-36 26-18 2-36-4-56-20z"
+          fill="#f5c95d"
+        />
+      </svg>
 
-            {roomInfo && (
-              <div
-                data-testid="join-room-banner"
-                className="join-room-pill"
-                style={{
-                  maxWidth: 460,
-                  background: isRoomBlocked ? 'var(--red-soft)' : 'var(--green-soft)',
-                  borderColor: isRoomBlocked ? '#d88378' : 'var(--green-border)',
-                  color: isRoomBlocked ? '#8a231c' : '#184c33',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                  <span
-                    className={`status-dot ${isRoomBlocked ? 'offline' : 'online'}`}
-                    aria-hidden="true"
-                  />
-                  <strong style={{ color: 'var(--deep)', fontSize: 14 }}>
-                    Phòng: {roomInfo.title}
-                  </strong>
-                </div>
-                <span style={{ fontSize: 12.5, fontWeight: 600 }}>
-                  {roomInfo.phase !== 'lobby'
-                    ? 'Trận đã bắt đầu (chỉ sinh viên đã vào mới khôi phục được phiên)'
-                    : roomInfo.lobbyLocked
-                      ? 'Sảnh hiện đang tạm khóa bởi quản trị viên'
-                      : roomInfo.joined >= roomInfo.capacity
-                        ? 'Phòng đã đủ sức chứa'
-                        : `Sảnh đang mở · ${roomInfo.joined}/${roomInfo.capacity} đã tham gia`}
+      <main className="crimson-join-inner" id="introScreen">
+        <header className="crimson-join-header">
+          <h1 className="crimson-display-title">
+            KẾT NỐI
+            <br />
+            NĂM CHÂU
+          </h1>
+          <p className="crimson-display-sub">
+            TƯ TƯỞNG HỒ CHÍ MINH VỀ ĐOÀN KẾT QUỐC TẾ
+          </p>
+        </header>
+
+        <section className="crimson-cards-grid" aria-label="Hướng dẫn và tham gia phòng">
+          {/* Left Clean Card: CÁCH CHƠI */}
+          <div className="clean-cream-card">
+            <h2 className="clean-card-heading">CÁCH CHƠI</h2>
+            <div className="clean-rule-list">
+              <div className="clean-rule-row">
+                <span className="clean-rule-badge" aria-hidden="true">
+                  <GameIcon name="clock" size={18} />
                 </span>
-              </div>
-            )}
-
-            {lookupError && (
-              <div
-                style={{
-                  background: 'var(--red-soft)',
-                  border: '1.5px solid #d88378',
-                  borderRadius: 11,
-                  padding: '10px 14px',
-                  marginBottom: 14,
-                  maxWidth: 460,
-                  fontSize: 13,
-                  color: '#9d3029',
-                  fontWeight: 700,
-                }}
-              >
-                {lookupError}
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} noValidate>
-              <div
-                className="player-form"
-                style={{ gridTemplateColumns: '1fr', maxWidth: 460, gap: 12 }}
-              >
-                <label htmlFor="joinPin">
-                  MÃ PHÒNG (PIN 6 SỐ)
-                  <input
-                    id="joinPin"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="482910"
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    autoComplete="off"
-                    style={{ fontWeight: 800, letterSpacing: '2px', fontVariantNumeric: 'tabular-nums' }}
-                  />
-                </label>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(0, 1.8fr) minmax(0, 1fr)',
-                    gap: 12,
-                  }}
-                  className="join-identity-row"
-                >
-                  <label htmlFor="playerName">
-                    HỌ VÀ TÊN
-                    <input
-                      id="playerName"
-                      maxLength={40}
-                      placeholder="Nguyễn Văn A"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      autoComplete="name"
-                    />
-                  </label>
-                  <label htmlFor="playerId">
-                    MSSV
-                    <input
-                      id="playerId"
-                      maxLength={12}
-                      placeholder="SE123456"
-                      value={mssv}
-                      onChange={(e) => setMssv(e.target.value.toUpperCase())}
-                      autoComplete="off"
-                    />
-                  </label>
+                <div>
+                  <strong>15 CÂU · 15 GIÂY MỖI CÂU</strong>
+                  <span>Vượt 5 chặng bản đồ năm châu và tích lũy 5 huy hiệu.</span>
                 </div>
-
-                {needsRecovery && (
-                  <label htmlFor="recoveryCode">
-                    MÃ KHÔI PHỤC ĐỔI THIẾT BỊ (DO QUẢN TRỊ VIÊN CẤP)
-                    <input
-                      id="recoveryCode"
-                      maxLength={12}
-                      placeholder="Nhập mã 8 ký tự nếu bạn đổi điện thoại"
-                      value={recoveryCode}
-                      onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
-                      autoComplete="off"
-                    />
-                  </label>
-                )}
               </div>
 
-              <div id="formError" className="form-error" role="alert">
-                {formError}
+              <div className="clean-rule-row">
+                <span className="clean-rule-badge" aria-hidden="true">
+                  <GameIcon name="flame" size={18} />
+                </span>
+                <div>
+                  <strong>CÀNG NHANH CÀNG NHIỀU ĐIỂM</strong>
+                  <span>Giữ chuỗi đúng liên tiếp để nhận thưởng Combo tối đa +20.</span>
+                </div>
               </div>
+
+              <div className="clean-rule-row">
+                <span className="clean-rule-badge" aria-hidden="true">
+                  <GameIcon name="plane" size={18} />
+                </span>
+                <div>
+                  <strong>CHUYẾN BAY HÒA BÌNH &amp; 3 MINIGAME</strong>
+                  <span>Truy tìm 2 gián điệp ở Chặng 2, Ghép nhịp, Bàn tròn và Trồng tre.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Clean Card: JOIN FORM */}
+          <div className="clean-cream-card">
+            <form onSubmit={handleSubmit} noValidate className="clean-join-form">
+              <div className="clean-field">
+                <label htmlFor="joinPin">Mã phòng</label>
+                <input
+                  id="joinPin"
+                  className="clean-pin-input"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="482910"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  autoComplete="off"
+                />
+              </div>
+
+              {roomInfo && (
+                <div
+                  data-testid="join-room-banner"
+                  className={`clean-room-status${isRoomBlocked ? ' is-blocked' : ''}`}
+                >
+                  <strong>{roomInfo.title}</strong>
+                  <span>
+                    {roomInfo.phase !== 'lobby'
+                      ? 'Trận đã bắt đầu (chỉ khôi phục phiên đã vào)'
+                      : roomInfo.lobbyLocked
+                        ? 'Sảnh đang tạm khóa'
+                        : roomInfo.joined >= roomInfo.capacity
+                          ? 'Phòng đã đủ sĩ số'
+                          : `${roomInfo.joined}/${roomInfo.capacity} sinh viên đã vào`}
+                  </span>
+                </div>
+              )}
+
+              {lookupError && <div className="clean-inline-error">{lookupError}</div>}
+
+              <div className="clean-identity-grid">
+                <div className="clean-field">
+                  <label htmlFor="playerName">Họ và tên</label>
+                  <input
+                    id="playerName"
+                    maxLength={40}
+                    placeholder="VD: Minh Anh"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    autoComplete="name"
+                  />
+                </div>
+                <div className="clean-field">
+                  <label htmlFor="playerId">MSSV</label>
+                  <input
+                    id="playerId"
+                    maxLength={12}
+                    placeholder="SE123456"
+                    value={mssv}
+                    onChange={(e) => setMssv(e.target.value.toUpperCase())}
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+
+              {needsRecovery && (
+                <div className="clean-field">
+                  <label htmlFor="recoveryCode">Mã khôi phục đổi thiết bị</label>
+                  <input
+                    id="recoveryCode"
+                    maxLength={12}
+                    placeholder="Nhập mã 8 ký tự do quản trị viên cấp"
+                    value={recoveryCode}
+                    onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+                    autoComplete="off"
+                  />
+                </div>
+              )}
+
+              {formError && (
+                <p id="formError" className="clean-inline-error" role="alert">
+                  {formError}
+                </p>
+              )}
 
               <button
-                className="primary-btn"
                 id="startBtn"
                 type="submit"
+                className="crimson-cta-btn"
                 disabled={submitting}
               >
-                {submitting ? 'ĐANG VÀO PHÒNG...' : 'VÀO SẢNH HÀNH TRÌNH'} <span>→</span>
+                <GameIcon name="plane" size={18} />
+                <span>{submitting ? 'ĐANG VÀO PHÒNG...' : 'VÀO TRẬN'}</span>
               </button>
             </form>
-
-            <div className="intro-note">
-              15 câu hỏi · 3 minigame tranh top · chứng nhận cá nhân cuối buổi
-            </div>
-          </div>
-
-          <div className="globe-art" aria-hidden="true">
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <div className="globe-vector-shell">
-              <GameIcon name="globe-meridian" size={126} />
-            </div>
-            <span className="float-medallion f1">
-              <StageBadge index={0} size={42} />
-            </span>
-            <span className="float-medallion f2">
-              <GameIcon name="dove" size={26} />
-            </span>
-            <span className="float-medallion f3">
-              <GameIcon name="handshake" size={26} />
-            </span>
           </div>
         </section>
-      </main>
 
-      <footer>
-        <span>★ ĐOÀN KẾT · HỢP TÁC · HỮU NGHỊ ★</span>
-        <span>HỌC TẬP TƯ TƯỞNG HỒ CHÍ MINH</span>
-      </footer>
+        <a href="/admin" className="crimson-admin-link">
+          Host / Admin
+        </a>
+      </main>
     </div>
   )
 }

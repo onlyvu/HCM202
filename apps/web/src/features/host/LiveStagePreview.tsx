@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react'
 import type {
   FlightPassengerPublic,
+  LobbyEmote,
+  LobbyEmoteBroadcast,
   PublicRankEntry,
   StageSummary,
 } from '../../../../../packages/contracts/index.ts'
 import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
+import { playPreviewSfx } from '../../ui/AudioController.ts'
 import { BambooForestCanvas } from '../../ui/BambooForestCanvas.tsx'
 import { FlightCabinMap } from '../../ui/FlightCabinMap.tsx'
-import { ExplorerAvatar, GameIcon, StageBadge, type GameIconName } from '../../ui/GameIcons.tsx'
+import { GameIcon, StageBadge, type GameIconName } from '../../ui/GameIcons.tsx'
+import { LobbyPlazaCanvas } from '../../ui/LobbyPlazaCanvas.tsx'
+import { PeaceFlightCanvas } from '../../ui/PeaceFlightCanvas.tsx'
 import { QrCodeCard } from '../../ui/QrCodeCard.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { StageMap } from '../../ui/StageMap.tsx'
@@ -246,6 +251,26 @@ export function LiveStagePreview({
   const [podiumStep, setPodiumStep] = useState<number>(3)
   const [demoFlightRevealed, setDemoFlightRevealed] = useState<boolean>(false)
   const [demoFlightSuspects, setDemoFlightSuspects] = useState<string[]>(['demo-p2', 'demo-p5'])
+  const [previewSfxOn, setPreviewSfxOn] = useState<boolean>(true)
+  const [demoEmotes, setDemoEmotes] = useState<LobbyEmoteBroadcast[]>([])
+
+  const triggerDemoEmote = (emote: LobbyEmote) => {
+    playPreviewSfx('lobby_emote', previewSfxOn)
+    const who = roster[Math.floor(Math.random() * roster.length)] ?? 'Nguyễn Minh Quân'
+    const idx = roster.indexOf(who)
+    const now = Date.now()
+    setDemoEmotes((prev) => [
+      ...prev.filter((e) => now - e.sentAt < 5800).slice(-14),
+      {
+        id: `demo-em-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        roomId: 'demo',
+        participantId: `demo-${idx >= 0 ? idx : 0}`,
+        displayName: who,
+        emote,
+        sentAt: now,
+      },
+    ])
+  }
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hcm202.fpt.ovh'
   const demoJoinUrl = `${origin}/join?pin=682450`
@@ -258,6 +283,7 @@ export function LiveStagePreview({
 
   const handleSelectDemoOption = (idx: number) => {
     if (demoRevealed) return
+    playPreviewSfx('quiz_lock', previewSfxOn)
     setDemoPick(idx)
   }
 
@@ -265,12 +291,15 @@ export function LiveStagePreview({
     if (!demoRevealed) {
       setDemoRevealed(true)
       if (demoPick === DEMO_QUIZ.correctIndex) {
+        playPreviewSfx('mission_clear', previewSfxOn)
         setDemoScore((s) => s + 95)
         triggerFloatingPoints('+95')
       } else if (demoPick !== null) {
+        playPreviewSfx('wrong_thud', previewSfxOn)
         triggerFloatingPoints('-30', true)
       }
     } else {
+      playPreviewSfx('tile_tap', previewSfxOn)
       setDemoRevealed(false)
       setDemoPick(null)
     }
@@ -292,38 +321,52 @@ export function LiveStagePreview({
 
   const renderProjectorBody = () => {
     if (scene === 'lobby') {
+      const plazaParticipants = roster.map((name, i) => ({
+        participantId: `demo-${i}`,
+        displayName: name,
+        online: true,
+      }))
       return (
         <div className="projector-lobby-grid" style={{ gap: 16 }}>
           <div className="host-card projector-card-center" style={{ padding: 18 }}>
-            <span className="eyebrow">MÃ PIN PHÒNG MINH HỌA</span>
+            <span className="eyebrow">MÃ PIN PHÒNG</span>
             <div className="projector-pin-box" style={{ fontSize: 38, padding: '6px 18px', margin: '8px 0 12px' }}>
               682450
             </div>
             <QrCodeCard url={demoJoinUrl} pin="682450" size={142} allowZoom={false} />
           </div>
           <div className="host-card" style={{ padding: 18 }}>
-            <div className="ui-row-between" style={{ marginBottom: 12 }}>
-              <strong style={{ color: 'var(--deep)', fontSize: 16 }}>
-                Quảng trường Sứ giả ({roster.length}/50)
+            <div className="ui-row-between" style={{ marginBottom: 10 }}>
+              <strong className="display-card-heading" style={{ margin: 0, fontSize: 18 }}>
+                QUẢNG TRƯỜNG SỨ GIẢ ({roster.length}/50)
               </strong>
-              <button
-                type="button"
-                className="ghost-btn"
-                style={{ padding: '6px 10px', fontSize: 11.5 }}
-                onClick={() => setRosterCount((c) => (c >= SAMPLE_ROSTER_POOL.length ? 4 : c + 2))}
-              >
-                <GameIcon name="plus" size={13} />
-                {rosterCount >= SAMPLE_ROSTER_POOL.length ? 'Đặt lại sảnh' : 'Thêm sứ giả mẫu'}
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  style={{ padding: '5px 10px', fontSize: 11.5 }}
+                  onClick={() => triggerDemoEmote('dove')}
+                >
+                  Thả bồ câu
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  style={{ padding: '5px 10px', fontSize: 11.5 }}
+                  onClick={() => {
+                    playPreviewSfx('tile_tap', previewSfxOn)
+                    setRosterCount((c) => (c >= SAMPLE_ROSTER_POOL.length ? 4 : c + 2))
+                  }}
+                >
+                  {rosterCount >= SAMPLE_ROSTER_POOL.length ? 'Đặt lại' : '+ Thêm sứ giả'}
+                </button>
+              </div>
             </div>
-            <div className="plaza-grid" style={{ maxHeight: 266, gridTemplateColumns: 'repeat(auto-fill, minmax(146px, 1fr))' }}>
-              {roster.map((name, i) => (
-                <div key={name} className="explorer-chip is-online" style={{ fontSize: 13, padding: '7px 10px' }}>
-                  <ExplorerAvatar name={name} seed={`demo-${i}-${name}`} size="sm" />
-                  <span className="explorer-chip-name">{name}</span>
-                </div>
-              ))}
-            </div>
+            <LobbyPlazaCanvas
+              participants={plazaParticipants}
+              recentEmotes={demoEmotes}
+              compact
+            />
           </div>
         </div>
       )
@@ -399,24 +442,28 @@ export function LiveStagePreview({
 
     if (scene === 'flight') {
       return (
-        <div>
-          <div className="ui-row-between" style={{ marginBottom: 10 }}>
-            <div>
-              <span className="eyebrow">CHUYẾN BAY HÒA BÌNH · TRUY TÌM 2 GIÁN ĐIỆP (CHẶNG 2)</span>
-              <h3 style={{ margin: '3px 0 0', fontSize: 19, color: 'var(--deep)' }}>
-                Sơ đồ hành khách 2D theo danh sách lớp đang online
-              </h3>
-            </div>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div className="ui-row-between">
+            <h3 className="display-card-heading" style={{ margin: 0, fontSize: 19 }}>
+              CHUYẾN BAY HÒA BÌNH · TRUY TÌM 2 GIÁN ĐIỆP
+            </h3>
             <button
               type="button"
-              className="primary-btn"
-              style={{ padding: '8px 14px' }}
-              onClick={() => setDemoFlightRevealed((v) => !v)}
+              className="crimson-cta-btn"
+              style={{ width: 'auto', padding: '7px 14px', fontSize: 13 }}
+              onClick={() => {
+                playPreviewSfx(demoFlightRevealed ? 'radar_ping' : 'mission_clear', previewSfxOn)
+                setDemoFlightRevealed((v) => !v)
+              }}
             >
-              <GameIcon name="radar" size={14} />
               {demoFlightRevealed ? 'Ẩn radar gián điệp' : 'Quét radar công bố →'}
             </button>
           </div>
+          <PeaceFlightCanvas
+            mode={demoFlightRevealed ? 'clear' : 'radar_2'}
+            passengerCount={DEMO_FLIGHT_PASSENGERS.length}
+            compact
+          />
           <FlightCabinMap
             passengers={DEMO_FLIGHT_PASSENGERS}
             mode="projector"
@@ -536,9 +583,27 @@ export function LiveStagePreview({
             </span>
             <img src="/assets/ambassador.svg" alt="Sứ giả hòa bình trên điện thoại" style={{ width: 108, display: 'block', margin: '8px auto' }} />
             <strong style={{ display: 'block', color: 'var(--deep)', fontSize: 15 }}>Xin chào, Minh Quân!</strong>
-            <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)', lineHeight: 1.55 }}>
-              Tới giờ bắt đầu, màn hình điện thoại tự đồng bộ ngay với máy chiếu lớp học.
+            <p style={{ margin: '6px 0 10px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.55 }}>
+              Chạm nút bên dưới để thả bồ câu trắng hoặc đèn lồng bay lên màn chiếu!
             </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button
+                type="button"
+                className="lobby-emote-btn"
+                style={{ justifyContent: 'center', fontSize: 11.5 }}
+                onClick={() => triggerDemoEmote('dove')}
+              >
+                Bồ câu trắng
+              </button>
+              <button
+                type="button"
+                className="lobby-emote-btn"
+                style={{ justifyContent: 'center', fontSize: 11.5 }}
+                onClick={() => triggerDemoEmote('lantern')}
+              >
+                Đèn lồng
+              </button>
+            </div>
           </div>
         )}
 
@@ -661,6 +726,7 @@ export function LiveStagePreview({
               className="primary-btn"
               style={{ width: '100%', padding: '10px 12px' }}
               onClick={() => {
+                playPreviewSfx('bamboo_note', previewSfxOn, { step: (bambooTrees % 6) + 1 })
                 setBambooTrees((n) => Math.min(36, n + 1))
                 triggerFloatingPoints('+100')
               }}
@@ -696,6 +762,19 @@ export function LiveStagePreview({
           <button
             type="button"
             className="preview-viewport-btn"
+            aria-pressed={previewSfxOn}
+            onClick={() => {
+              const next = !previewSfxOn
+              setPreviewSfxOn(next)
+              if (next) playPreviewSfx('cabin_chime', true)
+            }}
+          >
+            <GameIcon name={previewSfxOn ? 'volume-on' : 'volume-off'} size={14} />
+            {previewSfxOn ? 'Âm hiệu: Bật' : 'Âm hiệu: Tắt'}
+          </button>
+          <button
+            type="button"
+            className="preview-viewport-btn"
             aria-pressed={viewport === 'projector'}
             onClick={() => setViewport('projector')}
           >
@@ -727,7 +806,10 @@ export function LiveStagePreview({
             type="button"
             className="preview-scene-btn"
             aria-pressed={scene === item.id}
-            onClick={() => onSceneChange(item.id)}
+            onClick={() => {
+              playPreviewSfx(item.id === 'flight' ? 'cabin_chime' : 'tile_tap', previewSfxOn)
+              onSceneChange(item.id)
+            }}
           >
             <GameIcon name={item.icon} size={15} />
             {item.label}

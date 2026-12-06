@@ -134,3 +134,11 @@ export function triggerFloatingPoints(text: string, negative = false): void {
   document.body.appendChild(el)
   window.setTimeout(() => el.remove(), 1150)
 }
+
+export function triggerElementShake(el: HTMLElement | null): void {
+  if (!el || prefersReducedMotion()) return
+  el.classList.remove('ui-shake-hit')
+  void el.offsetWidth
+  el.classList.add('ui-shake-hit')
+  window.setTimeout(() => el.classList.remove('ui-shake-hit'), 360)
+}

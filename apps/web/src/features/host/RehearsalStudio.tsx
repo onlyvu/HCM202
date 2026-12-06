@@ -84,30 +84,27 @@ export function RehearsalStudio({ onOpenAdmin, onOpenJoin }: RehearsalStudioProp
         )}
       </header>
 
-      <section className="hero">
+      <section className="hero crimson-hero-banner">
         <div>
-          <span className="eyebrow">TƯ TƯỞNG HỒ CHÍ MINH · PHÒNG DIỄN TẬP &amp; TRÌNH CHIẾU</span>
-          <h1>
-            Hành trình kết nối
+          <span className="crimson-hero-kicker">TƯ TƯỞNG HỒ CHÍ MINH · TRÒ CHƠI LỚP HỌC 2D</span>
+          <h1 className="crimson-display-title crimson-hero-h1">
+            HÀNH TRÌNH KẾT NỐI
             <br />
-            <em>năm châu</em>
+            NĂM CHÂU
           </h1>
-          <p>
-            Trải nghiệm trực tiếp 5 chặng bản đồ 2D, sân khấu máy chiếu gameshow và 4 minigame
-            tranh top dành cho lớp học tới 50 sinh viên.
+          <p className="crimson-hero-desc">
+            5 chặng bản đồ 2D, sân khấu máy chiếu tương tác và 4 minigame tranh top cho lớp tới 50 sinh viên.
           </p>
           <div className="studio-hero-actions">
             <button
               type="button"
-              className="primary-btn"
-              onClick={() => jumpToPreview('map', 0)}
+              className="gold-cta-btn"
+              onClick={() => jumpToPreview('flight', 1)}
             >
-              <GameIcon name="compass" size={15} />
-              Thử bản đồ &amp; màn chiếu
+              THỬ CHUYẾN BAY 2D →
             </button>
             {onOpenJoin && (
-              <button type="button" className="ghost-btn" onClick={onOpenJoin}>
-                <GameIcon name="phone" size={15} />
+              <button type="button" className="crimson-ghost-btn" onClick={onOpenJoin}>
                 Nhập mã PIN lớp học
               </button>
             )}

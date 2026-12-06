@@ -946,6 +946,22 @@ export class GameEngine {
     return { participantId: row.id, roomId: row.room_id, kicked: Boolean(row.kicked) }
   }
 
+  async resolveLobbyEmoteActor(
+    roomId: string,
+    participantId: string,
+  ): Promise<{ displayName: string } | null> {
+    const res = await this.db.query<{ display_name: string; phase: string; kicked: boolean }>(
+      `SELECT p.display_name, r.phase, p.kicked
+       FROM participants p
+       JOIN rooms r ON r.id = p.room_id
+       WHERE p.id = $1 AND p.room_id = $2`,
+      [participantId, roomId],
+    )
+    const row = res.rows[0]
+    if (!row || row.kicked || row.phase !== 'lobby') return null
+    return { displayName: row.display_name }
+  }
+
   async authenticateScreen(
     roomId: string,
     rawScreenToken: string | null | undefined,

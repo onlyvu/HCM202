@@ -8,9 +8,20 @@ export interface FlightCabinMapProps {
   selectedSuspectIds?: ReadonlyArray<string>
   revealedSpyIds?: ReadonlyArray<string>
   suspectVoteCounts?: Record<string, number>
+  highlightedClueText?: string | null
   disabled?: boolean
   compact?: boolean
   onToggleSuspect?: (passengerId: string) => void
+  onFilterInteraction?: () => void
+}
+
+function matchesClueText(p: FlightPassengerPublic, clueText: string | null | undefined): boolean {
+  if (!clueText) return false
+  return (
+    clueText.includes(p.cabinZone) &&
+    clueText.includes(`"${p.luggage}"`) &&
+    clueText.includes(p.route)
+  )
 }
 
 export function FlightCabinMap({
@@ -19,9 +30,11 @@ export function FlightCabinMap({
   selectedSuspectIds = [],
   revealedSpyIds,
   suspectVoteCounts,
+  highlightedClueText = null,
   disabled = false,
   compact = false,
   onToggleSuspect,
+  onFilterInteraction,
 }: FlightCabinMapProps) {
   const [zoneFilter, setZoneFilter] = useState<string>('ALL')
   const [luggageFilter, setLuggageFilter] = useState<string>('ALL')
@@ -75,15 +88,127 @@ export function FlightCabinMap({
   const selectedSet = new Set(selectedSuspectIds)
   const spySet = new Set(revealedSpyIds ?? [])
 
+  const renderSeat = (p: FlightPassengerPublic) => {
+    const isSelected = selectedSet.has(p.passengerId)
+    const isSpy = spySet.has(p.passengerId)
+    const isClueHit = matchesClueText(p, highlightedClueText)
+    const votes = suspectVoteCounts?.[p.passengerId] ?? 0
+    const seatClasses = [
+      'flight-seat-card',
+      isSelected ? 'is-selected' : '',
+      isSpy ? 'is-spy' : '',
+      isClueHit ? 'is-clue-match' : '',
+      !p.online && !p.isNpc ? 'is-offline' : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+
+    if (mode === 'detective') {
+      return (
+        <button
+          key={p.passengerId}
+          type="button"
+          className={seatClasses}
+          data-testid={`flight-seat-${p.passengerId}`}
+          data-cabin-zone={p.cabinZone}
+          data-luggage={p.luggage}
+          data-route={p.route}
+          aria-pressed={isSelected}
+          disabled={disabled}
+          onClick={() => onToggleSuspect?.(p.passengerId)}
+        >
+          <div className="flight-seat-headrest" aria-hidden="true" />
+          <div className="flight-seat-top">
+            <span className="flight-seat-code">{p.seatCode}</span>
+            <ExplorerAvatar
+              name={p.displayName}
+              seed={p.passengerId}
+              online={p.online}
+              size="sm"
+            />
+            <div className="flight-seat-identity">
+              <strong className="flight-seat-name">{p.displayName}</strong>
+              <span className="flight-seat-sub">{p.luggage}</span>
+            </div>
+            {isSelected && <span className="flight-suspect-badge">NGHI PHẠM</span>}
+            {!isSelected && isClueHit && <span className="flight-radar-hit-badge">KHỚP</span>}
+          </div>
+          <div className="flight-dossier-tags">
+            <span className="flight-dossier-pill">{p.route}</span>
+          </div>
+        </button>
+      )
+    }
+
+    return (
+      <div
+        key={p.passengerId}
+        className={seatClasses}
+        data-testid={`projector-seat-${p.passengerId}`}
+      >
+        <div className="flight-seat-headrest" aria-hidden="true" />
+        <div className="flight-seat-top">
+          <span className="flight-seat-code">{p.seatCode}</span>
+          <ExplorerAvatar
+            name={p.displayName}
+            seed={p.passengerId}
+            online={p.online}
+            size="sm"
+          />
+          <div className="flight-seat-identity">
+            <strong className="flight-seat-name">{p.displayName}</strong>
+            <span className="flight-seat-sub">
+              {p.luggage} · {p.route}
+            </span>
+          </div>
+        </div>
+        {(isSpy || (suspectVoteCounts && votes > 0)) && (
+          <div className="flight-seat-reveal-row">
+            {isSpy && <span className="flight-spy-reveal-pill">GIÁN ĐIỆP</span>}
+            {suspectVoteCounts && (votes > 0 || isSpy) && (
+              <span className="flight-seat-votes">{votes} phiếu chỉ điểm</span>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // Group seats within a zone into authentic 2-2 airplane rows (A B | AISLE | C D)
+  // For rows with 2 seats, place 1 on port (left) and 1 on starboard (right) for visual symmetry!
+  const chunkRows = (list: FlightPassengerPublic[]) => {
+    const rows: Array<{
+      rowLabel: string
+      left: FlightPassengerPublic[]
+      right: FlightPassengerPublic[]
+    }> = []
+    for (let i = 0; i < list.length; i += 4) {
+      const slice = list.slice(i, i + 4)
+      const rowNum = slice[0]?.seatCode.replace(/[A-Z]/g, '') || String(rows.length + 1)
+      if (slice.length === 2) {
+        rows.push({
+          rowLabel: rowNum.padStart(2, '0'),
+          left: [slice[0]!],
+          right: [slice[1]!],
+        })
+      } else {
+        rows.push({
+          rowLabel: rowNum.padStart(2, '0'),
+          left: slice.slice(0, 2),
+          right: slice.slice(2, 4),
+        })
+      }
+    }
+    return rows
+  }
+
   return (
     <div
       className={`flight-cabin-shell mode-${mode}${compact ? ' is-compact' : ''}${spySet.size > 0 ? ' is-revealed' : ''}`}
       data-testid={mode === 'projector' ? 'projector-flight-cabin' : 'detective-flight-cabin'}
     >
-      {/* 2D Illustrated Sky & Fuselage Header */}
+      {/* Top-Down 2D Aircraft Nose Cone & Cockpit */}
       <div className="flight-fuselage-nose" aria-hidden="true">
-        <div className="flight-cloud cloud-a" />
-        <div className="flight-cloud cloud-b" />
         <div className="flight-cockpit-arch">
           <div className="flight-cockpit-windows">
             <span />
@@ -91,13 +216,13 @@ export function FlightCabinMap({
             <span />
           </div>
           <div className="flight-fuselage-emblem">
-            <GameIcon name="plane" size={16} />
-            <span>CHUYẾN BAY HÒA BÌNH · {passengers.length} HÀNH KHÁCH</span>
+            <GameIcon name="plane" size={15} />
+            <span>KHOANG TÀU BAY · {passengers.length} HÀNH KHÁCH</span>
           </div>
         </div>
       </div>
 
-      {/* Detective Filter Bar (essential for 50-student classes on 390x844 mobile) */}
+      {/* Compact Clean Filter Bar for Detective Mode */}
       {mode === 'detective' && (
         <div className="flight-filter-bar" aria-label="Bộ lọc hồ sơ hành khách">
           <div className="flight-filter-zones" role="group" aria-label="Lọc theo khoang">
@@ -105,7 +230,10 @@ export function FlightCabinMap({
               type="button"
               className="flight-zone-pill"
               aria-pressed={zoneFilter === 'ALL'}
-              onClick={() => setZoneFilter('ALL')}
+              onClick={() => {
+                setZoneFilter('ALL')
+                onFilterInteraction?.()
+              }}
             >
               Tất cả ({passengers.length})
             </button>
@@ -115,7 +243,10 @@ export function FlightCabinMap({
                 type="button"
                 className="flight-zone-pill"
                 aria-pressed={zoneFilter === z}
-                onClick={() => setZoneFilter((cur) => (cur === z ? 'ALL' : z))}
+                onClick={() => {
+                  setZoneFilter((cur) => (cur === z ? 'ALL' : z))
+                  onFilterInteraction?.()
+                }}
               >
                 {z}
               </button>
@@ -127,10 +258,13 @@ export function FlightCabinMap({
               <span>Hành lý</span>
               <select
                 value={luggageFilter}
-                onChange={(e) => setLuggageFilter(e.target.value)}
+                onChange={(e) => {
+                  setLuggageFilter(e.target.value)
+                  onFilterInteraction?.()
+                }}
                 aria-label="Lọc theo hành lý"
               >
-                <option value="ALL">Mọi vật phẩm</option>
+                <option value="ALL">Mọi hành lý</option>
                 {luggageOptions.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -143,10 +277,13 @@ export function FlightCabinMap({
               <span>Tuyến bay</span>
               <select
                 value={routeFilter}
-                onChange={(e) => setRouteFilter(e.target.value)}
+                onChange={(e) => {
+                  setRouteFilter(e.target.value)
+                  onFilterInteraction?.()
+                }}
                 aria-label="Lọc theo tuyến bay"
               >
-                <option value="ALL">Mọi tuyến nối chuyến</option>
+                <option value="ALL">Mọi tuyến bay</option>
                 {routeOptions.map((rt) => (
                   <option key={rt} value={rt}>
                     {rt}
@@ -161,7 +298,7 @@ export function FlightCabinMap({
                 type="search"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                placeholder="Tên, ghế (1A)..."
+                placeholder="Tên hoặc ghế..."
                 aria-label="Tìm nhanh hành khách theo tên hoặc ghế"
               />
             </label>
@@ -184,132 +321,70 @@ export function FlightCabinMap({
         </div>
       )}
 
-      {/* Fuselage Body with Wings & Cabin Zones */}
-      <div className="flight-fuselage-body">
-        <div className="flight-wing wing-left" aria-hidden="true" />
-        <div className="flight-wing wing-right" aria-hidden="true" />
+      {/* Fuselage Body with Swept 2D Wings, Side Portholes & 2-2 Aisle */}
+      <div className="flight-aircraft-stage">
+        <div className="flight-wing wing-left" aria-hidden="true">
+          <span className="flight-engine-pod" />
+        </div>
+        <div className="flight-wing wing-right" aria-hidden="true">
+          <span className="flight-engine-pod" />
+        </div>
 
-        {groupedByZone.length === 0 ? (
-          <div className="flight-empty-filter">
-            Không có hành khách nào khớp bộ lọc hiện tại. Hãy bấm <b>Xóa lọc</b> để xem lại toàn khoang.
-          </div>
-        ) : (
-          <div className="flight-zones-stack">
-            {groupedByZone.map(([zoneName, list]) => (
-              <section key={zoneName} className="flight-zone-section" aria-label={zoneName}>
-                <header className="flight-zone-heading">
-                  <span className="flight-zone-tag">{zoneName}</span>
-                  <span className="flight-zone-count">{list.length} ghế</span>
-                </header>
-
-                <div className="flight-seats-grid">
-                  {list.map((p) => {
-                    const isSelected = selectedSet.has(p.passengerId)
-                    const isSpy = spySet.has(p.passengerId)
-                    const votes = suspectVoteCounts?.[p.passengerId] ?? 0
-                    const seatClasses = [
-                      'flight-seat-card',
-                      isSelected ? 'is-selected' : '',
-                      isSpy ? 'is-spy' : '',
-                      !p.online && !p.isNpc ? 'is-offline' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')
-
-                    if (mode === 'detective') {
-                      return (
-                        <button
-                          key={p.passengerId}
-                          type="button"
-                          className={seatClasses}
-                          data-testid={`flight-seat-${p.passengerId}`}
-                          data-cabin-zone={p.cabinZone}
-                          data-luggage={p.luggage}
-                          data-route={p.route}
-                          aria-pressed={isSelected}
-                          disabled={disabled}
-                          onClick={() => onToggleSuspect?.(p.passengerId)}
-                        >
-                          <div className="flight-seat-top">
-                            <span className="flight-seat-code">{p.seatCode}</span>
-                            <ExplorerAvatar
-                              name={p.displayName}
-                              seed={p.passengerId}
-                              online={p.online}
-                              size="sm"
-                            />
-                            <div className="flight-seat-identity">
-                              <strong className="flight-seat-name">{p.displayName}</strong>
-                              <span className="flight-seat-sub">
-                                {p.isNpc ? 'Đại biểu đoàn' : 'Hành khách lớp'}
-                              </span>
-                            </div>
-                            {isSelected && (
-                              <span className="flight-suspect-badge">
-                                <GameIcon name="radar" size={12} />
-                                Nghi phạm
-                              </span>
-                            )}
-                          </div>
-                          <div className="flight-dossier-tags">
-                            <span className="flight-dossier-pill">
-                              <GameIcon name="luggage" size={12} />
-                              {p.luggage}
-                            </span>
-                            <span className="flight-dossier-pill">
-                              <GameIcon name="ticket" size={12} />
-                              {p.route}
-                            </span>
-                          </div>
-                        </button>
-                      )
-                    }
-
-                    return (
-                      <div
-                        key={p.passengerId}
-                        className={seatClasses}
-                        data-testid={`projector-seat-${p.passengerId}`}
-                      >
-                        <div className="flight-seat-top">
-                          <span className="flight-seat-code">{p.seatCode}</span>
-                          <ExplorerAvatar
-                            name={p.displayName}
-                            seed={p.passengerId}
-                            online={p.online}
-                            size="sm"
-                          />
-                          <div className="flight-seat-identity">
-                            <strong className="flight-seat-name">{p.displayName}</strong>
-                            <span className="flight-seat-sub">
-                              {p.luggage} · {p.route}
-                            </span>
-                          </div>
-                          {isSpy && (
-                            <span className="flight-spy-reveal-pill">
-                              <GameIcon name="shield-alert" size={12} />
-                              GIÁN ĐIỆP
-                            </span>
-                          )}
-                        </div>
-                        {suspectVoteCounts && (votes > 0 || isSpy) && (
-                          <div className="flight-seat-votes">
-                            {votes} phiếu chỉ điểm
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </section>
+        <div className="flight-fuselage-body">
+          <div className="flight-porthole-rail left" aria-hidden="true">
+            {Array.from({ length: 8 }, (_, idx) => (
+              <span key={idx} />
             ))}
           </div>
-        )}
+          <div className="flight-porthole-rail right" aria-hidden="true">
+            {Array.from({ length: 8 }, (_, idx) => (
+              <span key={idx} />
+            ))}
+          </div>
+
+          {groupedByZone.length === 0 ? (
+            <div className="flight-empty-filter">
+              Không có hành khách khớp bộ lọc. Hãy bấm <b>Xóa lọc</b>.
+            </div>
+          ) : (
+            <div className="flight-zones-stack">
+              {groupedByZone.map(([zoneName, list]) => {
+                const rows = chunkRows(list)
+                return (
+                  <section key={zoneName} className="flight-zone-section" aria-label={zoneName}>
+                    <header className="flight-zone-heading">
+                      <span className="flight-zone-tag">{zoneName}</span>
+                      <span className="flight-zone-count">{list.length} ghế</span>
+                    </header>
+
+                    <div className="flight-aisle-rows">
+                      {rows.map((row) => (
+                        <div key={`${zoneName}-${row.rowLabel}`} className="flight-cabin-row">
+                          <div className={`flight-row-side${row.left.length <= 1 ? ' is-single' : ''}`}>
+                            {row.left.map((p) => renderSeat(p))}
+                          </div>
+                          <div className="flight-aisle-marker" aria-hidden="true">
+                            <span>{row.rowLabel}</span>
+                          </div>
+                          <div className={`flight-row-side${row.right.length <= 1 ? ' is-single' : ''}`}>
+                            {row.right.map((p) => renderSeat(p))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Tail Fin */}
+      {/* Tail Cone & Horizontal Stabilizers */}
       <div className="flight-fuselage-tail" aria-hidden="true">
+        <span className="flight-tail-wing left" />
         <span className="flight-tail-fin" />
+        <span className="flight-tail-wing right" />
       </div>
     </div>
   )

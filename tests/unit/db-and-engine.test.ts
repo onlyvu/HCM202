@@ -1185,4 +1185,39 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
       await env.cleanup()
     }
   })
+
+  it('allows lobby emote resolution only in lobby without exposing MSSV or bumping roomVersion', async () => {
+    const env = await createTestEnv()
+    try {
+      const host = await env.engine.loginHost('host1', 'pw1')
+      const room = await env.engine.createRoom(host.hostId, { title: 'Sảnh 2D Emote' })
+      const p1 = await env.engine.joinRoom({
+        pin: room.pin,
+        displayName: 'Trần Minh Khôi',
+        mssv: 'SE202001',
+      })
+
+      const snapBefore = await env.engine.getHostSnapshot(host.hostId, room.roomId)
+      const actor = await env.engine.resolveLobbyEmoteActor(room.roomId, p1.participantId)
+      assert.ok(actor)
+      assert.equal(actor.displayName, 'Trần Minh Khôi')
+      assert.equal('mssv' in (actor as Record<string, unknown>), false)
+      assert.equal(JSON.stringify(actor).includes('SE202001'), false)
+
+      const snapAfter = await env.engine.getHostSnapshot(host.hostId, room.roomId)
+      assert.equal(snapAfter.roomVersion, snapBefore.roomVersion)
+
+      // Once room starts (leaves lobby), lobby emotes are rejected (returns null)
+      await env.engine.handleHostCommand(host.hostId, {
+        roomId: room.roomId,
+        commandId: 'start-emote-test',
+        expectedVersion: snapAfter.roomVersion,
+        action: 'start',
+      })
+      const afterStart = await env.engine.resolveLobbyEmoteActor(room.roomId, p1.participantId)
+      assert.equal(afterStart, null)
+    } finally {
+      await env.cleanup()
+    }
+  })
 })

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   CommandAck,
+  LobbyEmote,
   PlayerRoomSnapshot,
 } from '../../../../../packages/contracts/index.ts'
 import { createCommandId, useRoomRealtime } from '../../realtime/client.ts'
@@ -13,6 +14,7 @@ import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList, formatRankDeltaLabel } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
 import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
+import { PeaceFlightCanvas } from '../../ui/PeaceFlightCanvas.tsx'
 import { prefersReducedMotion, triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
 import { BambooGameView, CouncilGameView, FlightGameView, PairsGameView } from './MinigameViews.tsx'
 import { CertificateCanvas } from '../results/CertificateCanvas.tsx'
@@ -71,8 +73,10 @@ export function PlayerScreen({
   const lastQuizFeedback = useRef<string | null>(null)
   const [countdownSec, setCountdownSec] = useState<number>(3)
   const [kickedMsg, setKickedMsg] = useState<string | null>(null)
+  const [emoteSentNotice, setEmoteSentNotice] = useState<string>('')
   const celebratedStageRef = useRef<number>(-1)
   const celebratedFinishRef = useRef<boolean>(false)
+  const lastFlightRevealSoundRef = useRef<string | null>(null)
 
   const {
     snapshot,
@@ -151,12 +155,43 @@ export function PlayerScreen({
     if (questionState.submittedOptionIndex === null) return
     audio.play(questionState.answeredCorrect ? 'correct' : 'wrong')
     if (questionState.answeredCorrect) {
+      if ((snapshot.self.combo ?? 0) >= 3) audio.playSfx('combo_up')
       triggerFloatingPoints('+' + (questionState.awardedPoints ?? 0))
     }
-  }, [audio, questionState, snapshot?.phase, snapshot?.revealedRound?.kind])
+  }, [audio, questionState, snapshot?.phase, snapshot?.revealedRound?.kind, snapshot?.self.combo])
+
+  useEffect(() => {
+    if (
+      snapshot?.phase !== 'reveal' ||
+      snapshot.revealedRound?.kind !== 'flight' ||
+      snapshot.myRoundState?.kind !== 'flight'
+    ) {
+      return
+    }
+    if (lastFlightRevealSoundRef.current === snapshot.revealedRound.roundId) return
+    lastFlightRevealSoundRef.current = snapshot.revealedRound.roundId
+    if (snapshot.myRoundState.caughtSpies) {
+      audio.playSfx('mission_clear')
+      triggerConfetti(28)
+      triggerFloatingPoints('+100')
+    } else {
+      audio.playSfx('turbulence')
+      if ((snapshot.myRoundState.awardedPoints ?? 0) < 0) {
+        triggerFloatingPoints(String(snapshot.myRoundState.awardedPoints), true)
+      }
+    }
+  }, [audio, snapshot?.myRoundState, snapshot?.phase, snapshot?.revealedRound])
+
+  const handleSendLobbyEmote = async (emote: LobbyEmote, label: string) => {
+    audio.playSfx('lobby_emote')
+    setEmoteSentNotice(`Đã gửi "${label}" lên màn chiếu!`)
+    window.setTimeout(() => setEmoteSentNotice(''), 2000)
+    await emitSocketWithFallback('player.lobby.emote', 'lobby-emote', { emote }).catch(() => {})
+  }
 
   const handleSelectAnswer = async (optionIndex: number) => {
     if (!activeQuestionId || submittedOption !== null || answerInFlight.current === activeQuestionId) return
+    audio.playSfx('quiz_lock')
     answerInFlight.current = activeQuestionId
     setPendingOption(optionIndex)
     try {
@@ -319,6 +354,38 @@ export function PlayerScreen({
                     className="amb-svg"
                   />
                   <div className="amb-name">SỨ GIẢ HÒA BÌNH · MSSV {self.mssv}</div>
+
+                  {/* Interactive 2D Lobby Reactions sent live to Projector Plaza */}
+                  <div className="lobby-emote-bar" aria-label="Gửi tín hiệu lên màn chiếu">
+                    <span className="lobby-emote-title">THẢ TÍN HIỆU LÊN MÀN CHIẾU</span>
+                    <div className="lobby-emote-actions">
+                      {(
+                        [
+                          ['wave', 'Vẫy chào', 'star'],
+                          ['dove', 'Bồ câu trắng', 'dove'],
+                          ['olive', 'Nhành ô-liu', 'spark'],
+                          ['lantern', 'Đèn lồng', 'flame'],
+                        ] as const
+                      ).map(([code, label, icon]) => (
+                        <button
+                          key={code}
+                          type="button"
+                          className="lobby-emote-btn"
+                          data-testid={`lobby-emote-${code}`}
+                          onClick={() => void handleSendLobbyEmote(code, label)}
+                        >
+                          <GameIcon name={icon} size={15} />
+                          <span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {emoteSentNotice && (
+                      <div role="status" className="lobby-emote-toast">
+                        {emoteSentNotice}
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     className="primary-btn"
@@ -604,6 +671,9 @@ export function PlayerScreen({
             initialState={
               snapshot.myRoundState?.kind === 'pairs' ? snapshot.myRoundState : null
             }
+            audio={audio}
+            muted={muted}
+            onToggleAudio={handleToggleAudio}
             onSendDraft={(payload) =>
               emitSocketWithFallback('player.minigame.draft', 'minigame-draft', payload)
             }
@@ -617,6 +687,8 @@ export function PlayerScreen({
               snapshot.myRoundState?.kind === 'flight' ? snapshot.myRoundState : null
             }
             audio={audio}
+            muted={muted}
+            onToggleAudio={handleToggleAudio}
             onSendAction={(payload) =>
               emitSocketWithFallback('player.flight.action', 'flight-action', payload)
             }
@@ -629,6 +701,9 @@ export function PlayerScreen({
             initialState={
               snapshot.myRoundState?.kind === 'council' ? snapshot.myRoundState : null
             }
+            audio={audio}
+            muted={muted}
+            onToggleAudio={handleToggleAudio}
             onSendDraft={(payload) =>
               emitSocketWithFallback('player.minigame.draft', 'minigame-draft', payload)
             }
@@ -756,7 +831,19 @@ export function PlayerScreen({
 
                 {snapshot.revealedRound.kind === 'flight' && (
                   <>
-                    <h2>{snapshot.revealedRound.title}</h2>
+                    <h2 className="display-section-title" style={{ marginTop: 0 }}>
+                      {snapshot.revealedRound.title}
+                    </h2>
+                    <PeaceFlightCanvas
+                      mode={
+                        snapshot.myRoundState?.kind === 'flight' &&
+                        snapshot.myRoundState.caughtSpies
+                          ? 'clear'
+                          : 'turbulence'
+                      }
+                      passengerCount={snapshot.revealedRound.passengers.length}
+                      compact
+                    />
                     {snapshot.myRoundState?.kind === 'flight' && snapshot.myRoundState.caughtSpies ? (
                       <div className="feedback ok" data-testid="flight-reveal-result" style={{ marginBottom: 14 }}>
                         <strong>

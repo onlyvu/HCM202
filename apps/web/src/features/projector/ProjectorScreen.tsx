@@ -11,7 +11,10 @@ import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
 import { BambooForestCanvas } from '../../ui/BambooForestCanvas.tsx'
+import { CouncilTableStage } from '../../ui/CouncilTableStage.tsx'
 import { FlightCabinMap } from '../../ui/FlightCabinMap.tsx'
+import { LobbyPlazaCanvas } from '../../ui/LobbyPlazaCanvas.tsx'
+import { PeaceFlightCanvas } from '../../ui/PeaceFlightCanvas.tsx'
 import { ExplorerAvatar, GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
 import { prefersReducedMotion, triggerConfetti } from '../../ui/effects.ts'
 
@@ -27,7 +30,7 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
   const [podiumStep, setPodiumStep] = useState<number>(0)
   const celebratedRef = useRef<boolean>(false)
 
-  const { snapshot, connectionState, errorMessage, refreshSnapshot } =
+  const { snapshot, recentEmotes, connectionState, errorMessage, refreshSnapshot } =
     useRoomRealtime<ProjectorRoomSnapshot>({
       role: 'screen',
       roomId,
@@ -217,24 +220,31 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     </div>
                   </div>
                 ) : (
-                  <div className="plaza-grid">
-                    {snapshot.lobbyParticipants.map((p) => (
-                      <div
-                        key={p.participantId}
-                        className={`explorer-chip${p.online ? ' is-online' : ''}`}
-                      >
-                        <ExplorerAvatar
-                          name={p.displayName}
-                          seed={p.participantId}
-                          online={p.online}
-                        />
-                        <span className="explorer-chip-name">{p.displayName}</span>
-                        <span
-                          className={`status-dot ${p.online ? 'online' : 'waiting'}`}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    ))}
+                  <div style={{ display: 'grid', gap: 14 }}>
+                    <LobbyPlazaCanvas
+                      participants={snapshot.lobbyParticipants}
+                      recentEmotes={recentEmotes}
+                    />
+                    <div className="plaza-grid" style={{ maxHeight: 196 }}>
+                      {snapshot.lobbyParticipants.map((p) => (
+                        <div
+                          key={p.participantId}
+                          className={`explorer-chip${p.online ? ' is-online' : ''}`}
+                        >
+                          <ExplorerAvatar
+                            name={p.displayName}
+                            seed={p.participantId}
+                            online={p.online}
+                            size="sm"
+                          />
+                          <span className="explorer-chip-name">{p.displayName}</span>
+                          <span
+                            className={`status-dot ${p.online ? 'online' : 'waiting'}`}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -457,21 +467,13 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
               )}
 
               {snapshot.activeRound.kind === 'flight' && (
-                <div style={{ marginTop: 16 }}>
-                  <div
-                    className="ui-row-between"
-                    style={{ marginBottom: 12, gap: 12, flexWrap: 'wrap' }}
-                  >
-                    <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--deep)' }}>
-                      Trên chuyến bay có <b>{snapshot.activeRound.passengers.length} hành khách</b>{' '}
-                      — trong đó có <b>2 gián điệp</b>. Các Sứ giả hãy giải mã 2 mật báo trên điện
-                      thoại để khoanh vùng đúng 2 ghế!
-                    </p>
-                    <span className="ui-pill ui-pill-gold" style={{ fontSize: 14 }}>
-                      <GameIcon name="plane" size={15} />
-                      Đúng: +100 · Sai nhiễu động: −10%..20%
-                    </span>
-                  </div>
+                <div style={{ marginTop: 12, display: 'grid', gap: 12 }}>
+                  <PeaceFlightCanvas
+                    mode={
+                      snapshot.activeRound.cluesUnlockedCount > 0 ? 'radar_2' : 'cruise'
+                    }
+                    passengerCount={snapshot.activeRound.passengers.length}
+                  />
                   <FlightCabinMap
                     passengers={snapshot.activeRound.passengers}
                     mode="projector"
@@ -488,9 +490,10 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     </div>
                     <p style={{ fontSize: 20 }}>{snapshot.activeRound.scenario}</p>
                   </div>
-                  <p style={{ fontSize: 18, fontWeight: 700, marginTop: 16, color: 'var(--deep)' }}>
-                    Đọc kỹ 4 phương án hành động và 4 lý giải trên điện thoại để chốt lá phiếu biểu quyết.
-                  </p>
+                  <CouncilTableStage
+                    actions={snapshot.activeRound.actions}
+                    totalCompeting={snapshot.progress.competing}
+                  />
                 </>
               )}
 
@@ -611,11 +614,20 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
 
                 {snapshot.revealedRound.kind === 'flight' && (
                   <>
-                    <span className="eyebrow">CÔNG BỐ 2 GIÁN ĐIỆP · CHUYẾN BAY HÒA BÌNH</span>
-                    <h2 style={{ fontSize: 28, margin: '6px 0 12px' }}>
+                    <h2 className="display-section-title" style={{ fontSize: 30, margin: '0 0 10px' }}>
                       {snapshot.revealedRound.title}
                     </h2>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                    <PeaceFlightCanvas
+                      mode={
+                        snapshot.revealedRound.turbulenceCount >
+                        snapshot.revealedRound.caughtCount
+                          ? 'turbulence'
+                          : 'clear'
+                      }
+                      passengerCount={snapshot.revealedRound.passengers.length}
+                      compact
+                    />
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '10px 0 12px' }}>
                       <span className="ui-pill ui-pill-green" style={{ fontSize: 14, padding: '6px 12px' }}>
                         <GameIcon name="check" size={15} />
                         Hoàn thành sứ mệnh (+100): {snapshot.revealedRound.caughtCount}/
@@ -671,9 +683,16 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
 
                 {snapshot.revealedRound.kind === 'council' && (
                   <>
-                    <span className="eyebrow">BIỂU QUYẾT LỚP HỌC · BÀN TRÒN SỨ GIẢ</span>
-                    <h2 style={{ fontSize: 28 }}>{snapshot.revealedRound.title}</h2>
-                    <div style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
+                    <h2 className="display-section-title" style={{ fontSize: 28, marginTop: 0 }}>
+                      {snapshot.revealedRound.title}
+                    </h2>
+                    <CouncilTableStage
+                      actions={snapshot.revealedRound.actions}
+                      actionCounts={snapshot.revealedRound.actionCounts}
+                      correctActionId={snapshot.revealedRound.correctActionId}
+                      totalCompeting={snapshot.progress.competing}
+                    />
+                    <div style={{ display: 'grid', gap: 8, margin: '12px 0 14px' }}>
                       {snapshot.revealedRound.actions.map((act) => {
                         const isRight =
                           snapshot.revealedRound?.kind === 'council' &&

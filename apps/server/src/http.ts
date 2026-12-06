@@ -1,16 +1,21 @@
+import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse, type Server as HttpServer } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { isIP } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { Server as SocketIOServer, type Socket } from 'socket.io'
-import type {
-  CommandAck,
-  HostCommand,
-  PlayerAnswerCommand,
-  PlayerBambooDropCommand,
-  PlayerFlightActionCommand,
-  PlayerMinigameDraftCommand,
+import {
+  LOBBY_EMOTES,
+  type CommandAck,
+  type HostCommand,
+  type LobbyEmote,
+  type LobbyEmoteBroadcast,
+  type PlayerAnswerCommand,
+  type PlayerBambooDropCommand,
+  type PlayerFlightActionCommand,
+  type PlayerLobbyEmoteCommand,
+  type PlayerMinigameDraftCommand,
 } from '../../../packages/contracts/index.ts'
 import { EngineError, GameEngine } from './engine.ts'
 import { SlidingWindowRateLimiter } from './identity/rateLimit.ts'
@@ -155,10 +160,38 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
   const pinLimiter = new SlidingWindowRateLimiter(Math.max(60, 120 * scale), 60_000)
   const joinLimiter = new SlidingWindowRateLimiter(Math.max(100, 300 * scale), 60_000)
   const commandLimiter = new SlidingWindowRateLimiter(80, 10_000)
+  const emoteLimiter = new SlidingWindowRateLimiter(1, 800)
   const checkCommandRate = (actorId: string, nowMs: number) => {
     if (!commandLimiter.allow(actorId, nowMs)) {
       throw new EngineError('RATE_LIMITED', 'Thao tác quá nhanh, vui lòng chờ.', 429)
     }
+  }
+  const emitLobbyEmote = async (
+    roomId: string,
+    participantId: string,
+    rawEmote: unknown,
+    nowMs: number,
+  ): Promise<{ ok: boolean; code?: string; emote?: LobbyEmoteBroadcast }> => {
+    const emote = String(rawEmote ?? '') as LobbyEmote
+    if (!(LOBBY_EMOTES as readonly string[]).includes(emote)) {
+      return { ok: false, code: 'INVALID_PAYLOAD' }
+    }
+    if (!emoteLimiter.allow(`${roomId}:${participantId}`, nowMs)) {
+      return { ok: false, code: 'RATE_LIMITED' }
+    }
+    const actor = await engine.resolveLobbyEmoteActor(roomId, participantId)
+    if (!actor) return { ok: false, code: 'WRONG_PHASE' }
+    const payload: LobbyEmoteBroadcast = {
+      id: `em-${randomUUID().slice(0, 10)}`,
+      roomId,
+      participantId,
+      displayName: actor.displayName,
+      emote,
+      sentAt: nowMs,
+    }
+    io.to(`room:${roomId}:screen`).emit('lobby.emote', payload)
+    io.to(`room:${roomId}:players`).emit('lobby.emote', payload)
+    return { ok: true, emote: payload }
   }
 
   const extractHostToken = (req: IncomingMessage): string | null => {
@@ -483,6 +516,15 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
           const body = await readJsonBody<Omit<PlayerBambooDropCommand, 'roomId'>>(req)
           const ack = await engine.submitBambooDrop(pAuth.participantId, { ...body, roomId })
           sendJson(res, ack.ok ? 200 : 409, ack)
+          return
+        }
+
+        if (method === 'POST' && subRoute === 'lobby-emote') {
+          const pAuth = await engine.authenticatePlayer(roomId, extractPlayerToken(req, roomId))
+          if (!pAuth) throw new EngineError('UNAUTHORIZED', 'Chưa xác thực người chơi.', 401)
+          const body = await readJsonBody<Omit<PlayerLobbyEmoteCommand, 'roomId'>>(req)
+          const resEmote = await emitLobbyEmote(roomId, pAuth.participantId, body.emote, nowMs)
+          sendJson(res, resEmote.ok ? 200 : 429, { ...resEmote, serverTime: nowMs })
           return
         }
       }
@@ -906,6 +948,20 @@ export function createAppServer(options: AppServerOptions): RunningAppServer {
             serverTime: engine.now(),
           })
         }
+      },
+    )
+
+    socket.on(
+      'player.lobby.emote',
+      async (cmd: PlayerLobbyEmoteCommand, cb?: (res: { ok: boolean; code?: string; serverTime: number }) => void) => {
+        const meta = socketMeta.get(socket.id)
+        const nowMs = engine.now()
+        if (!meta || meta.role !== 'player' || !meta.participantId || meta.roomId !== cmd?.roomId) {
+          cb?.({ ok: false, code: 'FORBIDDEN', serverTime: nowMs })
+          return
+        }
+        const resEmote = await emitLobbyEmote(meta.roomId, meta.participantId, cmd.emote, nowMs)
+        cb?.({ ok: resEmote.ok, code: resEmote.code, serverTime: nowMs })
       },
     )
 

@@ -79,14 +79,27 @@ export function BambooForestCanvas({
       ctx.fillStyle = sky
       ctx.fillRect(0, 0, W, H)
 
-      // Soft sun disc
+      // Soft sun disc + diagonal warm sunbeams
       const sunGrad = ctx.createRadialGradient(780, 56, 8, 780, 56, 78)
-      sunGrad.addColorStop(0, 'rgba(243, 198, 94, 0.55)')
+      sunGrad.addColorStop(0, 'rgba(243, 198, 94, 0.58)')
       sunGrad.addColorStop(1, 'rgba(243, 198, 94, 0)')
       ctx.fillStyle = sunGrad
       ctx.beginPath()
       ctx.arc(780, 56, 78, 0, Math.PI * 2)
       ctx.fill()
+
+      ctx.save()
+      ctx.fillStyle = celebration ? 'rgba(255, 240, 178, 0.14)' : 'rgba(255, 248, 220, 0.08)'
+      for (let b = 0; b < 3; b++) {
+        ctx.beginPath()
+        ctx.moveTo(640 + b * 75, 0)
+        ctx.lineTo(705 + b * 75, 0)
+        ctx.lineTo(540 + b * 90, H)
+        ctx.lineTo(460 + b * 90, H)
+        ctx.closePath()
+        ctx.fill()
+      }
+      ctx.restore()
 
       // 2. Stylized drifting 2D clouds
       const drawCloud = (cx: number, cy: number, s: number) => {

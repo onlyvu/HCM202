@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ProjectorRoomSnapshot } from '../../../../../packages/contracts/index.ts'
 import { useRoomRealtime } from '../../realtime/client.ts'
 import { globalServerClock } from '../../realtime/clock.ts'
-import { AudioController } from '../../ui/AudioController.ts'
+import { AudioController, type SfxName, type TensionGroove } from '../../ui/AudioController.ts'
 import { HeaderStats } from '../../ui/HeaderStats.tsx'
+import { MinigameBriefingCard } from '../../ui/MinigameBriefingCard.tsx'
 import { QrCodeCard } from '../../ui/QrCodeCard.tsx'
 import { StageMap } from '../../ui/StageMap.tsx'
 import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
@@ -26,9 +27,17 @@ export interface ProjectorScreenProps {
 export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
   const audio = useMemo(() => new AudioController('screen'), [])
   const [muted, setMuted] = useState<boolean>(() => audio.isMuted())
+  const [tensionOn, setTensionOn] = useState<boolean>(() => audio.isTensionEnabled())
+  const [urgentTimer, setUrgentTimer] = useState<boolean>(false)
+  const [lastSoundLabel, setLastSoundLabel] = useState<string | null>(null)
   const [countdownSec, setCountdownSec] = useState<number>(3)
   const [podiumStep, setPodiumStep] = useState<number>(0)
   const celebratedRef = useRef<boolean>(false)
+  const prevPhaseKeyRef = useRef<string | null>(null)
+  const prevCluesRef = useRef<number>(0)
+  const prevTreesRef = useRef<number>(0)
+  const prevFullClassRoundRef = useRef<string | null>(null)
+  const prevPodiumStepRef = useRef<number>(0)
 
   const { snapshot, recentEmotes, connectionState, errorMessage, refreshSnapshot } =
     useRoomRealtime<ProjectorRoomSnapshot>({
@@ -38,13 +47,19 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
       audio,
     })
 
+  // Cleanup procedural tension bed on unmount
+  useEffect(() => () => audio.stopTensionLoop(), [audio])
+
   useEffect(() => {
     const endsAt = snapshot?.countdownEndsAt
     if (snapshot?.phase !== 'countdown' || !endsAt) return
     const update = () => {
       const left = Math.ceil((endsAt - globalServerClock.now()) / 1000)
       setCountdownSec(Math.max(1, left))
-      if (left > 0 && left <= 3) audio.play('countdown', `${endsAt}:${left}`)
+      if (left > 0 && left <= 3) {
+        audio.play('countdown', `${endsAt}:${left}`)
+        audio.playSfx('tension_tick', { step: left, eventId: `cd:${endsAt}:${left}` })
+      }
     }
     update()
     const id = window.setInterval(update, 100)
@@ -52,10 +67,140 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
   }, [audio, snapshot?.phase, snapshot?.countdownEndsAt])
 
   const activeRoundId = snapshot?.activeRound?.roundId
+  const activeRoundKind = snapshot?.activeRound?.kind
   const playRoundTick = useCallback(
-    (second: number) => audio.play('countdown', `${activeRoundId}:${second}`),
+    (second: number) => {
+      if (second <= 5) setUrgentTimer(true)
+      audio.playSfx('tension_tick', { step: second, eventId: `rt:${activeRoundId}:${second}` })
+      if (second <= 3) {
+        audio.play('countdown', `${activeRoundId}:${second}`)
+      }
+    },
     [audio, activeRoundId],
   )
+
+  const handleRoundTimeUp = useCallback(() => {
+    setUrgentTimer(false)
+    audio.stopTensionLoop()
+    audio.playSfx('time_up_gong', { eventId: `tu:${activeRoundId}` })
+  }, [audio, activeRoundId])
+
+  // Reactive dramatic phase stingers on Classroom Projector
+  useEffect(() => {
+    if (!snapshot) return
+    const key = `${snapshot.phase}:${snapshot.stageMode ?? ''}:${snapshot.currentStageIndex}:${snapshot.activeRound?.roundId ?? ''}:${snapshot.revealedRound?.roundId ?? ''}`
+    if (prevPhaseKeyRef.current === key) return
+    const hadPrev = prevPhaseKeyRef.current !== null
+    prevPhaseKeyRef.current = key
+    setUrgentTimer(false)
+
+    if (!hadPrev) return
+
+    if (snapshot.phase === 'stage') {
+      if (snapshot.stageMode === 'minigame_intro') {
+        audio.playSfx('briefing_sting', { eventId: key })
+      } else if (snapshot.stageMode === 'milestone') {
+        audio.playSfx('mission_clear', { eventId: key })
+      } else {
+        audio.playSfx('stage_intro', { eventId: key })
+      }
+    } else if (snapshot.phase === 'question') {
+      audio.playSfx('start_whistle', { eventId: key })
+    } else if (snapshot.phase === 'minigame' && snapshot.activeRound) {
+      if (snapshot.activeRound.kind === 'flight') {
+        audio.playSfx('flight_takeoff', { eventId: key })
+      } else if (snapshot.activeRound.kind === 'council') {
+        audio.playSfx('gavel_gong', { eventId: key })
+      } else {
+        audio.playSfx('start_whistle', { eventId: key })
+      }
+    } else if (snapshot.phase === 'reveal' && snapshot.revealedRound) {
+      audio.stopTensionLoop()
+      audio.playSfx('drumroll', { eventId: `dr:${key}` })
+      const revealed = snapshot.revealedRound
+      const t = window.setTimeout(() => {
+        if (revealed.kind === 'flight' && revealed.turbulenceCount > revealed.caughtCount) {
+          audio.playSfx('storm_thunder', { eventId: `rv:${key}` })
+        } else if (revealed.kind === 'council') {
+          audio.playSfx('gavel_gong', { eventId: `rv:${key}` })
+        } else {
+          audio.playSfx('mission_clear', { eventId: `rv:${key}` })
+        }
+      }, 280)
+      return () => window.clearTimeout(t)
+    }
+  }, [audio, snapshot])
+
+  // Dynamic tension music bed loop during active questions, minigames, and minigame briefings
+  useEffect(() => {
+    if (!snapshot || muted || !tensionOn) {
+      audio.stopTensionLoop()
+      return
+    }
+    let groove: TensionGroove | null = null
+    if (snapshot.phase === 'stage' && snapshot.stageMode === 'minigame_intro') {
+      groove = 'briefing'
+    } else if (snapshot.phase === 'question') {
+      groove = 'quiz'
+    } else if (snapshot.phase === 'minigame' && activeRoundKind && activeRoundKind !== 'question') {
+      groove = activeRoundKind
+    }
+    if (groove) {
+      audio.startTensionLoop(groove, urgentTimer)
+    } else {
+      audio.stopTensionLoop()
+    }
+  }, [activeRoundKind, audio, muted, snapshot?.phase, snapshot?.stageMode, tensionOn, urgentTimer])
+
+  // Live class progress chimes (Flight radar decode, Bamboo completed trees, 100% class submitted)
+  useEffect(() => {
+    if (!snapshot) return
+    if (snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'flight') {
+      const clues = snapshot.activeRound.cluesUnlockedCount
+      if (clues > prevCluesRef.current) {
+        audio.playSfx('radar_ping', { eventId: `fclue:${snapshot.activeRound.roundId}:${clues}` })
+      }
+      prevCluesRef.current = clues
+    } else {
+      prevCluesRef.current = 0
+    }
+
+    if (snapshot.phase === 'minigame' && snapshot.activeRound?.kind === 'bamboo') {
+      const trees = snapshot.progress.completedBambooTrees
+      if (trees > prevTreesRef.current) {
+        audio.playSfx('bamboo_note', { step: ((trees - 1) % 6) + 1 })
+        audio.playSfx('bamboo_perfect')
+      }
+      prevTreesRef.current = trees
+    } else {
+      prevTreesRef.current = 0
+    }
+
+    if (
+      (snapshot.phase === 'question' || snapshot.phase === 'minigame') &&
+      snapshot.activeRound &&
+      snapshot.progress.competing > 0 &&
+      snapshot.progress.completedRound >= snapshot.progress.competing &&
+      prevFullClassRoundRef.current !== snapshot.activeRound.roundId
+    ) {
+      prevFullClassRoundRef.current = snapshot.activeRound.roundId
+      audio.playSfx('combo_up', { eventId: `allin:${snapshot.activeRound.roundId}` })
+    }
+  }, [audio, snapshot])
+
+  // 3-2-1 Podium Reveal Drumroll & Brass Fanfare
+  useEffect(() => {
+    if (podiumStep === prevPodiumStepRef.current) return
+    prevPodiumStepRef.current = podiumStep
+    if (podiumStep === 1) {
+      audio.playSfx('podium_bronze')
+    } else if (podiumStep === 2) {
+      audio.playSfx('podium_silver')
+    } else if (podiumStep === 3) {
+      audio.playSfx('podium_gold')
+      audio.playSfx('crowd_cheer')
+    }
+  }, [audio, podiumStep])
 
   useEffect(() => {
     if (snapshot?.phase !== 'finished' || snapshot.committedRoundCount === 0) {
@@ -87,6 +232,41 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
     } else {
       audio.setMuted(true)
       setMuted(true)
+    }
+  }
+
+  const handleToggleTension = () => {
+    if (muted) {
+      audio.setTensionEnabled(true)
+      setTensionOn(true)
+      void audio.unlock().then(() => {
+        setMuted(audio.isMuted())
+        audio.playSfx('briefing_sting')
+      })
+      return
+    }
+    const next = !tensionOn
+    audio.setTensionEnabled(next)
+    setTensionOn(next)
+    if (next) audio.playSfx('tile_tap')
+  }
+
+  const triggerStageCue = (cue: SfxName, label: string, secondCue?: SfxName) => {
+    const fire = () => {
+      audio.playSfx(cue)
+      if (secondCue) audio.playSfx(secondCue)
+      setLastSoundLabel(label)
+      window.setTimeout(() => {
+        setLastSoundLabel((cur) => (cur === label ? null : cur))
+      }, 1600)
+    }
+    if (muted) {
+      void audio.unlock().then(() => {
+        setMuted(audio.isMuted())
+        fire()
+      })
+    } else {
+      fire()
     }
   }
 
@@ -144,6 +324,73 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
         errorMessage={errorMessage}
         onRetry={() => void refreshSnapshot()}
       />
+
+      {/* Dramatic Stage Audio Deck on Presentation UI (Zero collision with HeaderStats audio button) */}
+      <div className="projector-sound-deck" data-testid="projector-sound-deck" aria-label="Bảng âm hiệu sân khấu kịch tính">
+        <div className="sound-deck-status">
+          <span className={`sound-eq-bars${!muted && tensionOn ? ' is-live' : ''}`} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="sound-deck-title">
+            {lastSoundLabel
+              ? `Đang phát: ${lastSoundLabel}`
+              : muted
+                ? 'Sân khấu đang tắt loa — chạm nút bên phải để kích hoạt âm hiệu kịch tính'
+                : tensionOn
+                  ? 'Âm hiệu sân khấu & Nhạc kịch tính đang mở'
+                  : 'Âm hiệu sân khấu đang mở (Nhạc nền tắt)'}
+          </span>
+        </div>
+
+        <div className="sound-deck-controls">
+          <button
+            type="button"
+            className="sound-deck-btn is-primary"
+            data-testid="projector-tension-toggle"
+            aria-pressed={!muted && tensionOn}
+            aria-label="Chuyển đổi nhạc nền kịch tính"
+            onClick={handleToggleTension}
+          >
+            <GameIcon name={!muted && tensionOn ? 'volume-on' : 'spark'} size={14} />
+            <span>
+              {muted ? 'Mở nhạc kịch tính' : tensionOn ? 'Nhạc kịch tính: Bật' : 'Nhạc kịch tính: Tắt'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="sound-deck-btn"
+            data-testid="projector-sfx-drumroll"
+            aria-label="Phát trống dồn kịch tính"
+            onClick={() => triggerStageCue('drumroll', 'Trống dồn hồi hộp')}
+          >
+            <GameIcon name="flame" size={14} />
+            <span>Trống dồn</span>
+          </button>
+          <button
+            type="button"
+            className="sound-deck-btn"
+            data-testid="projector-sfx-whistle"
+            aria-label="Phát còi hiệu lệnh"
+            onClick={() => triggerStageCue('start_whistle', 'Còi hiệu lệnh xuất phát')}
+          >
+            <GameIcon name="gamepad" size={14} />
+            <span>Còi hiệu lệnh</span>
+          </button>
+          <button
+            type="button"
+            className="sound-deck-btn"
+            data-testid="projector-sfx-fanfare"
+            aria-label="Phát kèn vinh danh"
+            onClick={() => triggerStageCue('podium_gold', 'Kèn vinh danh & vỗ tay', 'crowd_cheer')}
+          >
+            <GameIcon name="trophy" size={14} />
+            <span>Kèn vinh danh</span>
+          </button>
+        </div>
+      </div>
 
       <main>
         {/* 1. PROJECTOR LOBBY — 2D AMBASSADOR GATHERING PLAZA */}
@@ -269,10 +516,12 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
           </section>
         )}
 
-        {/* 3. STAGE INTRO OR STAGE MILESTONE */}
+        {/* 3. STAGE INTRO, MILESTONE, OR MINIGAME BRIEFING */}
         {snapshot.phase === 'stage' && (
           <section className="screen map-screen" style={{ paddingTop: 22, width: '100%' }}>
-            {snapshot.stageMode === 'milestone' ? (
+            {snapshot.stageMode === 'minigame_intro' && snapshot.upcomingMinigame ? (
+              <MinigameBriefingCard briefing={snapshot.upcomingMinigame} mode="projector" />
+            ) : snapshot.stageMode === 'milestone' ? (
               <div className="projector-lobby-grid" style={{ alignItems: 'start' }}>
                 <div className="prep-card" style={{ padding: 28, alignSelf: 'start' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 }}>
@@ -298,6 +547,15 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
                     </div>
                   </div>
                   <RankList entries={snapshot.top5} largeText />
+                  {snapshot.upcomingMinigame && (
+                    <div className="milestone-next-teaser" style={{ marginTop: 16 }}>
+                      <GameIcon name="spark" size={16} />
+                      <span>
+                        Tiếp theo: <b>Hướng dẫn Minigame · {snapshot.upcomingMinigame.title}</b> (
+                        {snapshot.upcomingMinigame.durationSec} giây)
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -366,7 +624,10 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
               <TimerBar
                 deadlineMs={snapshot.activeRound.deadline}
                 durationMs={snapshot.activeRound.durationMs}
+                tickThresholdSec={8}
+                urgentThresholdSec={8}
                 onTickSecond={playRoundTick}
+                onTimeUp={handleRoundTimeUp}
               />
 
               <h2 className="question" style={{ color: 'var(--deep)' }}>
@@ -441,6 +702,10 @@ export function ProjectorScreen({ roomId, screenToken }: ProjectorScreenProps) {
               <TimerBar
                 deadlineMs={snapshot.activeRound.deadline}
                 durationMs={snapshot.activeRound.durationMs}
+                tickThresholdSec={8}
+                urgentThresholdSec={8}
+                onTickSecond={playRoundTick}
+                onTimeUp={handleRoundTimeUp}
               />
 
               {snapshot.activeRound.kind === 'pairs' && (

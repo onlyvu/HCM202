@@ -1423,7 +1423,7 @@ export class GameEngine {
             }
 
             if (room.stage_mode === 'milestone') {
-              // Check if a minigame follows this stage (stage 0 -> pairs, stage 2 -> council, stage 4 -> bamboo)
+              // Check if a minigame follows this stage (stage 0 -> pairs, stage 1 -> flight, stage 2 -> council, stage 4 -> bamboo)
               const pendingMinigame = allRounds.find(
                 (r) =>
                   r.kind !== 'question' &&
@@ -1431,7 +1431,23 @@ export class GameEngine {
                   r.status === 'pending',
               )
               if (pendingMinigame) {
-                await openRound(pendingMinigame)
+                // Show synchronized How-To-Play briefing page BEFORE starting the timed minigame round
+                const newVersion = curVersion + 1
+                await tx.query(
+                  `UPDATE rooms
+                   SET phase = 'stage',
+                       stage_mode = 'minigame_intro',
+                       room_version = $1
+                   WHERE id = $2`,
+                  [newVersion, room.id],
+                )
+                broadcastEvents = ['phase.changed']
+                await saveReceipt({
+                  ok: true,
+                  commandId: cmd.commandId,
+                  roomVersion: newVersion,
+                  serverTime: nowMs,
+                })
                 return
               }
 
@@ -1457,6 +1473,20 @@ export class GameEngine {
                 })
                 return
               }
+            }
+
+            if (room.stage_mode === 'minigame_intro') {
+              const pendingMinigame = allRounds.find(
+                (r) =>
+                  r.kind !== 'question' &&
+                  Number(r.stage_index) === stIdx &&
+                  r.status === 'pending',
+              )
+              if (!pendingMinigame) {
+                throw new EngineError('WRONG_PHASE', 'Không tìm thấy minigame chờ mở ở chặng này.', 409)
+              }
+              await openRound(pendingMinigame)
+              return
             }
           }
 

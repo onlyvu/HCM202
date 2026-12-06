@@ -14,6 +14,7 @@ import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList, formatRankDeltaLabel } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
 import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
+import { MinigameBriefingCard } from '../../ui/MinigameBriefingCard.tsx'
 import { PeaceFlightCanvas } from '../../ui/PeaceFlightCanvas.tsx'
 import { prefersReducedMotion, triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
 import { BambooGameView, CouncilGameView, FlightGameView, PairsGameView } from './MinigameViews.tsx'
@@ -74,6 +75,7 @@ export function PlayerScreen({
   const [countdownSec, setCountdownSec] = useState<number>(3)
   const [kickedMsg, setKickedMsg] = useState<string | null>(null)
   const [emoteSentNotice, setEmoteSentNotice] = useState<string>('')
+  const [briefingReadyKey, setBriefingReadyKey] = useState<string | null>(null)
   const celebratedStageRef = useRef<number>(-1)
   const celebratedFinishRef = useRef<boolean>(false)
   const lastFlightRevealSoundRef = useRef<string | null>(null)
@@ -486,10 +488,28 @@ export function PlayerScreen({
           </section>
         )}
 
-        {/* 3. STAGE INTRO OR STAGE MILESTONE */}
+        {/* 3. STAGE INTRO, MILESTONE, OR MINIGAME BRIEFING */}
         {snapshot.phase === 'stage' && (
           <section className="screen map-screen">
-            {snapshot.stageMode === 'milestone' ? (
+            {snapshot.stageMode === 'minigame_intro' && snapshot.upcomingMinigame ? (
+              (() => {
+                const readyKey = `${snapshot.currentStageIndex}:${snapshot.upcomingMinigame.minigame}`
+                const isReady = briefingReadyKey === readyKey
+                return (
+                  <div style={{ maxWidth: 960, margin: '0 auto' }}>
+                    <MinigameBriefingCard
+                      briefing={snapshot.upcomingMinigame}
+                      mode="player"
+                      playerReady={isReady}
+                      onTogglePlayerReady={() => {
+                        audio.playSfx(isReady ? 'tile_pop' : 'quiz_lock')
+                        setBriefingReadyKey(isReady ? null : readyKey)
+                      }}
+                    />
+                  </div>
+                )
+              })()
+            ) : snapshot.stageMode === 'milestone' ? (
               <div style={{ maxWidth: 980, margin: '0 auto' }}>
                 <div
                   className="modal-card"
@@ -515,6 +535,14 @@ export function PlayerScreen({
                         {snapshot.stageClimber.climbed} bậc)
                       </span>
                     </p>
+                  )}
+                  {snapshot.upcomingMinigame && (
+                    <div className="milestone-next-teaser" style={{ marginTop: 12 }}>
+                      <GameIcon name="spark" size={15} />
+                      <span>
+                        Sắp mở trang hướng dẫn Minigame: <b>{snapshot.upcomingMinigame.title}</b>
+                      </span>
+                    </div>
                   )}
                 </div>
 

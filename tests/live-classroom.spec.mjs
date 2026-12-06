@@ -95,6 +95,13 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
       await expect(zoom).toBeFocused()
       await screenPage.getByRole('button', { name: 'Bật âm thanh' }).click()
       await expect(screenPage.getByRole('button', { name: 'Tắt âm thanh' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(screenPage.getByTestId('projector-sound-deck')).toBeVisible()
+      await screenPage.getByTestId('projector-sfx-drumroll').click()
+      await expect(screenPage.getByTestId('projector-sound-deck')).toContainText('Trống dồn hồi hộp')
+      await screenPage.getByTestId('projector-tension-toggle').click()
+      await expect(screenPage.getByTestId('projector-tension-toggle')).toHaveAttribute('aria-pressed', 'false')
+      await screenPage.getByTestId('projector-tension-toggle').click()
+      await expect(screenPage.getByTestId('projector-tension-toggle')).toHaveAttribute('aria-pressed', 'true')
       await screenPage.getByRole('button', { name: 'Tắt âm thanh' }).click()
       await screenPage.screenshot({
         path: info.outputPath('live-projector-1920-lobby.png'),
@@ -258,8 +265,34 @@ test.describe('Hành trình lớp học trực tuyến đa vai (Host + Máy chi�
           })
         }
 
-        // Advance from Stage Milestone -> opens Minigame (sIdx 0, 2, 4) or Next Stage Intro (sIdx 1, 3)
+        // Advance from Stage Milestone -> opens Minigame Briefing Page (sIdx 0, 1, 2, 4) or Next Stage Intro (sIdx 3)
         await hostPage.locator('#hostPrimaryActionBtn').click()
+
+        if (sIdx === 0 || sIdx === 1 || sIdx === 2 || sIdx === 4) {
+          // Verify synchronized Minigame Briefing / How-To-Play page appears BEFORE timer starts!
+          await expect(screenPage.getByTestId('projector-minigame-briefing')).toBeVisible()
+          await expect(p1NewPage.getByTestId('player-minigame-briefing')).toBeVisible()
+          await expect(hostPage.getByTestId('host-minigame-briefing')).toBeVisible()
+          await expect(hostPage.locator('#hostPrimaryActionBtn')).toContainText('BẮT ĐẦU MINIGAME NGAY')
+
+          // Student taps Ready button on phone while reading instructions
+          await p1NewPage.getByTestId('player-briefing-ready-btn').click()
+          await expect(p1NewPage.getByTestId('player-briefing-ready-btn')).toHaveAttribute('aria-pressed', 'true')
+
+          if (sIdx === 1) {
+            await screenPage.screenshot({
+              path: info.outputPath('live-projector-1920-briefing-flight.png'),
+              fullPage: true,
+            })
+            await p1NewPage.screenshot({
+              path: info.outputPath('live-mobile-briefing-flight.png'),
+              fullPage: true,
+            })
+          }
+
+          // Host clicks Start Minigame -> timed round begins!
+          await hostPage.locator('#hostPrimaryActionBtn').click()
+        }
 
         if (sIdx === 0) {
           // Minigame 1: Pairs

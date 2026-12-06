@@ -481,6 +481,15 @@ export interface RoundReportSummary {
   timeoutCount: number
 }
 
+export interface MinigameBriefingView {
+  minigame: Minigame
+  stageAfterIndex: number
+  title: string
+  durationSec: number
+  maxPoints: number
+  ranked: boolean
+}
+
 export interface BaseRoomSnapshot {
   role: Role
   roomId: string
@@ -503,7 +512,8 @@ export interface BaseRoomSnapshot {
   countdownEndsAt: UtcMs | null
   stages: StageSummary[]
   currentStageIndex: number
-  stageMode: 'intro' | 'milestone' | null
+  stageMode: 'intro' | 'milestone' | 'minigame_intro' | null
+  upcomingMinigame: MinigameBriefingView | null
   committedQuizCount: number
   totalQuizCount: number
   committedRoundCount: number

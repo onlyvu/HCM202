@@ -17,6 +17,7 @@ import { TimerBar } from '../../ui/TimerBar.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { ConnectionBanner } from '../../ui/ConnectionBanner.tsx'
 import { GameIcon, StageBadge } from '../../ui/GameIcons.tsx'
+import { MinigameBriefingCard } from '../../ui/MinigameBriefingCard.tsx'
 import { RehearsalStudio } from './RehearsalStudio.tsx'
 
 export function formatDurationClock(ms: number): string {
@@ -574,14 +575,12 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
   } else if (snapshot.phase === 'stage') {
     if (snapshot.stageMode === 'intro') {
       primaryActionLabel = `MỞ CÂU HỎI ĐẦU TIÊN · CHẶNG ${snapshot.currentStageIndex + 1} →`
+    } else if (snapshot.stageMode === 'minigame_intro') {
+      primaryActionLabel = `BẮT ĐẦU MINIGAME NGAY (${snapshot.upcomingMinigame?.durationSec ?? 60} GIÂY) →`
     } else {
-      const hasMinigameNext =
-        snapshot.currentStageIndex === 0 ||
-        (snapshot.contentVersion !== 'hcm202-v1' && snapshot.currentStageIndex === 1) ||
-        snapshot.currentStageIndex === 2 ||
-        snapshot.currentStageIndex === 4
+      const hasMinigameNext = Boolean(snapshot.upcomingMinigame)
       primaryActionLabel = hasMinigameNext
-        ? 'MỞ MINIGAME TRANH TOP →'
+        ? `XEM HƯỚNG DẪN MINIGAME: ${snapshot.upcomingMinigame!.title.toUpperCase()} →`
         : `SANG CHẶNG ${snapshot.currentStageIndex + 2}/5 →`
     }
   } else if (snapshot.phase === 'question') {
@@ -908,27 +907,40 @@ export function HostRoomConsole({ roomId, onBackToAdmin }: HostRoomConsoleProps)
               )}
 
               {snapshot.phase === 'stage' && (
-                <div>
-                  <span className="eyebrow">
-                    {snapshot.stageMode === 'milestone'
-                      ? `TỔNG KẾT CHẶNG ${snapshot.currentStageIndex + 1}/5`
-                      : `GIỚI THIỆU CHẶNG ${snapshot.currentStageIndex + 1}/5`}
-                  </span>
-                  <h2 className="ui-inline-icon-text" style={{ marginTop: 8 }}>
-                    <StageBadge index={snapshot.currentStageIndex} size={36} active />
-                    <span>
-                      {snapshot.stages[snapshot.currentStageIndex]?.name} —{' '}
-                      {snapshot.stages[snapshot.currentStageIndex]?.title}
+                snapshot.stageMode === 'minigame_intro' && snapshot.upcomingMinigame ? (
+                  <MinigameBriefingCard briefing={snapshot.upcomingMinigame} mode="host" />
+                ) : (
+                  <div>
+                    <span className="eyebrow">
+                      {snapshot.stageMode === 'milestone'
+                        ? `TỔNG KẾT CHẶNG ${snapshot.currentStageIndex + 1}/5`
+                        : `GIỚI THIỆU CHẶNG ${snapshot.currentStageIndex + 1}/5`}
                     </span>
-                  </h2>
-                  <p>{snapshot.stages[snapshot.currentStageIndex]?.desc}</p>
-                  {snapshot.stageMode === 'milestone' && (
-                    <div style={{ marginTop: 14 }}>
-                      <h4>Top 5 hiện tại</h4>
-                      <RankList entries={snapshot.top5} />
-                    </div>
-                  )}
-                </div>
+                    <h2 className="ui-inline-icon-text" style={{ marginTop: 8 }}>
+                      <StageBadge index={snapshot.currentStageIndex} size={36} active />
+                      <span>
+                        {snapshot.stages[snapshot.currentStageIndex]?.name} —{' '}
+                        {snapshot.stages[snapshot.currentStageIndex]?.title}
+                      </span>
+                    </h2>
+                    <p>{snapshot.stages[snapshot.currentStageIndex]?.desc}</p>
+                    {snapshot.stageMode === 'milestone' && (
+                      <div style={{ marginTop: 14 }}>
+                        <h4>Top 5 hiện tại</h4>
+                        <RankList entries={snapshot.top5} />
+                        {snapshot.upcomingMinigame && (
+                          <div className="milestone-next-teaser" style={{ marginTop: 12 }}>
+                            <GameIcon name="spark" size={15} />
+                            <span>
+                              Bước tiếp theo: Mở trang hướng dẫn Minigame{' '}
+                              <b>{snapshot.upcomingMinigame.title}</b> (chưa tính giờ) để cả lớp đọc luật trước khi thi.
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
               )}
 
               {snapshot.phase === 'question' && snapshot.activeRound?.kind === 'question' && (

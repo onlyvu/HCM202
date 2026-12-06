@@ -3,23 +3,66 @@ import type {
   FlightPassengerPublic,
   LobbyEmote,
   LobbyEmoteBroadcast,
+  Minigame,
+  MinigameBriefingView,
   PublicRankEntry,
   StageSummary,
 } from '../../../../../packages/contracts/index.ts'
 import { AnswerGrid } from '../../ui/AnswerGrid.tsx'
-import { playPreviewSfx } from '../../ui/AudioController.ts'
+import {
+  playPreviewSfx,
+  startPreviewTensionLoop,
+  stopPreviewTensionLoop,
+  type TensionGroove,
+} from '../../ui/AudioController.ts'
 import { BambooForestCanvas } from '../../ui/BambooForestCanvas.tsx'
 import { FlightCabinMap } from '../../ui/FlightCabinMap.tsx'
 import { GameIcon, StageBadge, type GameIconName } from '../../ui/GameIcons.tsx'
 import { LobbyPlazaCanvas } from '../../ui/LobbyPlazaCanvas.tsx'
+import { MinigameBriefingCard } from '../../ui/MinigameBriefingCard.tsx'
 import { PeaceFlightCanvas } from '../../ui/PeaceFlightCanvas.tsx'
 import { QrCodeCard } from '../../ui/QrCodeCard.tsx'
 import { RankList } from '../../ui/RankList.tsx'
 import { StageMap } from '../../ui/StageMap.tsx'
 import { triggerConfetti, triggerFloatingPoints } from '../../ui/effects.ts'
 
-export type PreviewSceneId = 'lobby' | 'map' | 'quiz' | 'flight' | 'bamboo' | 'podium'
+export type PreviewSceneId = 'lobby' | 'map' | 'quiz' | 'briefing' | 'flight' | 'bamboo' | 'podium'
 type PreviewViewport = 'projector' | 'split' | 'phone'
+
+const DEMO_BRIEFINGS: Record<Minigame, MinigameBriefingView> = {
+  pairs: {
+    minigame: 'pairs',
+    stageAfterIndex: 0,
+    title: 'Ghép nhịp đoàn kết',
+    durationSec: 30,
+    maxPoints: 100,
+    ranked: true,
+  },
+  flight: {
+    minigame: 'flight',
+    stageAfterIndex: 1,
+    title: 'Chuyến bay Hòa bình · Truy tìm gián điệp',
+    durationSec: 75,
+    maxPoints: 100,
+    ranked: true,
+  },
+  council: {
+    minigame: 'council',
+    stageAfterIndex: 2,
+    title: 'Bàn tròn sứ giả',
+    durationSec: 35,
+    maxPoints: 100,
+    ranked: true,
+  },
+  bamboo: {
+    minigame: 'bamboo',
+    stageAfterIndex: 4,
+    title: 'Cây tre Việt Nam',
+    durationSec: 60,
+    maxPoints: 100,
+    ranked: true,
+  },
+}
 
 const PREVIEW_STAGES: StageSummary[] = [
   {
@@ -224,6 +267,7 @@ const SCENES: ReadonlyArray<{ id: PreviewSceneId; label: string; icon: GameIconN
   { id: 'lobby', label: 'Sảnh QR 2D', icon: 'users' },
   { id: 'map', label: 'Bản đồ 5 châu', icon: 'compass' },
   { id: 'quiz', label: 'Câu hỏi Gameshow', icon: 'gamepad' },
+  { id: 'briefing', label: 'Hướng dẫn luật chơi', icon: 'book' },
   { id: 'flight', label: 'Chuyến bay 2D', icon: 'plane' },
   { id: 'bamboo', label: 'Rừng tre 2D', icon: 'bamboo' },
   { id: 'podium', label: 'Bục vinh danh', icon: 'trophy' },
@@ -252,7 +296,29 @@ export function LiveStagePreview({
   const [demoFlightRevealed, setDemoFlightRevealed] = useState<boolean>(false)
   const [demoFlightSuspects, setDemoFlightSuspects] = useState<string[]>(['demo-p2', 'demo-p5'])
   const [previewSfxOn, setPreviewSfxOn] = useState<boolean>(true)
+  const [previewTensionOn, setPreviewTensionOn] = useState<boolean>(false)
+  const [demoBriefingGame, setDemoBriefingGame] = useState<Minigame>('flight')
+  const [demoBriefingReady, setDemoBriefingReady] = useState<boolean>(false)
   const [demoEmotes, setDemoEmotes] = useState<LobbyEmoteBroadcast[]>([])
+
+  useEffect(() => () => stopPreviewTensionLoop(), [])
+
+  useEffect(() => {
+    if (!previewSfxOn || !previewTensionOn) {
+      stopPreviewTensionLoop()
+      return
+    }
+    const groove: TensionGroove =
+      scene === 'flight'
+        ? 'flight'
+        : scene === 'bamboo'
+          ? 'bamboo'
+          : scene === 'briefing'
+            ? 'briefing'
+            : 'quiz'
+    startPreviewTensionLoop(groove, true)
+    return () => stopPreviewTensionLoop()
+  }, [previewSfxOn, previewTensionOn, scene])
 
   const triggerDemoEmote = (emote: LobbyEmote) => {
     playPreviewSfx('lobby_emote', previewSfxOn)
@@ -436,6 +502,39 @@ export function LiveStagePreview({
               {demoRevealed ? DEMO_QUIZ.note : 'Chọn A, B, C hoặc D để thử khóa đáp án'}
             </span>
           </div>
+        </div>
+      )
+    }
+
+    if (scene === 'briefing') {
+      const currentBrief = DEMO_BRIEFINGS[demoBriefingGame]
+      return (
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div className="briefing-demo-picker" role="group" aria-label="Chọn minigame để xem hướng dẫn">
+            {(
+              [
+                ['pairs', 'Sau Chặng 1 · Ghép nhịp'],
+                ['flight', 'Sau Chặng 2 · Chuyến bay 2D'],
+                ['council', 'Sau Chặng 3 · Bàn tròn'],
+                ['bamboo', 'Sau Chặng 5 · Trồng tre'],
+              ] as const
+            ).map(([gid, label]) => (
+              <button
+                key={gid}
+                type="button"
+                className="flight-zone-pill"
+                aria-pressed={demoBriefingGame === gid}
+                onClick={() => {
+                  setDemoBriefingGame(gid)
+                  setDemoBriefingReady(false)
+                  playPreviewSfx('briefing_sting', previewSfxOn)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <MinigameBriefingCard briefing={currentBrief} mode="projector" />
         </div>
       )
     }
@@ -664,6 +763,18 @@ export function LiveStagePreview({
           </div>
         )}
 
+        {scene === 'briefing' && (
+          <MinigameBriefingCard
+            briefing={DEMO_BRIEFINGS[demoBriefingGame]}
+            mode="player"
+            playerReady={demoBriefingReady}
+            onTogglePlayerReady={() => {
+              playPreviewSfx(demoBriefingReady ? 'tile_pop' : 'quiz_lock', previewSfxOn)
+              setDemoBriefingReady((v) => !v)
+            }}
+          />
+        )}
+
         {scene === 'flight' && (
           <div>
             <span className="eyebrow">SỨ GIẢ ĐIỀU TRA · CHẶNG 2</span>
@@ -754,7 +865,7 @@ export function LiveStagePreview({
           <GameIcon name="projector" size={22} />
           <div>
             <strong>Sân khấu Trình chiếu Tương tác (Live Preview)</strong>
-            <small>Chơi thử trực tiếp 6 khung cảnh lớp học trên máy chiếu &amp; điện thoại</small>
+            <small>Chơi thử trực tiếp 7 khung cảnh lớp học kèm hướng dẫn Minigame &amp; âm thanh kịch tính</small>
           </div>
         </div>
 
@@ -766,7 +877,8 @@ export function LiveStagePreview({
             onClick={() => {
               const next = !previewSfxOn
               setPreviewSfxOn(next)
-              if (next) playPreviewSfx('cabin_chime', true)
+              if (!next) setPreviewTensionOn(false)
+              if (next) playPreviewSfx('briefing_sting', true)
             }}
           >
             <GameIcon name={previewSfxOn ? 'volume-on' : 'volume-off'} size={14} />
@@ -807,7 +919,16 @@ export function LiveStagePreview({
             className="preview-scene-btn"
             aria-pressed={scene === item.id}
             onClick={() => {
-              playPreviewSfx(item.id === 'flight' ? 'cabin_chime' : 'tile_tap', previewSfxOn)
+              playPreviewSfx(
+                item.id === 'briefing'
+                  ? 'briefing_sting'
+                  : item.id === 'flight'
+                    ? 'flight_takeoff'
+                    : item.id === 'podium'
+                      ? 'podium_gold'
+                      : 'tile_tap',
+                previewSfxOn,
+              )
               onSceneChange(item.id)
             }}
           >
@@ -815,6 +936,70 @@ export function LiveStagePreview({
             {item.label}
           </button>
         ))}
+      </div>
+
+      {/* Interactive Dramatic Stage Soundboard for Presentation Preview */}
+      <div className="projector-sound-deck is-preview" aria-label="Thử âm hiệu sân khấu kịch tính">
+        <div className="sound-deck-status">
+          <span className={`sound-eq-bars${previewSfxOn && previewTensionOn ? ' is-live' : ''}`} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="sound-deck-title">
+            Thử bộ âm hiệu trình chiếu kịch tính:
+          </span>
+        </div>
+        <div className="sound-deck-controls">
+          <button
+            type="button"
+            className="sound-deck-btn is-primary"
+            aria-pressed={previewSfxOn && previewTensionOn}
+            aria-label="Chuyển đổi nhạc nền kịch tính mô phỏng"
+            onClick={() => {
+              if (!previewSfxOn) setPreviewSfxOn(true)
+              setPreviewTensionOn((v) => !v)
+            }}
+          >
+            <GameIcon name="spark" size={13} />
+            <span>{previewTensionOn ? 'Nhạc kịch tính: Đang chạy' : 'Thử nhạc kịch tính'}</span>
+          </button>
+          <button
+            type="button"
+            className="sound-deck-btn"
+            onClick={() => {
+              if (!previewSfxOn) setPreviewSfxOn(true)
+              playPreviewSfx('drumroll', true)
+            }}
+          >
+            <GameIcon name="flame" size={13} />
+            <span>Trống dồn</span>
+          </button>
+          <button
+            type="button"
+            className="sound-deck-btn"
+            onClick={() => {
+              if (!previewSfxOn) setPreviewSfxOn(true)
+              playPreviewSfx('start_whistle', true)
+            }}
+          >
+            <GameIcon name="gamepad" size={13} />
+            <span>Còi hiệu lệnh</span>
+          </button>
+          <button
+            type="button"
+            className="sound-deck-btn"
+            onClick={() => {
+              if (!previewSfxOn) setPreviewSfxOn(true)
+              playPreviewSfx('podium_gold', true)
+              playPreviewSfx('crowd_cheer', true)
+            }}
+          >
+            <GameIcon name="trophy" size={13} />
+            <span>Kèn vinh danh</span>
+          </button>
+        </div>
       </div>
 
       <div className="preview-stage-canvas">

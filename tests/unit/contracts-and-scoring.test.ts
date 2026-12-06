@@ -103,6 +103,29 @@ describe('A3 · Role Snapshot Safety & Answer/MSSV Stripping', () => {
       ContractSecurityViolationError,
     )
   })
+
+  it('accepts minigame_intro briefing snapshots with upcomingMinigame across all roles', () => {
+    const briefing = {
+      minigame: 'flight' as const,
+      stageAfterIndex: 1,
+      title: 'Chuyến bay Hòa bình · Truy tìm gián điệp',
+      durationSec: 75,
+      maxPoints: 100,
+      ranked: true,
+    }
+    for (const base of [
+      FIXTURE_HOST_OPEN_QUESTION,
+      FIXTURE_PROJECTOR_OPEN_QUESTION,
+      FIXTURE_PLAYER_OPEN_QUESTION,
+    ]) {
+      const snap = structuredClone(base)
+      snap.phase = 'stage'
+      snap.stageMode = 'minigame_intro'
+      snap.activeRound = null
+      snap.upcomingMinigame = briefing
+      assert.doesNotThrow(() => assertRoleSnapshotSafety(snap))
+    }
+  })
 })
 
 describe('D1 & E1–E3 · Exact Scoring & Competition Rules (PLAN §4 & §10)', () => {

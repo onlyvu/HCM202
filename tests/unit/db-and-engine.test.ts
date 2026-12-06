@@ -702,8 +702,28 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
         assert.equal(snap.phase, 'stage')
         assert.equal(snap.stageMode, 'milestone')
 
-        // Next from milestone opens minigame (for stage 0, 2, 4) or next stage intro (for stage 1, 3)
+        // Next from milestone opens minigame briefing page (for stages 0, 1, 2, 4) or next stage intro (for stage 3)
         snap = await stepHost('next', `s${stageIdx}-after-milestone`)
+        const expectedMiniByStage: Record<number, 'pairs' | 'flight' | 'council' | 'bamboo'> = {
+          0: 'pairs',
+          1: 'flight',
+          2: 'council',
+          4: 'bamboo',
+        }
+        const expectedMini = expectedMiniByStage[stageIdx]
+        if (expectedMini) {
+          assert.equal(snap.phase, 'stage')
+          assert.equal(snap.stageMode, 'minigame_intro')
+          assert.equal(snap.activeRound, null)
+          assert.equal(snap.upcomingMinigame?.minigame, expectedMini)
+          // Host confirms start from briefing page -> opens timed minigame round!
+          snap = await stepHost('next', `s${stageIdx}-start-minigame`)
+        } else {
+          assert.equal(snap.phase, 'stage')
+          assert.equal(snap.stageMode, 'intro')
+          assert.equal(snap.currentStageIndex, stageIdx + 1)
+          assert.equal(snap.upcomingMinigame, null)
+        }
 
         if (stageIdx === 0) {
           assert.equal(snap.phase, 'minigame')
@@ -1057,7 +1077,11 @@ describe('D1–E4 & F1 · Full 19-Round Journey (15 Quiz + 4 Minigames) & HTTP/S
           })
           snap = await stepHost('next', `f-s${stageIdx}-after-q${q}`)
         }
-        // Milestone -> minigame
+        // Milestone -> Minigame Briefing -> Timed Minigame
+        snap = await stepHost('next', `f-s${stageIdx}-briefing`)
+        assert.equal(snap.phase, 'stage')
+        assert.equal(snap.stageMode, 'minigame_intro')
+        assert.equal(snap.upcomingMinigame?.minigame, stageIdx === 0 ? 'pairs' : 'flight')
         snap = await stepHost('next', `f-s${stageIdx}-mini`)
         if (stageIdx === 0) {
           assert.equal(snap.activeRound?.kind, 'pairs')

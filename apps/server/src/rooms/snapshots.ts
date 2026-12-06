@@ -7,6 +7,7 @@ import {
   type FinishReason,
   type HostParticipantEntry,
   type HostRoomSnapshot,
+  type MinigameBriefingView,
   type Phase,
   type PlayerBambooRoundState,
   type PlayerCouncilRoundState,
@@ -61,7 +62,7 @@ export interface RoomRow {
   lobby_locked: boolean
   room_version: number
   current_stage_index: number
-  stage_mode: 'intro' | 'milestone' | null
+  stage_mode: 'intro' | 'milestone' | 'minigame_intro' | null
   active_round_id: string | null
   last_revealed_round_id: string | null
   countdown_ends_at: string | number | null
@@ -791,6 +792,40 @@ export async function buildRoomSnapshots(
   const screenUrl = `${cleanOrigin}/screen/${room.id}?token=${encodeURIComponent(room.screen_token_raw)}`
   const eventId = `rv-${room.id}-${room.room_version}`
 
+  const pendingMiniRow = roundsRes.rows.find(
+    (r) =>
+      r.kind !== 'question' &&
+      Number(r.stage_index) === Number(room.current_stage_index) &&
+      r.status === 'pending',
+  )
+
+  let upcomingMinigame: MinigameBriefingView | null = null
+  if (
+    room.phase === 'stage' &&
+    (room.stage_mode === 'milestone' || room.stage_mode === 'minigame_intro') &&
+    pendingMiniRow &&
+    pendingMiniRow.kind !== 'question'
+  ) {
+    const kind = pendingMiniRow.kind
+    const title =
+      kind === 'pairs'
+        ? content.minigames.pairs.title
+        : kind === 'flight'
+          ? (content.minigames.flight?.title ?? 'Chuyến bay Hòa bình · Truy tìm gián điệp')
+          : kind === 'council'
+            ? content.minigames.council.title
+            : content.minigames.bamboo.title
+    const durationSec = Math.max(1, Math.round(Number(pendingMiniRow.duration_ms) / 1000))
+    upcomingMinigame = {
+      minigame: kind,
+      stageAfterIndex: Number(room.current_stage_index),
+      title,
+      durationSec,
+      maxPoints: 100,
+      ranked: kind === 'bamboo' ? Boolean(room.bamboo_ranked) : true,
+    }
+  }
+
   const baseFields = {
     roomId: room.id,
     pin: room.pin,
@@ -813,6 +848,7 @@ export async function buildRoomSnapshots(
     stages: content.stages,
     currentStageIndex: Number(room.current_stage_index),
     stageMode: room.stage_mode,
+    upcomingMinigame,
     committedQuizCount,
     totalQuizCount: 15,
     committedRoundCount,

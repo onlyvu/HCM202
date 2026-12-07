@@ -5,36 +5,36 @@ import { LiveStagePreview, type PreviewSceneId } from './LiveStagePreview.tsx'
 const REHEARSAL_GAMES: ReadonlyArray<[string, string, string, PreviewSceneId]> = [
   [
     'pairs',
-    'Ghép nhịp đoàn kết',
-    'Tối đa 100 điểm · Nối 4 nguyên tắc đoàn kết với tình huống vận dụng bằng dây nối trực quan',
+    'Ghép nhịp Nội lực × Ngoại lực',
+    'Tối đa 100 điểm · Ghép 4 tình huống thực tiễn với 4 đáp án nhận định bằng dây nối trực quan',
     'quiz',
   ],
   [
     'flight',
     'Chuyến bay Hòa bình',
-    'Đúng +100 / sai nhiễu động −10%..20% · Giải mã ghép câu & câu hỏi HCM để truy tìm 2 gián điệp trên khoang 2D',
+    'Đúng 2/2: +100đ · Đúng 1/2: +40đ · Sai cả 2: −10% · Giải mã 2 mật báo để truy tìm 2 gián điệp trên khoang 2–2',
     'flight',
   ],
   [
     'council',
     'Bàn tròn sứ giả',
-    'Tối đa 100 điểm · Chọn phương án ứng xử (+60) và lý giải nguyên tắc (+40) trên cuộn thư hội nghị',
+    'Tối đa 100 điểm · Xử lý vấn đề xuyên biên giới đa đối tác: chọn Hành động (+60) và Lý giải (+40)',
     'quiz',
   ],
   [
     'bamboo',
     'Trồng tre hòa bình',
-    'Tối đa 100 điểm · Xếp 6 đốt tre thẳng tâm và cùng cả lớp tạo nên cánh rừng tre 2D trên máy chiếu',
+    'Tối đa 100 điểm · Xếp 6 đốt tre thẳng tâm 180px và cùng cả lớp dựng rừng tre 2D trên màn chiếu',
     'bamboo',
   ],
 ]
 
 const REHEARSAL_STAGES: ReadonlyArray<{ name: string; subtitle: string }> = [
   { name: 'Việt Nam', subtitle: 'Khởi nguồn đoàn kết · 3 câu hỏi' },
-  { name: 'Châu Á – Châu Phi', subtitle: 'Chung một khát vọng · 3 câu hỏi' },
-  { name: 'Châu Âu', subtitle: 'Kết nối những người bạn · 3 câu hỏi' },
-  { name: 'Châu Mỹ', subtitle: 'Chung tay vì chính nghĩa · 3 câu hỏi' },
-  { name: 'Toàn thế giới', subtitle: 'Sức mạnh hợp tác · 3 câu hỏi' },
+  { name: 'Châu Á – Châu Phi', subtitle: 'Tự chủ trong hợp tác · 3 câu hỏi' },
+  { name: 'Châu Âu', subtitle: 'Đàm phán & Lợi ích chung · 3 câu hỏi' },
+  { name: 'Châu Mỹ', subtitle: 'Phát huy sức mạnh thời đại · 3 câu hỏi' },
+  { name: 'Toàn thế giới', subtitle: 'Nội lực × Ngoại lực · 3 câu hỏi' },
 ]
 
 export interface RehearsalStudioProps {
